@@ -4,7 +4,7 @@ NAMI operates in a hostile Web3 + autonomous-agent environment where untrusted m
 
 ## Non-Negotiable Architectural Invariants
 
-1. **LLM Key Isolation:** Raw private keys, keystores, Kalshi credentials, and prepaid API tokens live strictly inside `@tereno-xyz/nami-economics`. They are never passed into ElizaOS character definitions, provider context strings, or model prompts.
+1. **LLM Key Isolation:** Raw private keys, keystores, Kalshi credentials, and prepaid API tokens live strictly inside `@tereno/nami-economics`. They are never passed into ElizaOS character definitions, provider context strings, or model prompts.
 2. **Deterministic Policy Enforcement (`PolicyGuard`):** Every paid Tereno call, metered LLM call, and financial execution intent must pass deterministic code ceilings (`NAMI_MAX_PRICE_USD`, `NAMI_DAILY_INTEL_BUDGET_USD`, `NAMI_DAILY_LLM_BUDGET_USD`, recursion depth `<= 1`, per-turn call caps, TTL subject cooldown, `PRIVATE_ONLY=true`).
 3. **Dual-Wallet Compartmentalization:** If live execution is ever opted in, `NAMI_TRADE_WALLET` **must not** equal `NAMI_INTEL_WALLET` (enforced fail-closed at boot).
 4. **Dry-Run & Fail-Closed Defaults:** `NAMI_DRY_RUN=true`, `NAMI_EXECUTION_ENABLED=false`, and `NAMI_FAIL_MODE=closed` by default. Any Tereno verdict other than `allow` aborts financial execution.

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { MarketAuditReport } from "@tereno-xyz/nami-markets";
+import type { MarketAuditReport } from "@tereno/nami-markets";
 
 export type SocialChannelId = "x" | "farcaster" | "discord";
 

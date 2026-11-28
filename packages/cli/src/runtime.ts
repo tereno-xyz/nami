@@ -11,9 +11,9 @@ import {
   type DistributionManifest,
   type EconomicConfig,
   type SignerHandle,
-} from "@tereno-xyz/nami-economics";
-import { BaseAdapter, KalshiAdapter, PolymarketAdapter, QuestWorker } from "@tereno-xyz/nami-markets";
-import { NAMI_CLIENT_VERSION, TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+} from "@tereno/nami-economics";
+import { BaseAdapter, KalshiAdapter, PolymarketAdapter, QuestWorker } from "@tereno/nami-markets";
+import { NAMI_CLIENT_VERSION, TerenoBridge } from "@tereno/nami-tereno-bridge";
 
 export interface NamiSavedConfig {
   version: 1;

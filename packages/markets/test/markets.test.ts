@@ -9,8 +9,8 @@ import {
   EconomicLedger,
   loadEconomicConfig,
   PolicyGuard,
-} from "@tereno-xyz/nami-economics";
-import { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+} from "@tereno/nami-economics";
+import { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import {
   BaseAdapter,
   BaseGuardedExecutor,
@@ -26,7 +26,7 @@ function makeTempDir(): string {
   return mkdtempSync(join(tmpdir(), "nami-markets-test-"));
 }
 
-describe("@tereno-xyz/nami-markets adapters & QuestWorker", () => {
+describe("@tereno/nami-markets adapters & QuestWorker", () => {
   it("audits Base tokens (full bundle) and discovers launches via Tereno", async () => {
     const dir = makeTempDir();
     try {

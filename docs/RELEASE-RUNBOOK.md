@@ -36,31 +36,31 @@ git push -u origin main
 Ensure you are logged into npm (`npm whoami`) with publish access to `@tereno-xyz`. Publish in dependency order:
 
 ```bash
-pnpm --filter @tereno-xyz/nami-economics publish --access public
+pnpm --filter @tereno/nami-economics publish --access public
 ```
 ```bash
-pnpm --filter @tereno-xyz/nami-tereno-bridge publish --access public
+pnpm --filter @tereno/nami-tereno-bridge publish --access public
 ```
 ```bash
-pnpm --filter @tereno-xyz/nami-core publish --access public
+pnpm --filter @tereno/nami-core publish --access public
 ```
 ```bash
-pnpm --filter @tereno-xyz/nami-markets publish --access public
+pnpm --filter @tereno/nami-markets publish --access public
 ```
 ```bash
-pnpm --filter @tereno-xyz/nami-social publish --access public
+pnpm --filter @tereno/nami-social publish --access public
 ```
 ```bash
-pnpm --filter @tereno-xyz/nami-dashboard publish --access public
+pnpm --filter @tereno/nami-dashboard publish --access public
 ```
 ```bash
-pnpm --filter @tereno-xyz/nami publish --access public
+pnpm --filter @tereno/nami publish --access public
 ```
 
 Verify global zero-install CLI execution after npm propagation:
 
 ```bash
-npx -y @tereno-xyz/nami@0.1.0 --help
+npx -y @tereno/nami@0.1.0 --help
 ```
 
 ## 4. Deploy Tereno `?via=nami` Telemetry & Metric Hygiene
@@ -69,7 +69,7 @@ In `~/Documentos/projetos/tereno`:
 
 1. Deploy the `?via=nami` attribution patch (`src/lib/skill-attribution.ts` + `src/components/admin/SkillChannelPanel.tsx`).
 2. **CRITICAL (`AGENTS.md` §3 / `THESIS.md`):** Add the EVM address of any official Tereno-operated NAMI demo/social-alert instance to `INTERNAL_AGENT_WALLETS` in Vercel Production env vars so internal dogfooding never contaminates the 20-agent organic expansion gate.
-3. Add a `NEWS` entry at the top of `tereno/src/lib/client-updates.ts` announcing `github.com/tereno-xyz/nami` (`npx @tereno-xyz/nami init`) so existing MCP, skill, and `plugin-tereno` users hear about NAMI without any package update.
+3. Add a `NEWS` entry at the top of `tereno/src/lib/client-updates.ts` announcing `github.com/tereno-xyz/nami` (`npx @tereno/nami init`) so existing MCP, skill, and `plugin-tereno` users hear about NAMI without any package update.
 
 ## 5. Beta & Co-Marketing Launch Sequence
 

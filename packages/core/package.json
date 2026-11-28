@@ -1,5 +1,5 @@
 {
-  "name": "@tereno-xyz/nami-core",
+  "name": "@tereno/nami-core",
   "version": "0.1.0",
   "description": "Thin ElizaOS 1.7.2 RuntimeAdapter, NAMI character definition, and policy-gated Tereno actions for Project NAMI",
   "type": "module",
@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@elizaos/core": "1.7.2",
-    "@tereno-xyz/nami-economics": "workspace:*",
-    "@tereno-xyz/nami-tereno-bridge": "workspace:*"
+    "@tereno/nami-economics": "workspace:*",
+    "@tereno/nami-tereno-bridge": "workspace:*"
   }
 }

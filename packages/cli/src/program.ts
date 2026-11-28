@@ -1,10 +1,10 @@
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { Command } from "commander";
-import { NamiChatSession, type LlmProviderId } from "@tereno-xyz/nami-core";
-import { startLocalDashboard } from "@tereno-xyz/nami-dashboard";
-import { createEncryptedKeystore, PaymentWal, readActivationRecord, recordActivationMilestone } from "@tereno-xyz/nami-economics";
-import { inspectContractBytecodeLocally, NamiWatchDaemon } from "@tereno-xyz/nami-markets";
+import { NamiChatSession, type LlmProviderId } from "@tereno/nami-core";
+import { startLocalDashboard } from "@tereno/nami-dashboard";
+import { createEncryptedKeystore, PaymentWal, readActivationRecord, recordActivationMilestone } from "@tereno/nami-economics";
+import { inspectContractBytecodeLocally, NamiWatchDaemon } from "@tereno/nami-markets";
 import {
   buildShareableArtifact,
   DiscordSocialConnector,
@@ -13,8 +13,8 @@ import {
   SocialPublisher,
   XSocialConnector,
   type SocialChannelId,
-} from "@tereno-xyz/nami-social";
-import { NAMI_CLIENT_VERSION } from "@tereno-xyz/nami-tereno-bridge";
+} from "@tereno/nami-social";
+import { NAMI_CLIENT_VERSION } from "@tereno/nami-tereno-bridge";
 import { formatAuditReport, formatBudgetSummary, style } from "./format.js";
 import {
   intelKeystorePath,

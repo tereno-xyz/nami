@@ -3,7 +3,7 @@ import type {
   PolicyDecision,
   PolicyGuard,
   SignerHandle,
-} from "@tereno-xyz/nami-economics";
+} from "@tereno/nami-economics";
 import {
   encodeFunctionData,
   getAddress,

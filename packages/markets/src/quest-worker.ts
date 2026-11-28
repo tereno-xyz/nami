@@ -1,5 +1,5 @@
-import type { EconomicConfig, EconomicLedger } from "@tereno-xyz/nami-economics";
-import type { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+import type { EconomicConfig, EconomicLedger } from "@tereno/nami-economics";
+import type { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import { inspectContractBytecodeLocally, type LocalContractInspection } from "./base-adapter.js";
 
 export interface OpenQuestSummary {

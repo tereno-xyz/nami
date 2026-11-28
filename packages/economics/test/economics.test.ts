@@ -27,7 +27,7 @@ function makeTempDir(): string {
   return mkdtempSync(join(tmpdir(), "nami-econ-test-"));
 }
 
-describe("@tereno-xyz/nami-economics security invariants", () => {
+describe("@tereno/nami-economics security invariants", () => {
   it("enforces hard ceilings and rejects reusing intel wallet as trade wallet", () => {
     const dir = makeTempDir();
     try {

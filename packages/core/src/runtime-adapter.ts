@@ -14,8 +14,8 @@ import type {
   EconomicConfig,
   EconomicLedger,
   PolicyGuard,
-} from "@tereno-xyz/nami-economics";
-import type { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+} from "@tereno/nami-economics";
+import type { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import { NAMI_CHARACTER } from "./character.js";
 
 const ADDRESS_RE = /0x[a-fA-F0-9]{40}/;
@@ -441,7 +441,7 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
   };
 
   return {
-    name: "@tereno-xyz/nami-core",
+    name: "@tereno/nami-core",
     description: "NAMI native economic & pre-action verification plugin powered by Tereno.",
     providers: [economicContextProvider],
     actions: [

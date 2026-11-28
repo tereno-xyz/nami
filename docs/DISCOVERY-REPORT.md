@@ -94,7 +94,7 @@ Live inspection of `https://github.com/elizaOS/eliza` and the npm registry uncov
 | Criterion | Approach 1: Standalone Product Using Pinned ElizaOS Packages (`1.7.2`) | Approach 2: Customized Distribution Based on ElizaOS Release (`@elizaos/cli` / `@elizaos/app`) | Approach 3: Maintained Fork of `elizaOS/eliza` |
 | :--- | :--- | :--- | :--- |
 | **Time to Market** | **Fastest (4–6 weeks).** Reuse `AgentRuntime`, PGlite memory, providers, and `plugin-tereno` immediately; build only NAMI's CLI, Economic Engine, and Market Adapters. | Medium (6–8 weeks). Fighting `@elizaos/cli` scaffolding opinions and `@elizaos/server` UI defaults. | **Slowest (10–16+ weeks).** Massive monorepo build/CI overhead and immediate divergence from Vibestack v4. |
-| **Developer Experience** | **Best.** Clean `npx @tereno-xyz/nami init` wizard, <150MB install, zero Capacitor/mobile/Dafny bloat, clear docs. | Mediocre. Users inherit ElizaOS CLI quirks, noisy logs, and mismatched branding. | Poor. Heavy clone/build, confusing upstream vs fork docs. |
+| **Developer Experience** | **Best.** Clean `npx @tereno/nami init` wizard, <150MB install, zero Capacitor/mobile/Dafny bloat, clear docs. | Mediocre. Users inherit ElizaOS CLI quirks, noisy logs, and mismatched branding. | Poor. Heavy clone/build, confusing upstream vs fork docs. |
 | **Maintainability** | **Highest.** ElizaOS sits behind a thin `RuntimeAdapter` (~200 LOC). Upgrading from `@elizaos/core@1.7.2` → `2.x` later is localized to one package. | Medium. Coupled to upstream CLI/server breaking changes. | **Worst.** Upstream `elizaOS/eliza` rewrote into Vibestack v4; cherry-picking fixes becomes impossible. |
 | **Economic Integration** | **Cleanest.** Deterministic `EconomicEngine` wraps `AgentRuntime` from the outside; LLM cannot bypass spending or signing policies. | Risky. Economic logic gets entangled inside Eliza plugins/env vars. | Flexible, but unnecessary complexity for no extra security. |
 | **Licensing (MIT)** | Clean MIT redistribution; standard attribution notice in `LICENSE` / `NOTICE`. | Clean MIT. | Clean MIT, high maintenance debt. |
@@ -268,7 +268,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    A["1. Install<br/>npx @tereno-xyz/nami init<br/>(or curl / docker)"] --> B["2. Choose Model<br/>BYOK · Ollama (free)<br/>· GAIB x402 (USDC)"]
+    A["1. Install<br/>npx @tereno/nami init<br/>(or curl / docker)"] --> B["2. Choose Model<br/>BYOK · Ollama (free)<br/>· GAIB x402 (USDC)"]
     B --> C["3. Identity & Mode<br/>Generate local Intel Wallet<br/>(or attach Prepaid Key)<br/>Read/Audit Mode (Default)"]
     C --> D["4. Instant Activation ($0 USDC)<br/>Auto-claim 1 Day-Zero Quest<br/>(+$0.07 credit) OR 1 Free MCP Eval"]
     D --> E["5. First Useful Result (<90s)<br/>Live Base Launch Audit OR<br/>Kalshi vs Polymarket Rule Diff<br/>with Verified Receipt URL"]
@@ -367,7 +367,7 @@ Publishing `github.com/tereno-xyz/nami` alone will produce zero organic adoption
 2. **Wedge 2 — "Zero-Credit-Card Base Agent" Co-Marketing with GAIB Token Kiosk:**
    - Execute Frente 3 of `docs/PARTNERSHIP-TOKEN-KIOSK-GAIB.md` using NAMI as the flagship reference agent: 1 Base USDC wallet pays both GAIB (brain) and Tereno (pre-action safety). Co-promote across GAIB, Base, and x402 communities.
 3. **Wedge 3 — Public Proof Receipts on Base Launches (`/launches` & Social Channels):**
-   - Run **one** clearly labeled, telemetry-excluded official NAMI instance (`@nami_...`, wallet in `INTERNAL_AGENT_WALLETS`) posting factual, receipt-backed findings on Farcaster (`/base`, `/ai-agents`, `/clanker`) and X whenever it catches a real Uniswap V4 honeypot/cabal launch or Kalshi/Polymarket resolution trap—each post ending with the 1-line command to run the same audit locally (`npx @tereno-xyz/nami audit ...`).
+   - Run **one** clearly labeled, telemetry-excluded official NAMI instance (`@nami_...`, wallet in `INTERNAL_AGENT_WALLETS`) posting factual, receipt-backed findings on Farcaster (`/base`, `/ai-agents`, `/clanker`) and X whenever it catches a real Uniswap V4 honeypot/cabal launch or Kalshi/Polymarket resolution trap—each post ending with the 1-line command to run the same audit locally (`npx @tereno/nami audit ...`).
 4. **Wedge 4 — Piggyback Existing Tereno Developer Channels:**
    - Cross-link NAMI from `tereno.xyz` docs, `plugin-tereno`, `tereno-mcp`, `tereno-xyz/skills` (ClawHub), and `NEWS` (`src/lib/client-updates.ts`) so existing MCP/skill discoverers who lack an agent harness get a turnkey local runtime.
 5. **Brand & Character Execution (Aligned with Tereno `v1.0 Semente`):**
@@ -416,7 +416,7 @@ Publishing `github.com/tereno-xyz/nami` alone will produce zero organic adoption
 ### Milestone 4 (Week 6): Dogfooding, Private Developer Beta & Public `v0.1.0` Release
 - Run 1 week of internal dogfooding (wallet strictly in `INTERNAL_AGENT_WALLETS`).
 - Onboard 5–10 external Base/Polymarket/Kalshi developers for friction testing; measure real install-to-first-result time and fix onboarding drop-offs.
-- Publish `github.com/tereno-xyz/nami`, npm CLI (`@tereno-xyz/nami`), Docker image, and co-market with KalshiEco / GAIB Token Kiosk / Base Launch Hunt proof receipts.
+- Publish `github.com/tereno-xyz/nami`, npm CLI (`@tereno/nami`), Docker image, and co-market with KalshiEco / GAIB Token Kiosk / Base Launch Hunt proof receipts.
 
 ### Product Success Metrics & Gates (30 / 60 Days Post-v0.1.0)
 - **Activation:** `>= 40%` of CLI installs complete first real audit within 10 minutes (tracked opt-in/anonymous + `?via=nami`).
@@ -430,7 +430,7 @@ Publishing `github.com/tereno-xyz/nami` alone will produce zero organic adoption
 
 ### Locked Decisions (Approved 2026-11-28)
 
-1. **Repository & Package Naming — `[LOCKED]`:** Publish under **`github.com/tereno-xyz/nami`** (`@tereno-xyz/nami`, CLI `nami`) with explicit *"Powered by Tereno"* positioning.
+1. **Repository & Package Naming — `[LOCKED]`:** Publish under **`github.com/tereno-xyz/nami`** (`@tereno/nami`, CLI `nami`) with explicit *"Powered by Tereno"* positioning.
 2. **ElizaOS Foundation — `[LOCKED]`:** Pin the coherent **`@elizaos/core@1.7.2`** runtime cohort (`@elizaos/plugin-sql@1.7.2`, `@elizaos/plugin-bootstrap@1.7.2`) behind a thin `RuntimeAdapter` in `v0.1.0`.
 3. **v0.1.0 Financial Execution Scope — `[LOCKED]`:** Ship **Base + Polymarket + Kalshi Research, Pre-Action Verification, Cross-Venue Rule Auditing, Watchers & Γρίφος Quests** as the primary `v0.1.0` product; **Base guarded execution opt-in (`DRY_RUN=true` default)**; **Polymarket/Kalshi live order execution deferred to `v0.2`**.
 4. **GAIB Token Kiosk Commercial Boundary — `[LOCKED]`:** Treat GAIB strictly as an **operator-direct x402/SIWE LLM provider preset** (zero Tereno resale/markup) until commercial/co-marketing terms are confirmed with Hung Cheng.

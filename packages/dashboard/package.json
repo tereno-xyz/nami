@@ -1,5 +1,5 @@
 {
-  "name": "@tereno-xyz/nami-dashboard",
+  "name": "@tereno/nami-dashboard",
   "version": "0.1.0",
   "description": "Local-only brutalist telemetry & kill-switch dashboard for NAMI (127.0.0.1)",
   "type": "module",
@@ -20,10 +20,10 @@
     "clean": "rm -rf dist dist-test tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@tereno-xyz/nami-core": "workspace:*",
-    "@tereno-xyz/nami-economics": "workspace:*",
-    "@tereno-xyz/nami-markets": "workspace:*",
-    "@tereno-xyz/nami-tereno-bridge": "workspace:*",
+    "@tereno/nami-core": "workspace:*",
+    "@tereno/nami-economics": "workspace:*",
+    "@tereno/nami-markets": "workspace:*",
+    "@tereno/nami-tereno-bridge": "workspace:*",
     "ws": "^8.18.0"
   },
   "devDependencies": {

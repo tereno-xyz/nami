@@ -1,5 +1,5 @@
 {
-  "name": "@tereno-xyz/nami-economics",
+  "name": "@tereno/nami-economics",
   "version": "0.1.0",
   "description": "Deterministic economic execution plane, encrypted keystore, policy guard, crash-safe x402 WAL, and cost ledger for NAMI (zero LLM access to keys)",
   "type": "module",

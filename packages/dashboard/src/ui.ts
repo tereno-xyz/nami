@@ -696,7 +696,7 @@ export function renderAgentDashboardHtml(): string {
       <section class="view" id="view-settings">
         <div class="section-head">
           <h2>Settings // AI Brain, Guardrails, Wallet &amp; Security</h2>
-          <span class="section-sub">All limits are clamped to hard code ceilings in <code>@tereno-xyz/nami-economics</code>.</span>
+          <span class="section-sub">All limits are clamped to hard code ceilings in <code>@tereno/nami-economics</code>.</span>
         </div>
 
         <div class="bento">

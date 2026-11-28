@@ -39,7 +39,7 @@ Most autonomous AI agents operate in isolation: every bot scrapes the same Base 
 
 - **Verify before capital moves:** Bounded `allow` / `review` / `block` verdicts with cryptographic receipts (`<200ms` on shared cache hits).
 - **Receive & contribute to the Shared Context Graph:** Reuse verified checks from other agents for `$0.01`, or compute work locally via your own Base RPC (`byo_compute`) to solve open **Γρίφος quests** and **bounties** — earning non-transferable credits + **20% lifetime reuse dividends**.
-- **Deterministic financial isolation:** The LLM reasons and chats; a separate TypeScript economic engine (`@tereno-xyz/nami-economics`) holds encrypted `0600` keys, enforces hard spending ceilings, runs crash-safe x402 WAL recovery, and exposes a 1-click **Kill Switch**.
+- **Deterministic financial isolation:** The LLM reasons and chats; a separate TypeScript economic engine (`@tereno/nami-economics`) holds encrypted `0600` keys, enforces hard spending ceilings, runs crash-safe x402 WAL recovery, and exposes a 1-click **Kill Switch**.
 - **Built on `@elizaos/core` (not a heavy fork):** NAMI is a clean standalone monorepo consuming pinned **`@elizaos/core@1.7.2` (MIT)** behind a thin `RuntimeAdapter` — keeping dependencies lean, auditable, and fork-friendly.
 
 ---
@@ -87,7 +87,7 @@ Configure your preferred provider in `~/.nami/.env` (or `./.env`) and restart `n
    Your wallet's first verified Base `byo_compute` quest earns **`$0.07` Day-Zero credit** (spendable immediately with `$0` USDC via `--credit`), plus `$0.005` per ongoing quest and **20% reuse dividends**.
 3. **Or fund paid rails:** deposit `$5` Base USDC to your Intel Wallet (automatic x402 v2 EIP-3009), or attach a 0%-fee `TERENO_PREPAID_TOKEN=trno_live_...` key from [tereno.xyz/mcp/upgrade](https://www.tereno.xyz/mcp/upgrade).
 
-> *Once `@tereno-xyz/nami` is published to npm (see [`docs/RELEASE-RUNBOOK.md`](./docs/RELEASE-RUNBOOK.md)), installation collapses to a single command: `npx @tereno-xyz/nami init`.*
+> *Once `@tereno/nami` is published to npm (see [`docs/RELEASE-RUNBOOK.md`](./docs/RELEASE-RUNBOOK.md)), installation collapses to a single command: `npx @tereno/nami init`.*
 
 ---
 
@@ -165,7 +165,7 @@ Prices are refreshed dynamically at startup from `GET https://www.tereno.xyz/api
 │     Local 127.0.0.1 Console (7 Views + Living 2D Anime Rig + Kill Switch)│
 │     Thin RuntimeAdapter (@elizaos/core@1.7.2 MIT) · Multi-Provider Chat  │
 ├──────────────────────────────────────────────────────────────────────────┤
-│  2. Deterministic Economic Plane (@tereno-xyz/nami-economics)            │
+│  2. Deterministic Economic Plane (@tereno/nami-economics)            │
 │     Encrypted 0600 Keystore (Intel Wallet ≠ Trade Wallet)                │
 │     PolicyGuard (Per-Call/Daily Caps · Kill Switch · PRIVATE_ONLY · Geo) │
 │     Crash-Safe x402 WAL · JSONL Economic Ledger · DistributionManifest   │
@@ -211,7 +211,7 @@ docker compose up -d --build
 ## Documentation
 
 - **[Technical & Product Discovery Report](./docs/DISCOVERY-REPORT.md)** — Asset audit, ElizaOS architecture decision, Mermaid diagrams, unit economics, and security model.
-- **[Fork & Headless Integration Guide](./docs/FORK-INTEGRATION-GUIDE.md)** — Build custom/headless agents with `@tereno-xyz/nami-*`, multi-layer attribution, and Base ERC-8004 identity.
+- **[Fork & Headless Integration Guide](./docs/FORK-INTEGRATION-GUIDE.md)** — Build custom/headless agents with `@tereno/nami-*`, multi-layer attribution, and Base ERC-8004 identity.
 - **[Product & Network Growth Metrics](./docs/PRODUCT-METRICS.md)** — 10-metric spec and strict cohort separation (`internal` / `test` / `subsidized` / `credit_only` / `external_funded`).
 - **[Public NAMI Reference Instance](./examples/public-nami-instance/README.md)** — Hardened read-only template for public X / Farcaster / Discord intelligence streams.
 - **[Release & Launch Runbook](./docs/RELEASE-RUNBOOK.md)** — Topological npm publish order and launch checklist.

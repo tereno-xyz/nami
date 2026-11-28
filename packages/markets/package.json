@@ -1,5 +1,5 @@
 {
-  "name": "@tereno-xyz/nami-markets",
+  "name": "@tereno/nami-markets",
   "version": "0.1.0",
   "description": "Pluggable MarketAdapter plane for NAMI: Base, Polymarket, Kalshi (cross-venue divergence), and Γρίφος byo_compute QuestWorker",
   "type": "module",
@@ -20,8 +20,8 @@
     "clean": "rm -rf dist dist-test tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@tereno-xyz/nami-economics": "workspace:*",
-    "@tereno-xyz/nami-tereno-bridge": "workspace:*",
+    "@tereno/nami-economics": "workspace:*",
+    "@tereno/nami-tereno-bridge": "workspace:*",
     "viem": "^2.52.2"
   }
 }

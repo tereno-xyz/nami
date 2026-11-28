@@ -4,17 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { WebSocket } from "ws";
-import { NamiChatSession } from "@tereno-xyz/nami-core";
-import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno-xyz/nami-economics";
-import { BaseAdapter, KalshiAdapter, NamiWatchDaemon, PolymarketAdapter, QuestWorker } from "@tereno-xyz/nami-markets";
-import { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+import { NamiChatSession } from "@tereno/nami-core";
+import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno/nami-economics";
+import { BaseAdapter, KalshiAdapter, NamiWatchDaemon, PolymarketAdapter, QuestWorker } from "@tereno/nami-markets";
+import { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import { parseCosmeticCommand, startLocalDashboard, type CompanionEvent } from "../src/index.js";
 
 function makeTempDir(): string {
   return mkdtempSync(join(tmpdir(), "nami-dash-test-"));
 }
 
-describe("@tereno-xyz/nami-dashboard 7-view agent console", () => {
+describe("@tereno/nami-dashboard 7-view agent console", () => {
   it("serves all 7 views, bundled avatar, chat, investigate, watch config, settings clamping, and kill switch on 127.0.0.1", async () => {
     const dir = makeTempDir();
     let dash: Awaited<ReturnType<typeof startLocalDashboard>> | null = null;

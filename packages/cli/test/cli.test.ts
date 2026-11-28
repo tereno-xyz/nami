@@ -32,7 +32,7 @@ async function runCli(
   return { out, err };
 }
 
-describe("@tereno-xyz/nami CLI end-to-end", () => {
+describe("@tereno/nami CLI end-to-end", () => {
   it("runs init --non-interactive with encrypted keystore, checks budget, engages kill switch, and blocks audits", async () => {
     const dir = makeTempDir();
     try {

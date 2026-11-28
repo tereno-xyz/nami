@@ -1,5 +1,5 @@
-import type { BudgetSummary } from "@tereno-xyz/nami-economics";
-import type { MarketAuditReport } from "@tereno-xyz/nami-markets";
+import type { BudgetSummary } from "@tereno/nami-economics";
+import type { MarketAuditReport } from "@tereno/nami-markets";
 
 const USE_COLOR = !process.env.NO_COLOR && process.stdout.isTTY;
 

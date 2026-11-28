@@ -8,14 +8,14 @@ import {
   loadDistributionManifest,
   loadEconomicConfig,
   PolicyGuard,
-} from "@tereno-xyz/nami-economics";
+} from "@tereno/nami-economics";
 import { TerenoBridge } from "../src/index.js";
 
 function makeTempDir(): string {
   return mkdtempSync(join(tmpdir(), "nami-bridge-test-"));
 }
 
-describe("@tereno-xyz/nami-tereno-bridge", () => {
+describe("@tereno/nami-tereno-bridge", () => {
   it("refreshes catalog prices dynamically and fetches NEWS", async () => {
     const dir = makeTempDir();
     try {

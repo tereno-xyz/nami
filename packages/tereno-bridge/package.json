@@ -1,5 +1,5 @@
 {
-  "name": "@tereno-xyz/nami-tereno-bridge",
+  "name": "@tereno/nami-tereno-bridge",
   "version": "0.1.0",
   "description": "Typed Tereno client bridge for NAMI supporting all 6 canonical capabilities (including Kalshi & cross-venue), x402 v2, prepaid USDC keys, Γρίφος quests, and $TERENO delegation",
   "type": "module",
@@ -20,7 +20,7 @@
     "clean": "rm -rf dist dist-test tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@tereno-xyz/nami-economics": "workspace:*",
+    "@tereno/nami-economics": "workspace:*",
     "tereno-client": "^0.6.2",
     "viem": "^2.52.2"
   }

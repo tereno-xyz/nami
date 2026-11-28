@@ -1,4 +1,4 @@
-# @tereno-xyz/nami-social
+# @tereno/nami-social
 
 Modular, opt-in social publishing runtime for NAMI supporting **X**, **Farcaster (Neynar)**, and **Discord**.
 

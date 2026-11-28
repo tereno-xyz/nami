@@ -1,4 +1,4 @@
-import type { InvokeMetadata, TerenoInvokeOutcome } from "@tereno-xyz/nami-tereno-bridge";
+import type { InvokeMetadata, TerenoInvokeOutcome } from "@tereno/nami-tereno-bridge";
 
 export type MarketVenueId = "base" | "polymarket" | "kalshi";
 

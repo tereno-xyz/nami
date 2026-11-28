@@ -1,5 +1,5 @@
-import type { EconomicConfig } from "@tereno-xyz/nami-economics";
-import type { InvokeMetadata, TerenoBridge, TerenoInvokeOutcome } from "@tereno-xyz/nami-tereno-bridge";
+import type { EconomicConfig } from "@tereno/nami-economics";
+import type { InvokeMetadata, TerenoBridge, TerenoInvokeOutcome } from "@tereno/nami-tereno-bridge";
 import { createPublicClient, getAddress, http, isAddress, keccak256, parseAbi, type Address, type Hex } from "viem";
 import { base, baseSepolia } from "viem/chains";
 import {

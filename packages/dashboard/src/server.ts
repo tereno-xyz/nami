@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { NamiChatSession } from "@tereno-xyz/nami-core";
+import type { NamiChatSession } from "@tereno/nami-core";
 import {
   HARD_MAX_CALL_USD,
   HARD_MAX_DAILY_INTEL_USD,
@@ -11,15 +11,15 @@ import {
   type EconomicConfig,
   type EconomicLedger,
   type PolicyGuard,
-} from "@tereno-xyz/nami-economics";
+} from "@tereno/nami-economics";
 import type {
   BaseAdapter,
   KalshiAdapter,
   NamiWatchDaemon,
   PolymarketAdapter,
   QuestWorker,
-} from "@tereno-xyz/nami-markets";
-import { NAMI_CLIENT_VERSION, type TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+} from "@tereno/nami-markets";
+import { NAMI_CLIENT_VERSION, type TerenoBridge } from "@tereno/nami-tereno-bridge";
 import {
   attachCompanionWebSocket,
   parseCosmeticCommand,

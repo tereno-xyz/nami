@@ -7,8 +7,8 @@ import {
   type EconomicConfig,
   type EconomicLedger,
   type PolicyGuard,
-} from "@tereno-xyz/nami-economics";
-import type { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+} from "@tereno/nami-economics";
+import type { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import { NAMI_CHARACTER } from "./character.js";
 import { createNamiPlugin, type NamiLiveActivitySnapshot } from "./runtime-adapter.js";
 

@@ -12,12 +12,12 @@ Import only the layers your fork needs:
 
 | Package | What It Owns | Safe to Use Headless / Standalone? |
 | :--- | :--- | :--- |
-| `@tereno-xyz/nami-economics` | `EconomicConfig`, `PolicyGuard`, encrypted `0600` keystore, crash-safe `PaymentWal`, JSONL `EconomicLedger`, `DistributionManifest`, GAIB direct SIWE auth. | Yes — zero UI, zero LLM dependencies. |
-| `@tereno-xyz/nami-tereno-bridge` | All 6 canonical Tereno capabilities, x402 v2 (`tereno-client`), prepaid keys, EIP-712 credit invokes, free daily MCP trial, Γρίφος quests, artifact publishing, `$TERENO` delegation check. | Yes — drop directly into any Node.js bot or worker. |
-| `@tereno-xyz/nami-markets` | `MarketAdapter` interface, `BaseAdapter` (including local `byo_compute` bytecode inspection & ERC-7579 `TerenoGuardHook` executor), `PolymarketAdapter`, `KalshiAdapter`, `QuestWorker`, `NamiWatchDaemon`. | Yes — add your own venue adapter without touching core. |
-| `@tereno-xyz/nami-core` | Thin `@elizaos/core@1.7.2` `RuntimeAdapter`, `NAMI_CHARACTER`, multi-provider `NamiChatSession`. | Optional — replace with your own agent framework or LangGraph/Eliza/OpenClaw runtime. |
-| `@tereno-xyz/nami-social` | Privacy-scrubbed `ShareableIntelligenceArtifact` builder + opt-in X, Farcaster (Neynar), and Discord webhook connectors. | Optional — disabled by default. |
-| `@tereno-xyz/nami-dashboard` | Local-only `127.0.0.1` 7-view Agent Console + Kill Switch UI. | Optional — omit entirely in server/headless deployments. |
+| `@tereno/nami-economics` | `EconomicConfig`, `PolicyGuard`, encrypted `0600` keystore, crash-safe `PaymentWal`, JSONL `EconomicLedger`, `DistributionManifest`, GAIB direct SIWE auth. | Yes — zero UI, zero LLM dependencies. |
+| `@tereno/nami-tereno-bridge` | All 6 canonical Tereno capabilities, x402 v2 (`tereno-client`), prepaid keys, EIP-712 credit invokes, free daily MCP trial, Γρίφος quests, artifact publishing, `$TERENO` delegation check. | Yes — drop directly into any Node.js bot or worker. |
+| `@tereno/nami-markets` | `MarketAdapter` interface, `BaseAdapter` (including local `byo_compute` bytecode inspection & ERC-7579 `TerenoGuardHook` executor), `PolymarketAdapter`, `KalshiAdapter`, `QuestWorker`, `NamiWatchDaemon`. | Yes — add your own venue adapter without touching core. |
+| `@tereno/nami-core` | Thin `@elizaos/core@1.7.2` `RuntimeAdapter`, `NAMI_CHARACTER`, multi-provider `NamiChatSession`. | Optional — replace with your own agent framework or LangGraph/Eliza/OpenClaw runtime. |
+| `@tereno/nami-social` | Privacy-scrubbed `ShareableIntelligenceArtifact` builder + opt-in X, Farcaster (Neynar), and Discord webhook connectors. | Optional — disabled by default. |
+| `@tereno/nami-dashboard` | Local-only `127.0.0.1` 7-view Agent Console + Kill Switch UI. | Optional — omit entirely in server/headless deployments. |
 
 ---
 
@@ -29,9 +29,9 @@ import {
   loadDistributionManifest,
   loadEconomicConfig,
   PolicyGuard,
-} from "@tereno-xyz/nami-economics";
-import { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
-import { BaseAdapter, KalshiAdapter } from "@tereno-xyz/nami-markets";
+} from "@tereno/nami-economics";
+import { TerenoBridge } from "@tereno/nami-tereno-bridge";
+import { BaseAdapter, KalshiAdapter } from "@tereno/nami-markets";
 
 const config = loadEconomicConfig(process.env);
 const ledger = new EconomicLedger(config.ledgerPath);
@@ -100,7 +100,7 @@ HTTP headers are trivial to spoof, so NAMI and Tereno separate **advisory teleme
 
 ## 4. Security Boundaries Forks Should Preserve
 
-If you customize NAMI for production trading or public communities, preserve these invariants from `@tereno-xyz/nami-economics`:
+If you customize NAMI for production trading or public communities, preserve these invariants from `@tereno/nami-economics`:
 
 - **Keep keys out of LLM context windows:** Never place private keys, keystore passphrases, or API tokens into character files, system prompts, or chat history.
 - **Keep Intel Wallet ≠ Trade Wallet:** Fund the Intel Wallet with small Base USDC amounts (`$5–$20`) for intelligence/GAIB calls; isolate any capital execution wallet behind `NAMI_DRY_RUN=true` and `PolicyGuard`.

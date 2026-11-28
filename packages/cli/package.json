@@ -1,5 +1,5 @@
 {
-  "name": "@tereno-xyz/nami",
+  "name": "@tereno/nami",
   "version": "0.1.0",
   "description": "NAMI — Open-source autonomous economic agent CLI powered by Tereno (Base, Polymarket, Kalshi)",
   "type": "module",
@@ -23,12 +23,12 @@
     "clean": "rm -rf dist dist-test tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@tereno-xyz/nami-core": "workspace:*",
-    "@tereno-xyz/nami-dashboard": "workspace:*",
-    "@tereno-xyz/nami-economics": "workspace:*",
-    "@tereno-xyz/nami-markets": "workspace:*",
-    "@tereno-xyz/nami-social": "workspace:*",
-    "@tereno-xyz/nami-tereno-bridge": "workspace:*",
+    "@tereno/nami-core": "workspace:*",
+    "@tereno/nami-dashboard": "workspace:*",
+    "@tereno/nami-economics": "workspace:*",
+    "@tereno/nami-markets": "workspace:*",
+    "@tereno/nami-social": "workspace:*",
+    "@tereno/nami-tereno-bridge": "workspace:*",
     "commander": "^13.1.0"
   }
 }

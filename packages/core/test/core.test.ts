@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { IAgentRuntime, Memory } from "@elizaos/core";
-import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno-xyz/nami-economics";
-import { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno/nami-economics";
+import { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import { createNamiAgentBundle, NAMI_CHARACTER, NamiChatSession } from "../src/index.js";
 
 function makeTempDir(): string {
@@ -19,7 +19,7 @@ function fakeMemory(text: string, source = "cli", id = "msg-1"): Memory {
   } as unknown as Memory;
 }
 
-describe("@tereno-xyz/nami-core thin ElizaOS 1.7.2 adapter", () => {
+describe("@tereno/nami-core thin ElizaOS 1.7.2 adapter", () => {
   it("never embeds secrets in NAMI_CHARACTER or economic provider", async () => {
     const dir = makeTempDir();
     try {

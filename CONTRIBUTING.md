@@ -16,7 +16,7 @@ pnpm run check
 - **`packages/core`**: The **only** package allowed to import `@elizaos/core` (currently pinned at `1.7.2`). Never pass private keys or raw secrets into character definitions or providers.
 - **`packages/markets`**: Pluggable `MarketAdapter` implementations (`BaseAdapter`, `PolymarketAdapter`, `KalshiAdapter`, `QuestWorker`, `NamiWatchDaemon`).
 - **`packages/dashboard`**: Local-only (`127.0.0.1`) HTTP telemetry console.
-- **`packages/cli`**: `@tereno-xyz/nami` CLI entrypoint.
+- **`packages/cli`**: `@tereno/nami` CLI entrypoint.
 
 ## Adding a New Market Adapter
 

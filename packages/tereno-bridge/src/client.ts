@@ -9,7 +9,7 @@ import {
   type EconomicLedger,
   type PolicyGuard,
   type SignerHandle,
-} from "@tereno-xyz/nami-economics";
+} from "@tereno/nami-economics";
 import { createTerenoClient, TerenoPaymentPendingError } from "tereno-client";
 import { keccak256, toHex } from "viem";
 import type {

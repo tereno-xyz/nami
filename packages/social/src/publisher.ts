@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { EconomicConfig, PolicyGuard } from "@tereno-xyz/nami-economics";
+import type { EconomicConfig, PolicyGuard } from "@tereno/nami-economics";
 import type { ShareableIntelligenceArtifact, SocialChannelId } from "./artifact.js";
 import type { SocialConnector, SocialPublishReceipt } from "./connectors.js";
 

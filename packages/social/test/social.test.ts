@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno-xyz/nami-economics";
-import type { MarketAuditReport } from "@tereno-xyz/nami-markets";
+import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno/nami-economics";
+import type { MarketAuditReport } from "@tereno/nami-markets";
 import {
   buildShareableArtifact,
   DiscordSocialConnector,
@@ -50,7 +50,7 @@ function sampleReport(subject = "KXFEDDECISION-26DEC", summary = "Kalshi early-c
   };
 }
 
-describe("@tereno-xyz/nami-social guardrails & artifact publishing", () => {
+describe("@tereno/nami-social guardrails & artifact publishing", () => {
   it("builds bounded shareable artifacts, stays disabled by default, blocks private wallet leaks, and prevents duplicates", async () => {
     const dir = makeTempDir();
     try {

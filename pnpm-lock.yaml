@@ -17,22 +17,22 @@ importers:
 
   packages/cli:
     dependencies:
-      '@tereno-xyz/nami-core':
+      '@tereno/nami-core':
         specifier: workspace:*
         version: link:../core
-      '@tereno-xyz/nami-dashboard':
+      '@tereno/nami-dashboard':
         specifier: workspace:*
         version: link:../dashboard
-      '@tereno-xyz/nami-economics':
+      '@tereno/nami-economics':
         specifier: workspace:*
         version: link:../economics
-      '@tereno-xyz/nami-markets':
+      '@tereno/nami-markets':
         specifier: workspace:*
         version: link:../markets
-      '@tereno-xyz/nami-social':
+      '@tereno/nami-social':
         specifier: workspace:*
         version: link:../social
-      '@tereno-xyz/nami-tereno-bridge':
+      '@tereno/nami-tereno-bridge':
         specifier: workspace:*
         version: link:../tereno-bridge
       commander:
@@ -44,25 +44,25 @@ importers:
       '@elizaos/core':
         specifier: 1.7.2
         version: 1.7.2(ws@8.21.0)
-      '@tereno-xyz/nami-economics':
+      '@tereno/nami-economics':
         specifier: workspace:*
         version: link:../economics
-      '@tereno-xyz/nami-tereno-bridge':
+      '@tereno/nami-tereno-bridge':
         specifier: workspace:*
         version: link:../tereno-bridge
 
   packages/dashboard:
     dependencies:
-      '@tereno-xyz/nami-core':
+      '@tereno/nami-core':
         specifier: workspace:*
         version: link:../core
-      '@tereno-xyz/nami-economics':
+      '@tereno/nami-economics':
         specifier: workspace:*
         version: link:../economics
-      '@tereno-xyz/nami-markets':
+      '@tereno/nami-markets':
         specifier: workspace:*
         version: link:../markets
-      '@tereno-xyz/nami-tereno-bridge':
+      '@tereno/nami-tereno-bridge':
         specifier: workspace:*
         version: link:../tereno-bridge
       ws:
@@ -81,10 +81,10 @@ importers:
 
   packages/markets:
     dependencies:
-      '@tereno-xyz/nami-economics':
+      '@tereno/nami-economics':
         specifier: workspace:*
         version: link:../economics
-      '@tereno-xyz/nami-tereno-bridge':
+      '@tereno/nami-tereno-bridge':
         specifier: workspace:*
         version: link:../tereno-bridge
       viem:
@@ -93,16 +93,16 @@ importers:
 
   packages/social:
     dependencies:
-      '@tereno-xyz/nami-economics':
+      '@tereno/nami-economics':
         specifier: workspace:*
         version: link:../economics
-      '@tereno-xyz/nami-markets':
+      '@tereno/nami-markets':
         specifier: workspace:*
         version: link:../markets
 
   packages/tereno-bridge:
     dependencies:
-      '@tereno-xyz/nami-economics':
+      '@tereno/nami-economics':
         specifier: workspace:*
         version: link:../economics
       tereno-client:

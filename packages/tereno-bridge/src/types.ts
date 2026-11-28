@@ -1,4 +1,4 @@
-import type { ChannelOrigin } from "@tereno-xyz/nami-economics";
+import type { ChannelOrigin } from "@tereno/nami-economics";
 
 export type CanonicalCapabilityId =
   | "contract.guard"

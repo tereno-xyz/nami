@@ -1,5 +1,5 @@
-import type { EconomicConfig } from "@tereno-xyz/nami-economics";
-import type { InvokeMetadata, TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
+import type { EconomicConfig } from "@tereno/nami-economics";
+import type { InvokeMetadata, TerenoBridge } from "@tereno/nami-tereno-bridge";
 import type {
   DiscoveredOpportunity,
   EligibilityStatus,

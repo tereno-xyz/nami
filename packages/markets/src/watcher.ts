@@ -1,4 +1,4 @@
-import type { PolicyGuard } from "@tereno-xyz/nami-economics";
+import type { PolicyGuard } from "@tereno/nami-economics";
 import type { BaseAdapter } from "./base-adapter.js";
 import type { OpenQuestSummary, QuestWorker } from "./quest-worker.js";
 import type { DiscoveredOpportunity } from "./types.js";

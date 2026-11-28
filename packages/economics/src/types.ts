@@ -168,7 +168,7 @@ export interface PendingPaymentEnvelope {
 }
 
 /**
- * Bounded signing boundary owned strictly by @tereno-xyz/nami-economics.
+ * Bounded signing boundary owned strictly by @tereno/nami-economics.
  * Never exposes the raw private key string to callers or LLM prompts.
  */
 export interface SignerHandle {

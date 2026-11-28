@@ -6,7 +6,7 @@ export type TelemetryMode = "off" | "local_only" | "headers_only";
 /**
  * Fork-friendly distribution manifest.
  *
- * Developers who fork NAMI or embed `@tereno-xyz/nami-tereno-bridge` in a custom
+ * Developers who fork NAMI or embed `@tereno/nami-tereno-bridge` in a custom
  * headless agent can declare their own `distributionId` and optional onchain
  * Base ERC-8004 `agentId` without losing any Tereno capability, credit, or
  * Context Graph benefit.
