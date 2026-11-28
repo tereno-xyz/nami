@@ -18,7 +18,8 @@ export type CompanionBehaviorState =
   | "risk_detected"
   | "confused"
   | "sleeping"
-  | "offline";
+  | "offline"
+  | "needs_approval";
 
 export interface CompanionEvent {
   type: "hello" | "state" | "chat_reply" | "cosmetic" | "notification" | "budget_update" | "error";
@@ -59,7 +60,7 @@ export function parseCosmeticCommand(rawMessage: string): CosmeticIntent | null 
   const target = stripped || msg;
 
   if (/^(smile|sorria|sorri|sorriso|happy|fica feliz)[.!?]*$/.test(target)) {
-    return { state: "greeting", expression: "smile", reply: "Always ready to inspect Base, Polymarket, and Kalshi with you." };
+    return { state: "greeting", expression: "smile", reply: "Always ready to inspect Base tokens and contracts with you." };
   }
   if (/^(wave|acene|acena|d[aá]\s+tchau|oi|ol[aá]|hello|hi)[.!?]*$/.test(target)) {
     return { state: "greeting", expression: "smile", gesture: "wave", reply: "Hey! NAMI online — zero paid calls until you ask." };
@@ -232,7 +233,8 @@ export function attachCompanionWebSocket(
         return;
       }
 
-      const looksLikeAudit = /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com/i.test(text);
+      const pmOn = options.predictionMarkets ?? (options.runtimeEnv ?? process.env).NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+      const looksLikeAudit = (pmOn ? /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com/i : /0x[a-fA-F0-9]{40}/).test(text);
       broadcast({
         type: "state",
         at: new Date().toISOString(),

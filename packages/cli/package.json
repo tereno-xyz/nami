@@ -1,7 +1,7 @@
 {
   "name": "@tereno/nami",
   "version": "0.1.0",
-  "description": "NAMI — Open-source autonomous economic agent CLI powered by Tereno (Base, Polymarket, Kalshi)",
+  "description": "NAMI — Open-source autonomous economic agent CLI for Base risk checks & Tereno shared intelligence",
   "type": "module",
   "license": "MIT",
   "bin": {

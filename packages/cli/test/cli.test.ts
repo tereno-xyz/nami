@@ -74,6 +74,42 @@ describe("@tereno/nami CLI end-to-end", () => {
       assert.equal(summary.intelDailyCapUsd, 1);
       assert.equal(summary.killSwitchActive, false);
 
+      // 2b. CLI checks refuse before owner notice acceptance; `nami consent accept --yes` records 0600 consent.json
+      let preConsentFetch = false;
+      const preConsent = await runCli(
+        ["audit", "base", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "--free-trial", "--json"],
+        env,
+        async () => {
+          preConsentFetch = true;
+          return new Response("{}", { status: 200 });
+        },
+      );
+      assert.equal(preConsentFetch, false);
+      const preConsentData = JSON.parse(preConsent.out.join("\n")) as { ok: boolean; consentRequired: boolean };
+      assert.equal(preConsentData.ok, false);
+      assert.equal(preConsentData.consentRequired, true);
+
+      const consentRes = await runCli(["consent", "accept", "--yes", "--json"], env);
+      const consentData = JSON.parse(consentRes.out.join("\n")) as { ok: boolean; consent: { accepted: boolean } };
+      assert.equal(consentData.ok, true);
+      assert.equal(consentData.consent.accepted, true);
+      assert.equal(statSync(join(dir, "consent.json")).mode & 0o777, 0o600);
+
+      // 2c. Paid CLI audit requires explicit --yes confirmation in non-interactive mode
+      let unconfirmedFetch = false;
+      const unconfirmedPaid = await runCli(
+        ["audit", "base", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "--json"],
+        env,
+        async () => {
+          unconfirmedFetch = true;
+          return new Response("{}", { status: 200 });
+        },
+      );
+      assert.equal(unconfirmedFetch, false);
+      const unconfirmedData = JSON.parse(unconfirmedPaid.out.join("\n")) as { ok: boolean; approvalRequired: boolean };
+      assert.equal(unconfirmedData.ok, false);
+      assert.equal(unconfirmedData.approvalRequired, true);
+
       // 3. Engage kill switch -> audit base must be blocked BEFORE network
       await runCli(["halt", "test_emergency"], env);
       let fetchCalled = false;
@@ -97,7 +133,7 @@ describe("@tereno/nami CLI end-to-end", () => {
       await runCli(["resume"], env);
       const marketRes = await runCli(
         ["audit", "market", "KXFEDDECISION-26DEC", "--compare", "--free-trial", "--json"],
-        env,
+        { ...env, NAMI_ENABLE_PREDICTION_MARKETS: "true" },
         async (url) => {
           if (String(url).includes("/api/mcp")) {
             return new Response(

@@ -25,6 +25,11 @@ export interface ChatEngineOptions {
   fetchImpl?: typeof fetch;
   getLiveActivity?: () => NamiLiveActivitySnapshot | null;
   runSafeQuestDryRun?: (questId?: string) => Promise<string>;
+  checkConsent?: () => { accepted: boolean; version: string };
+  requestPaidCheckApproval?: (input: {
+    address: string;
+    baseMode: "launch" | "contract" | "holders";
+  }) => { id: string; title: string; amountUsd: number } | null;
 }
 
 export interface ChatTurnResult {
@@ -95,15 +100,37 @@ function estimateCostUsd(
  *    strictly gated by PolicyGuard and logged to EconomicLedger.
  * 3. Works even with zero LLM keys configured (deterministic audit/budget/quest mode).
  */
+const ADVICE_INTENT =
+  /\b(should i|do i|is it a good|worth (buying|it)|buy|sell|short|long|bet|invest|price target|moon|pump)\b|devo (comprar|vender|apostar)|vale a pena|compro|vendo|aposto|investir|vai subir|vai cair/i;
+
+const PREDICTION_TOPIC =
+  /\b(kalshi|polymarket|prediction markets?|uma\s+oracle|cross-venue|KX[A-Z0-9-]{3,})\b|polymarket\.com|kalshi\.com|mercados? de previs[aã]o/i;
+export const PREDICTION_OFF_REPLY =
+  "Prediction markets (Polymarket, Kalshi) are turned off in this build of NAMI — they are restricted or prohibited in many countries. I can check Base tokens and contracts for risk flags instead: paste a 0x address.";
+
+export const NAMI_ADVICE_NOTICE =
+  "Note: I'm software, not a financial adviser. This is not a recommendation — checks are automated and can be wrong or out of date. The decision is yours.";
+
+/** Adds a fixed, non-removable notice to LLM replies when the user asks for trading or betting guidance. */
+export function withAdviceNotice(userText: string, reply: string): string {
+  if (!ADVICE_INTENT.test(userText)) return reply;
+  return `${reply.trim()}\n\n${NAMI_ADVICE_NOTICE}`;
+}
+
 export class NamiChatSession {
   private readonly plugin;
   private readonly history: ChatMessage[] = [];
-  private readonly provider: LlmProviderId;
-  private readonly model: string;
+  private provider: LlmProviderId;
+  private model: string;
   private readonly env: Record<string, string | undefined>;
   private readonly fetchImpl: typeof fetch;
   private liveActivityGetter?: () => NamiLiveActivitySnapshot | null;
   private questDryRunHandler?: (questId?: string) => Promise<string>;
+  private consentChecker?: () => { accepted: boolean; version: string };
+  private paidCheckApprovalHandler?: (input: {
+    address: string;
+    baseMode: "launch" | "contract" | "holders";
+  }) => { id: string; title: string; amountUsd: number } | null;
 
   constructor(private readonly options: ChatEngineOptions) {
     this.env = options.env ?? process.env;
@@ -112,12 +139,17 @@ export class NamiChatSession {
     this.model = options.model?.trim() || defaultModelFor(this.provider);
     this.liveActivityGetter = options.getLiveActivity;
     this.questDryRunHandler = options.runSafeQuestDryRun;
+    this.consentChecker = options.checkConsent;
+    this.paidCheckApprovalHandler = options.requestPaidCheckApproval;
     this.plugin = createNamiPlugin({
       config: options.config,
       policyGuard: options.policyGuard,
       ledger: options.ledger,
       bridge: options.bridge,
+      predictionMarkets: this.isPredictionEnabled(),
       getLiveActivity: () => this.liveActivityGetter?.() ?? null,
+      checkConsent: () => (this.consentChecker ? this.consentChecker() : { accepted: true, version: "" }),
+      requestPaidCheckApproval: (input) => this.paidCheckApprovalHandler?.(input) ?? null,
       runSafeQuestDryRun: (questId) => {
         if (!this.questDryRunHandler) {
           return Promise.resolve("Quest worker not attached. Open the Work tab or run `nami quest solve --dry-run`.");
@@ -127,13 +159,24 @@ export class NamiChatSession {
     });
   }
 
-  /** Attaches read-only runtime context & safe $0 quest dry-run hook from the local dashboard/daemon. */
+  private isPredictionEnabled(): boolean {
+    return this.env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+  }
+
+  /** Attaches read-only runtime context, consent/approval hooks & safe $0 quest dry-run hook from the local dashboard/daemon. */
   attachRuntimeHooks(hooks: {
     getLiveActivity?: () => NamiLiveActivitySnapshot | null;
     runSafeQuestDryRun?: (questId?: string) => Promise<string>;
+    checkConsent?: () => { accepted: boolean; version: string };
+    requestPaidCheckApproval?: (input: {
+      address: string;
+      baseMode: "launch" | "contract" | "holders";
+    }) => { id: string; title: string; amountUsd: number } | null;
   }): void {
     if (hooks.getLiveActivity) this.liveActivityGetter = hooks.getLiveActivity;
     if (hooks.runSafeQuestDryRun) this.questDryRunHandler = hooks.runSafeQuestDryRun;
+    if (hooks.checkConsent) this.consentChecker = hooks.checkConsent;
+    if (hooks.requestPaidCheckApproval) this.paidCheckApprovalHandler = hooks.requestPaidCheckApproval;
   }
 
   private resolveProvider(requested?: LlmProviderId): LlmProviderId {
@@ -146,6 +189,16 @@ export class NamiChatSession {
     return "none";
   }
 
+  /**
+   * Switches the chat brain at runtime (e.g. after the owner saves a key in the
+   * local dashboard). Reads keys from the same env object the session was built with.
+   */
+  reconfigure(next: { provider?: LlmProviderId | "auto"; model?: string }): { provider: LlmProviderId; model: string } {
+    this.provider = next.provider === "auto" || !next.provider ? this.resolveProvider(undefined) : next.provider;
+    this.model = next.model?.trim() || defaultModelFor(this.provider);
+    return this.getActiveProvider();
+  }
+
   getActiveProvider(): { provider: LlmProviderId; model: string } {
     return { provider: this.provider, model: this.model };
   }
@@ -155,8 +208,14 @@ export class NamiChatSession {
     origin: ChannelOrigin = "cli",
   ): Promise<ChatTurnResult> {
     const trimmed = userText.trim();
+    const pmOn = this.isPredictionEnabled();
     if (!trimmed) {
-      return { reply: "Enter a Base address, Polymarket/Kalshi question, or command (`budget`, `quests`).", mode: "deterministic_fallback" };
+      return {
+        reply: pmOn
+          ? "Enter a Base address, Polymarket/Kalshi question, or command (`budget`, `quests`)."
+          : "Enter a Base 0x address or command (`budget`, `quests`).",
+        mode: "deterministic_fallback",
+      };
     }
 
     const turnId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -164,6 +223,11 @@ export class NamiChatSession {
       id: turnId,
       content: { text: trimmed, source: origin },
     } as unknown as Memory;
+
+    // 0. Prediction markets are off unless the owner explicitly enables them (restricted in many jurisdictions)
+    if (!pmOn && PREDICTION_TOPIC.test(trimmed)) {
+      return { reply: PREDICTION_OFF_REPLY, mode: "deterministic_fallback" };
+    }
 
     // 1. Try deterministic NAMI actions first (zero LLM token cost!)
     for (const action of this.plugin.actions ?? []) {
@@ -188,7 +252,7 @@ export class NamiChatSession {
           "NAMI is running in zero-LLM deterministic mode (no model API key configured).",
           "Available live tools right here ($0 unless running a paid Tereno audit):",
           "  • Paste a Base 0x address (with 'launch', 'holders', 'contract', or 'context graph') to inspect",
-          "  • Ask about a Polymarket or Kalshi market / KX* ticker (add 'compare' for cross-venue diff)",
+          ...(pmOn ? ["  • Ask about a Polymarket or Kalshi market / KX* ticker (add 'compare' for cross-venue diff)"] : []),
           "  • Type 'what is happening' / 'o que esta acontecendo' to see watcher events & recent launches",
           "  • Type 'suggest work' / 'network status' to inspect Tereno's collective network & open jobs",
           "  • Type 'solve quest' to run a $0 local byo_compute dry-run, or 'budget' to inspect spend/credits",
@@ -253,7 +317,7 @@ export class NamiChatSession {
     if (this.history.length > 20) this.history.splice(0, this.history.length - 20);
 
     return {
-      reply: completion.text,
+      reply: withAdviceNotice(trimmed, completion.text),
       mode: "llm",
       provider: this.provider,
       model: this.model,

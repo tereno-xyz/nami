@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import type { IAgentRuntime, Memory } from "@elizaos/core";
 import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno/nami-economics";
 import { TerenoBridge } from "@tereno/nami-tereno-bridge";
-import { createNamiAgentBundle, NAMI_CHARACTER, NamiChatSession } from "../src/index.js";
+import { createNamiAgentBundle, NAMI_ADVICE_NOTICE, NAMI_CHARACTER, NamiChatSession, withAdviceNotice } from "../src/index.js";
 
 function makeTempDir(): string {
   return mkdtempSync(join(tmpdir(), "nami-core-test-"));
@@ -76,7 +76,7 @@ describe("@tereno/nami-core thin ElizaOS 1.7.2 adapter", () => {
           ),
       });
 
-      const bundle = createNamiAgentBundle({ config, policyGuard, ledger, bridge });
+      const bundle = createNamiAgentBundle({ config, policyGuard, ledger, bridge, predictionMarkets: true });
       const auditBase = bundle.plugin.actions?.find((a) => a.name === "NAMI_AUDIT_BASE");
       const auditMarket = bundle.plugin.actions?.find((a) => a.name === "NAMI_AUDIT_MARKET");
       assert.ok(auditBase && auditMarket);
@@ -146,6 +146,54 @@ describe("@tereno/nami-core thin ElizaOS 1.7.2 adapter", () => {
       const pubBlocked = await session.send("hello from public chat", "discord_public");
       assert.equal(pubBlocked.mode, "policy_blocked");
       assert.equal(llmCalls, 1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("never lets the LLM pose as an adviser: system rule + fixed notice on buy/sell/bet questions", () => {
+    assert.ok(NAMI_CHARACTER.system?.includes("not a licensed investment"));
+    for (const q of ["should I buy AERO?", "devo comprar esse token?", "vale a pena apostar no SIM?", "is it a good investment"]) {
+      assert.ok(withAdviceNotice(q, "Here are the risk flags.").endsWith(NAMI_ADVICE_NOTICE), q);
+    }
+    assert.equal(withAdviceNotice("what is a honeypot", "A honeypot is…"), "A honeypot is…");
+  });
+
+  it("keeps prediction markets disabled by default in plugin actions and chat without hitting Tereno or LLM", async () => {
+    const dir = makeTempDir();
+    try {
+      const config = loadEconomicConfig({ NAMI_HOME: dir });
+      const ledger = new EconomicLedger(config.ledgerPath);
+      const policyGuard = new PolicyGuard(config, ledger);
+      let networkCalls = 0;
+      const bridge = new TerenoBridge({
+        config,
+        policyGuard,
+        ledger,
+        fetchImpl: async () => {
+          networkCalls += 1;
+          return new Response("{}", { status: 200 });
+        },
+      });
+
+      const bundle = createNamiAgentBundle({ config, policyGuard, ledger, bridge });
+      const auditMarket = bundle.plugin.actions?.find((a) => a.name === "NAMI_AUDIT_MARKET");
+      assert.ok(auditMarket);
+      assert.equal(await auditMarket.validate({} as IAgentRuntime, fakeMemory("check UMA oracle market")), false);
+      const blockedRes = await auditMarket.handler({} as IAgentRuntime, fakeMemory("check polymarket"));
+      assert.equal(blockedRes?.success, false);
+      assert.match(String(blockedRes?.text ?? ""), /turned off/i);
+
+      const session = new NamiChatSession({ config, policyGuard, ledger, bridge, env: {} });
+      for (const prompt of ["check polymarket", "KXFEDDECISION-26DEC", "mercado de previsão", "check UMA oracle"]) {
+        const turn = await session.send(prompt);
+        assert.equal(turn.mode, "deterministic_fallback");
+        assert.match(turn.reply, /turned off/i);
+      }
+      const zeroLlmHelp = await session.send("how is the Base token market today?");
+      assert.equal(zeroLlmHelp.mode, "deterministic_fallback");
+      assert.equal(/polymarket|kalshi/i.test(zeroLlmHelp.reply), false);
+      assert.equal(networkCalls, 0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

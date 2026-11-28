@@ -3,7 +3,16 @@ import { stdin, stdout } from "node:process";
 import { Command } from "commander";
 import { NamiChatSession, type LlmProviderId } from "@tereno/nami-core";
 import { startLocalDashboard } from "@tereno/nami-dashboard";
-import { createEncryptedKeystore, PaymentWal, readActivationRecord, recordActivationMilestone } from "@tereno/nami-economics";
+import {
+  createEncryptedKeystore,
+  NAMI_NOTICE_ITEMS,
+  NAMI_NOTICE_VERSION,
+  PaymentWal,
+  readActivationRecord,
+  readConsentStatus,
+  recordActivationMilestone,
+  writeConsentRecord,
+} from "@tereno/nami-economics";
 import { inspectContractBytecodeLocally, NamiWatchDaemon } from "@tereno/nami-markets";
 import {
   buildShareableArtifact,
@@ -42,13 +51,122 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .description("NAMI — Independent by nature. Collective by design. Powered by Tereno.")
     .version(NAMI_CLIENT_VERSION);
 
+  function ensureCliConsent(homeDir: string, opts: { acceptNotice?: boolean; json?: boolean }): boolean {
+    const status = readConsentStatus(homeDir);
+    if (status.accepted) return true;
+    if (opts.acceptNotice) {
+      writeConsentRecord(homeDir, NAMI_CLIENT_VERSION);
+      return true;
+    }
+    const msg = `Owner notice (v${NAMI_NOTICE_VERSION}) not accepted yet. Read DISCLAIMER.md and run \`nami consent accept\` (or pass \`--accept-notice\`).`;
+    if (opts.json) {
+      print(JSON.stringify({ ok: false, consentRequired: true, version: NAMI_NOTICE_VERSION, error: msg }, null, 2));
+    } else {
+      print(`${style.red("■ NOTICE REQUIRED")} — ${msg}`);
+    }
+    process.exitCode = 1;
+    return false;
+  }
+
+  async function confirmCliPaidAction(
+    promptText: string,
+    opts: { yes?: boolean; json?: boolean },
+  ): Promise<boolean> {
+    if (opts.yes) return true;
+    if (stdin.isTTY && !opts.json) {
+      const rl = createInterface({ input: stdin, output: stdout });
+      try {
+        const ans = (await rl.question(`${promptText} [y/N]: `)).trim().toLowerCase();
+        if (ans === "y" || ans === "yes") return true;
+      } finally {
+        rl.close();
+      }
+      print("Cancelled. Nothing was spent or signed.");
+      process.exitCode = 1;
+      return false;
+    }
+    const msg = `${promptText} Pass --yes to confirm explicitly in non-interactive mode.`;
+    if (opts.json) {
+      print(JSON.stringify({ ok: false, approvalRequired: true, error: msg }, null, 2));
+    } else {
+      print(`${style.yellow("■ APPROVAL REQUIRED")} — ${msg}`);
+    }
+    process.exitCode = 1;
+    return false;
+  }
+
+  // --- nami consent ---
+  const consentCmd = program
+    .command("consent")
+    .description(`Inspect or accept the NAMI owner notice (v${NAMI_NOTICE_VERSION})`);
+
+  consentCmd
+    .command("status")
+    .description("Show whether the current owner notice version has been accepted")
+    .option("--json", "Output raw JSON", false)
+    .action((opts) => {
+      const ctx = loadCliContext(env, fetchImpl);
+      const status = readConsentStatus(ctx.config.homeDir);
+      if (opts.json) {
+        print(JSON.stringify(status, null, 2));
+        return;
+      }
+      print(
+        status.accepted
+          ? `${style.green("■ NOTICE ACCEPTED")} v${status.version} (${status.acceptedAt ?? "recorded"})`
+          : `${style.yellow("■ NOTICE NOT ACCEPTED")} v${status.version} — run \`nami consent accept\``,
+      );
+    });
+
+  consentCmd
+    .command("accept")
+    .description(`Review and accept the NAMI owner notice (v${NAMI_NOTICE_VERSION}) locally in ~/.nami/consent.json`)
+    .option("-y, --yes", "Accept all 5 notice items without interactive confirmation", false)
+    .option("--json", "Output raw JSON", false)
+    .action(async (opts) => {
+      const ctx = loadCliContext(env, fetchImpl);
+      if (!opts.json) {
+        print(`${style.vermilion("■")} ${style.bold(`NAMI OWNER NOTICE (v${NAMI_NOTICE_VERSION})`)}`);
+        for (const item of NAMI_NOTICE_ITEMS) {
+          print(`  • ${style.bold(item.title)}: ${item.detail}`);
+        }
+        print("  Full text: DISCLAIMER.md (MIT License, software provided 'as is', practice mode only).");
+      }
+      if (!opts.yes) {
+        if (!stdin.isTTY || opts.json) {
+          const msg = "Pass --yes to confirm you read and accept all 5 items of the owner notice.";
+          if (opts.json) print(JSON.stringify({ ok: false, error: msg }, null, 2));
+          else print(`${style.yellow("■")} ${msg}`);
+          process.exitCode = 1;
+          return;
+        }
+        const rl = createInterface({ input: stdin, output: stdout });
+        try {
+          const ans = (await rl.question("Do you understand and agree to all 5 items above? [y/N]: ")).trim().toLowerCase();
+          if (ans !== "y" && ans !== "yes") {
+            print("Notice not accepted.");
+            process.exitCode = 1;
+            return;
+          }
+        } finally {
+          rl.close();
+        }
+      }
+      const saved = writeConsentRecord(ctx.config.homeDir, NAMI_CLIENT_VERSION);
+      if (opts.json) {
+        print(JSON.stringify({ ok: true, consent: saved }, null, 2));
+      } else {
+        print(`${style.green("■ NOTICE ACCEPTED")} v${saved.version} saved locally (0600).`);
+      }
+    });
+
   // --- nami init ---
   program
     .command("init")
     .description("Guided <5-min onboarding: model mode, optional wallet, budgets, markets & free first investigation")
     .option("--non-interactive", "Run without prompts using flags/defaults", false)
     .option("--provider <provider>", "LLM provider (none|ollama|openai|anthropic|gemini|gaib-kiosk)", "none")
-    .option("--markets <list>", "Comma-separated market focus (base,polymarket,kalshi)", "base,polymarket,kalshi")
+    .option("--markets <list>", "Comma-separated market focus (base; polymarket,kalshi only with NAMI_ENABLE_PREDICTION_MARKETS=true)", "base")
     .option("--passphrase <passphrase>", "Passphrase to encrypt local Intel Wallet keystore (min 8 chars)")
     .option("--no-wallet", "Skip creating a local Intel Wallet (Zero-USDC MCP trial / local mode)")
     .option("--daily-budget <usd>", "Daily Tereno USDC cap", "1.00")
@@ -70,7 +188,8 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         .split(",")
         .map((m) => m.trim().toLowerCase())
         .filter((m): m is "base" | "polymarket" | "kalshi" => ["base", "polymarket", "kalshi"].includes(m));
-      if (preferredMarkets.length === 0) preferredMarkets = ["base", "polymarket", "kalshi"];
+      if (env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() !== "true") preferredMarkets = preferredMarkets.filter((m) => m === "base");
+      if (preferredMarkets.length === 0) preferredMarkets = ["base"];
 
       if (!opts.nonInteractive && stdin.isTTY) {
         const rl = createInterface({ input: stdin, output: stdout });
@@ -85,15 +204,20 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
             provider = pAns as NamiSavedConfig["llmProvider"];
           }
 
-          const mktAns = (
-            await rl.question(`2. Focus markets [base,polymarket,kalshi] (${preferredMarkets.join(",")}): `)
-          ).trim();
-          if (mktAns) {
-            const parsed = mktAns
-              .split(",")
-              .map((m) => m.trim().toLowerCase())
-              .filter((m): m is "base" | "polymarket" | "kalshi" => ["base", "polymarket", "kalshi"].includes(m));
-            if (parsed.length > 0) preferredMarkets = parsed;
+          const pmEnabled = ctx.mergedEnv.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+          if (pmEnabled) {
+            const mktAns = (
+              await rl.question(`2. Focus markets [base,polymarket,kalshi] (${preferredMarkets.join(",")}): `)
+            ).trim();
+            if (mktAns) {
+              const parsed = mktAns
+                .split(",")
+                .map((m) => m.trim().toLowerCase())
+                .filter((m): m is "base" | "polymarket" | "kalshi" => ["base", "polymarket", "kalshi"].includes(m));
+              if (parsed.length > 0) preferredMarkets = parsed;
+            }
+          } else {
+            preferredMarkets = ["base"];
           }
 
           const bAns = (await rl.question(`3. Daily Tereno USDC cap (${dailyBudget}): `)).trim();
@@ -218,14 +342,14 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
       print("    nami watch --interval 60 --port 4242");
       print("");
       print("  Upgrade Path (Optional, Never Required to Start):");
-      print("    1. Free Trial:    nami audit market \"KXFEDDECISION-26DEC\" --compare --free-trial");
+      print("    1. Free Trial:    nami audit base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --free-trial");
       print("    2. Zero-USDC Work: nami quest solve  (first verified quest earns $0.07 Day-Zero credit)");
       print("    3. Paid Network:  Fund $5 Base USDC to Intel Wallet (x402) or claim 0%-fee trno_live_... prepaid key");
       print("    4. Zero-Card LLM: Configure GAIB_TOKEN_KIOSK_API_KEY via your own Base USDC wallet");
     });
 
   // --- nami audit ---
-  const auditCmd = program.command("audit").description("Run pre-action Tereno audits across Base, Polymarket & Kalshi");
+  const auditCmd = program.command("audit").description("Run pre-action Tereno risk checks on Base tokens and contracts");
 
   auditCmd
     .command("base <address>")
@@ -233,9 +357,23 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--mode <mode>", "launch | contract | holders | full", "launch")
     .option("--free-trial", "Use Tereno's 1 free daily MCP check per IP (zero wallet)", false)
     .option("--credit", "Pay 100% with earned Tereno credits (zero USDC)", false)
+    .option("--accept-notice", "Accept the current NAMI owner notice if not yet recorded", false)
+    .option("-y, --yes", "Confirm paid USDC spend without interactive prompt", false)
     .option("--json", "Output raw JSON", false)
     .action(async (address: string, opts) => {
       const ctx = loadCliContext(env, fetchImpl);
+      if (!ensureCliConsent(ctx.config.homeDir, opts)) return;
+      const paysUsdc = !opts.freeTrial && !opts.credit && Boolean(ctx.config.intelWalletAddress || ctx.config.prepaidTokenConfigured);
+      if (
+        paysUsdc &&
+        !ctx.policyGuard.isKillSwitchActive() &&
+        !(await confirmCliPaidAction(
+          `Paid Base check for ${address} (up to $${ctx.config.maxPriceUsd.toFixed(2)} USDC). Continue?`,
+          opts,
+        ))
+      ) {
+        return;
+      }
       const report = await ctx.base.audit(
         {
           address,
@@ -264,9 +402,28 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--url <url>", "Market URL (polymarket.com or kalshi.com)")
     .option("--free-trial", "Use Tereno's 1 free daily MCP check per IP (zero wallet)", false)
     .option("--credit", "Pay 100% with earned Tereno credits (zero USDC)", false)
+    .option("--accept-notice", "Accept the current NAMI owner notice if not yet recorded", false)
+    .option("-y, --yes", "Confirm paid USDC spend without interactive prompt", false)
     .option("--json", "Output raw JSON", false)
     .action(async (questionOrTicker: string, opts) => {
       const ctx = loadCliContext(env, fetchImpl);
+      if (ctx.mergedEnv.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() !== "true") {
+        print("Prediction markets are turned off in this build of NAMI (restricted in many countries). Use `nami audit` on Base tokens and contracts instead.");
+        process.exitCode = 1;
+        return;
+      }
+      if (!ensureCliConsent(ctx.config.homeDir, opts)) return;
+      const paysUsdc = !opts.freeTrial && !opts.credit && Boolean(ctx.config.intelWalletAddress || ctx.config.prepaidTokenConfigured);
+      if (
+        paysUsdc &&
+        !ctx.policyGuard.isKillSwitchActive() &&
+        !(await confirmCliPaidAction(
+          `Paid prediction market check (up to $${ctx.config.maxPriceUsd.toFixed(2)} USDC). Continue?`,
+          opts,
+        ))
+      ) {
+        return;
+      }
       const isKalshi =
         opts.compare ||
         opts.venue === "kalshi" ||
@@ -332,7 +489,9 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--json", "Output raw JSON", false)
     .action(async (opts) => {
       const ctx = loadCliContext(env, fetchImpl);
-      const quests = await ctx.questWorker.listOpenQuests();
+      const pmEnabled = ctx.mergedEnv.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+      const allQuests = await ctx.questWorker.listOpenQuests();
+      const quests = pmEnabled ? allQuests : allQuests.filter((q) => !String(q.type ?? "").startsWith("prediction"));
       if (opts.json) {
         print(JSON.stringify(quests, null, 2));
         return;
@@ -349,9 +508,22 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .description("Solve an open Base contract quest locally via byo_compute to earn Tereno credits")
     .option("--quest-id <id>", "Specific questId to solve")
     .option("--dry-run", "Run local bytecode inspection without claiming/submitting", false)
+    .option("--accept-notice", "Accept the current NAMI owner notice if not yet recorded", false)
+    .option("-y, --yes", "Confirm signed quest submission without interactive prompt", false)
     .option("--json", "Output raw JSON", false)
     .action(async (opts) => {
       const ctx = loadCliContext(env, fetchImpl);
+      if (!opts.dryRun) {
+        if (!ensureCliConsent(ctx.config.homeDir, opts)) return;
+        if (
+          !(await confirmCliPaidAction(
+            `Sign and submit quest ${opts.questId ?? "(next open)"} with your work wallet? ($0 USDC, no gas)`,
+            opts,
+          ))
+        ) {
+          return;
+        }
+      }
       const res = await ctx.questWorker.solveContractQuest({
         questId: opts.questId,
         dryRun: Boolean(opts.dryRun),
@@ -412,11 +584,12 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--json", "Output raw JSON", false)
     .action(async (opts) => {
       const ctx = loadCliContext(env, fetchImpl);
+      const pmEnabled = ctx.mergedEnv.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
       const [catalogOk, updates, baseElig, kalshiElig] = await Promise.all([
         ctx.bridge.refreshCatalog(),
         ctx.bridge.checkClientUpdates(),
         ctx.base.checkEligibility(),
-        ctx.kalshi.checkEligibility(),
+        pmEnabled ? ctx.kalshi.checkEligibility() : Promise.resolve({ venue: "kalshi" as const, eligible: false, reason: "Disabled by default (NAMI_ENABLE_PREDICTION_MARKETS=false)" }),
       ]);
       const summary = ctx.ledger.summarize({
         intelDailyCapUsd: ctx.config.dailyIntelBudgetUsd,
@@ -475,10 +648,11 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         bridge: ctx.bridge,
         provider: (opts.provider ?? ctx.savedConfig?.llmProvider) as LlmProviderId | undefined,
         model: opts.model,
-        env,
+        env: ctx.mergedEnv,
         fetchImpl,
       });
       const running = await startLocalDashboard({
+          runtimeEnv: ctx.mergedEnv,
         config: ctx.config,
         ledger: ctx.ledger,
         policyGuard: ctx.policyGuard,
@@ -531,10 +705,11 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
           bridge: ctx.bridge,
           provider: (opts.provider ?? ctx.savedConfig?.llmProvider) as LlmProviderId | undefined,
           model: opts.model,
-          env,
+          env: ctx.mergedEnv,
           fetchImpl,
         });
         const dash = await startLocalDashboard({
+          runtimeEnv: ctx.mergedEnv,
           config: ctx.config,
           ledger: ctx.ledger,
           policyGuard: ctx.policyGuard,
@@ -592,11 +767,12 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         bridge: ctx.bridge,
         provider: (opts.provider ?? ctx.savedConfig?.llmProvider) as LlmProviderId | undefined,
         model: opts.model,
-        env,
+        env: ctx.mergedEnv,
         fetchImpl,
       });
 
       const dash = await startLocalDashboard({
+          runtimeEnv: ctx.mergedEnv,
         config: ctx.config,
         ledger: ctx.ledger,
         policyGuard: ctx.policyGuard,
@@ -656,6 +832,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--provider <provider>", "openai | anthropic | gemini | ollama | gaib-kiosk | none")
     .option("--model <model>", "Override model id")
     .option("-m, --message <text>", "Run a single chat turn and exit")
+    .option("-y, --yes", "Allow paid checks in CLI chat without opening the approval queue", false)
     .action(async (opts) => {
       const ctx = loadCliContext(env, fetchImpl);
       const session = new NamiChatSession({
@@ -665,8 +842,16 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         bridge: ctx.bridge,
         provider: (opts.provider ?? ctx.savedConfig?.llmProvider) as LlmProviderId | undefined,
         model: opts.model,
-        env,
+        env: ctx.mergedEnv,
         fetchImpl,
+        checkConsent: () => readConsentStatus(ctx.config.homeDir),
+        requestPaidCheckApproval: opts.yes
+          ? undefined
+          : ({ address }) => ({
+              id: "cli-confirm",
+              title: `Run \`nami audit base ${address} --yes\` or approve in \`nami companion\``,
+              amountUsd: ctx.config.maxPriceUsd,
+            }),
       });
 
       if (opts.message) {
@@ -677,7 +862,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
 
       const active = session.getActiveProvider();
       print(`${style.vermilion("■")} ${style.bold("NAMI CHAT")} ${style.dim(`[${active.provider}:${active.model}]`)}`);
-      print("  Type a Base 0x address, Kalshi/Polymarket question, 'budget', 'quests', or 'exit'.\n");
+      print("  Type a Base 0x address, 'budget', 'quests', or 'exit'.\n");
 
       const rl = createInterface({ input: stdin, output: stdout });
       try {
@@ -711,10 +896,29 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--credit", "Pay 100% with earned Tereno credits (zero USDC)", false)
     .option("--no-install-link", "Omit optional NAMI install link")
     .option("--send", "Attempt live social publish (requires NAMI_SOCIAL_ENABLED=true & NAMI_SOCIAL_DRY_RUN=false)", false)
+    .option("--accept-notice", "Accept the current NAMI owner notice if not yet recorded", false)
+    .option("-y, --yes", "Confirm paid USDC spend without interactive prompt", false)
     .option("--json", "Output raw JSON", false)
     .action(async (subject: string, opts) => {
       const ctx = loadCliContext(env, fetchImpl);
       const venue = String(opts.venue).toLowerCase();
+      if (venue !== "base" && ctx.mergedEnv.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() !== "true") {
+        print("Prediction markets are turned off in this build of NAMI. Use --venue base.");
+        process.exitCode = 1;
+        return;
+      }
+      if (!ensureCliConsent(ctx.config.homeDir, opts)) return;
+      const paysUsdc = !opts.freeTrial && !opts.credit && Boolean(ctx.config.intelWalletAddress || ctx.config.prepaidTokenConfigured);
+      if (
+        paysUsdc &&
+        !ctx.policyGuard.isKillSwitchActive() &&
+        !(await confirmCliPaidAction(
+          `Paid ${venue} check for social preview (up to $${ctx.config.maxPriceUsd.toFixed(2)} USDC). Continue?`,
+          opts,
+        ))
+      ) {
+        return;
+      }
       const channel = (["x", "farcaster", "discord"].includes(String(opts.channel).toLowerCase())
         ? String(opts.channel).toLowerCase()
         : "farcaster") as SocialChannelId;
