@@ -1363,10 +1363,25 @@ async function refreshState() {
     + '<div><strong>KILL SWITCH FILE:</strong> <code>' + esc(s.killSwitchPath) + '</code></div>';
 }
 
+let lastNetworkSyncMs = 0;
+function syncNetworkIfStale(minAgeMs) {
+  if (document.hidden) return;
+  const now = Date.now();
+  if (now - lastNetworkSyncMs < minAgeMs) return;
+  lastNetworkSyncMs = now;
+  loadNetworkAndWork();
+}
+
 refreshState();
-loadNetworkAndWork();
-setInterval(refreshState, 6000);
-setInterval(loadNetworkAndWork, 30000);
+syncNetworkIfStale(0);
+setInterval(() => { if (!document.hidden) refreshState(); }, 6000);
+setInterval(() => { syncNetworkIfStale(115000); }, 120000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    refreshState();
+    syncNetworkIfStale(60000);
+  }
+});
 
 // =========================================================================
 // NAMI 2D ANIME LIVE2D-STYLE BUST RIG (base_nami.png · 1024x1024 Layered 2D)
