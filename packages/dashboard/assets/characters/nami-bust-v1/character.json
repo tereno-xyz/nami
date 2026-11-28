@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "nami-bust-v1",
+  "name": "NAMI",
+  "rigVersion": "nami-bust-2d-v1",
+  "style": "2d-anime-bust",
+  "layers": [
+    {
+      "id": "hair_back",
+      "texture": "textures/hair_back.png",
+      "zIndex": 10
+    },
+    {
+      "id": "torso",
+      "texture": "textures/torso.png",
+      "zIndex": 20
+    },
+    {
+      "id": "head",
+      "texture": "textures/head.png",
+      "zIndex": 30
+    },
+    {
+      "id": "iris_l",
+      "texture": "textures/iris_l.png",
+      "zIndex": 40
+    },
+    {
+      "id": "iris_r",
+      "texture": "textures/iris_r.png",
+      "zIndex": 41
+    },
+    {
+      "id": "eyes_closed",
+      "texture": "textures/eyes_closed.png",
+      "zIndex": 45
+    },
+    {
+      "id": "eyes_happy",
+      "texture": "textures/eyes_happy.png",
+      "zIndex": 46
+    },
+    {
+      "id": "eyes_wink",
+      "texture": "textures/eyes_wink.png",
+      "zIndex": 47
+    },
+    {
+      "id": "bangs_front",
+      "texture": "textures/bangs_front.png",
+      "zIndex": 49
+    },
+    {
+      "id": "mouth_neutral",
+      "texture": "textures/mouth_neutral.png",
+      "zIndex": 50
+    }
+  ]
+}

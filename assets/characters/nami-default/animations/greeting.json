@@ -1,0 +1,14 @@
+{
+  "id": "greeting",
+  "loop": false,
+  "durationSec": 2.0,
+  "rightArmWaveDeg": [
+    -120,
+    -142,
+    -112,
+    -138,
+    0
+  ],
+  "handR": "textures/hands/hand_wave.png",
+  "expression": "smile"
+}

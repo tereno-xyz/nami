@@ -1,0 +1,13 @@
+{
+  "id": "speaking",
+  "loop": true,
+  "durationSec": 0.8,
+  "visemes": [
+    "mouth_a",
+    "mouth_e",
+    "mouth_o",
+    "mouth_talk",
+    "mouth_smile"
+  ],
+  "expression": "smile"
+}

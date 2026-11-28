@@ -1,0 +1,7 @@
+{
+  "id": "logo_nami",
+  "name": "NAMI Badge",
+  "rigVersion": "nami-rig-v1",
+  "attachmentPoint": "chest_badge",
+  "texture": "textures/accessories/logo_nami.png"
+}

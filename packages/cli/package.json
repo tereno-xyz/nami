@@ -1,0 +1,34 @@
+{
+  "name": "@tereno-xyz/nami",
+  "version": "0.1.0",
+  "description": "NAMI — Open-source autonomous economic agent CLI powered by Tereno (Base, Polymarket, Kalshi)",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "nami": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/bin.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js",
+    "clean": "rm -rf dist dist-test tsconfig.tsbuildinfo"
+  },
+  "dependencies": {
+    "@tereno-xyz/nami-core": "workspace:*",
+    "@tereno-xyz/nami-dashboard": "workspace:*",
+    "@tereno-xyz/nami-economics": "workspace:*",
+    "@tereno-xyz/nami-markets": "workspace:*",
+    "@tereno-xyz/nami-social": "workspace:*",
+    "@tereno-xyz/nami-tereno-bridge": "workspace:*",
+    "commander": "^13.1.0"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "investigating",
+  "loop": true,
+  "durationSec": 1.8,
+  "headTiltDeg": -4.0,
+  "breathAmpPx": 3.0,
+  "expression": "confident"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "quest_completed",
+  "loop": false,
+  "durationSec": 2.6,
+  "bouncePx": 18,
+  "handR": "textures/hands/hand_v.png",
+  "expression": "excited"
+}

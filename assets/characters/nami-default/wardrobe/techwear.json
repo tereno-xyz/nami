@@ -1,0 +1,10 @@
+{
+  "id": "techwear",
+  "name": "NAMI Techwear Shell",
+  "rigVersion": "nami-rig-v1",
+  "category": "outfit",
+  "layerOverrides": {
+    "torso": "textures/wardrobe/techwear.png"
+  },
+  "note": "Prototype full-body preview extracted from panel 11"
+}

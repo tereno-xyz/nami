@@ -1,0 +1,7 @@
+{
+  "id": "headphones",
+  "name": "Red NAMI Headphones",
+  "rigVersion": "nami-rig-v1",
+  "attachmentPoint": "headphones",
+  "texture": "textures/accessories/headphone.png"
+}

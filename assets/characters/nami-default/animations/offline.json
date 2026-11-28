@@ -1,0 +1,8 @@
+{
+  "id": "offline",
+  "loop": true,
+  "durationSec": 5.0,
+  "breathAmpPx": 1.2,
+  "desaturate": 0.55,
+  "expression": "sleep"
+}

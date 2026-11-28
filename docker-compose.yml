@@ -1,0 +1,15 @@
+services:
+  nami:
+    build: .
+    image: ghcr.io/tereno-xyz/nami:0.1.0
+    container_name: nami-agent
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NAMI_HOME=/data/.nami
+    volumes:
+      - ./nami-data:/data/.nami
+    ports:
+      # Strictly localhost-only: never expose the local console/kill-switch to 0.0.0.0
+      - "127.0.0.1:4242:4242"

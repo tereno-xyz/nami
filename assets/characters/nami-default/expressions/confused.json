@@ -1,0 +1,7 @@
+{
+  "id": "confused",
+  "mouth": "textures/mouth/mouth_o.png",
+  "eyelidScaleY": 1.1,
+  "browOffsetY": 1.8,
+  "pupilScale": 0.95
+}

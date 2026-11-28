@@ -1,0 +1,10 @@
+{
+  "id": "raincoat",
+  "name": "Base Raincoat",
+  "rigVersion": "nami-rig-v1",
+  "category": "outfit",
+  "layerOverrides": {
+    "torso": "textures/wardrobe/raincoat.png"
+  },
+  "note": "Prototype full-body preview extracted from panel 11"
+}

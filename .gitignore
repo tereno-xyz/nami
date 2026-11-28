@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-test/
+*.tsbuildinfo
+tools/asset-pipeline/.venv/
+apps/companion/.godot/
+.env
+.env.local
+.env.*.local
+.nami/
+data/
+wal/
+*.log
+.DS_Store

@@ -1,0 +1,7 @@
+{
+  "id": "thinking",
+  "mouth": "textures/mouth/mouth_m.png",
+  "eyelidScaleY": 1.2,
+  "browOffsetY": 1.0,
+  "pupilScale": 0.98
+}

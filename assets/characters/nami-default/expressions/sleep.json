@@ -1,0 +1,7 @@
+{
+  "id": "sleep",
+  "mouth": "textures/mouth/mouth_closed.png",
+  "eyelidScaleY": 2.6,
+  "browOffsetY": 2.0,
+  "pupilScale": 0.0
+}

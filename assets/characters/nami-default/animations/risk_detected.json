@@ -1,0 +1,8 @@
+{
+  "id": "risk_detected",
+  "loop": false,
+  "durationSec": 2.4,
+  "headShakeDeg": 8.0,
+  "handR": "textures/hands/hand_point.png",
+  "expression": "risk_alert"
+}

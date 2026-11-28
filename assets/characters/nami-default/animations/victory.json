@@ -1,0 +1,8 @@
+{
+  "id": "victory",
+  "loop": false,
+  "durationSec": 2.4,
+  "bouncePx": 16,
+  "handR": "textures/hands/hand_v.png",
+  "expression": "happy"
+}

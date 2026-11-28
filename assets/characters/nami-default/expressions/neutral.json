@@ -1,0 +1,7 @@
+{
+  "id": "neutral",
+  "mouth": "textures/mouth/mouth_neutral.png",
+  "eyelidScaleY": 1.0,
+  "browOffsetY": 0.0,
+  "pupilScale": 1.0
+}

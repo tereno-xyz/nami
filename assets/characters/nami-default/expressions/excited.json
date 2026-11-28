@@ -1,0 +1,7 @@
+{
+  "id": "excited",
+  "mouth": "textures/mouth/mouth_open.png",
+  "eyelidScaleY": 0.9,
+  "browOffsetY": -3.0,
+  "pupilScale": 1.08
+}

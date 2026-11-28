@@ -1,0 +1,8 @@
+{
+  "id": "listening",
+  "loop": true,
+  "durationSec": 2.0,
+  "headTiltDeg": 6.5,
+  "breathAmpPx": 2.2,
+  "expression": "confident"
+}

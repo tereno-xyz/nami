@@ -1,0 +1,8 @@
+{
+  "id": "idle",
+  "loop": true,
+  "durationSec": 3.6,
+  "breathAmpPx": 3.2,
+  "headTiltDeg": 2.2,
+  "expression": "neutral"
+}

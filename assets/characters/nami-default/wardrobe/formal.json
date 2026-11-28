@@ -1,0 +1,10 @@
+{
+  "id": "formal",
+  "name": "Analyst Trench",
+  "rigVersion": "nami-rig-v1",
+  "category": "outfit",
+  "layerOverrides": {
+    "torso": "textures/wardrobe/formal.png"
+  },
+  "note": "Prototype full-body preview extracted from panel 11"
+}

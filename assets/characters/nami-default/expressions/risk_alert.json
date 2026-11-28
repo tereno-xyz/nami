@@ -1,0 +1,7 @@
+{
+  "id": "risk_alert",
+  "mouth": "textures/mouth/mouth_sad.png",
+  "eyelidScaleY": 1.35,
+  "browOffsetY": 3.0,
+  "pupilScale": 0.88
+}

@@ -1,0 +1,419 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "nami-default",
+  "name": "NAMI",
+  "tagline": "Independent by nature. Collective by design. Powered by Tereno.",
+  "rigVersion": "nami-rig-v1",
+  "defaultOutfit": "default_hoodie",
+  "defaultExpression": "neutral",
+  "layers": [
+    {
+      "id": "rear_hair",
+      "bone": "HairBack",
+      "zIndex": 10,
+      "texture": "textures/hair/hair_back.png",
+      "targetHeight": 290,
+      "anchor": [
+        0.5,
+        0.2
+      ],
+      "offset": [
+        0,
+        62
+      ]
+    },
+    {
+      "id": "shoes_l",
+      "bone": "FootL",
+      "zIndex": 20,
+      "texture": "textures/clothes/shoes_l.png",
+      "targetHeight": 108,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        42
+      ]
+    },
+    {
+      "id": "shoes_r",
+      "bone": "FootR",
+      "zIndex": 21,
+      "texture": "textures/clothes/shoes_r.png",
+      "targetHeight": 108,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        42
+      ]
+    },
+    {
+      "id": "leg_l",
+      "bone": "LegL",
+      "zIndex": 25,
+      "texture": "textures/clothes/leg_l.png",
+      "targetHeight": 415,
+      "anchor": [
+        0.5,
+        0.08
+      ],
+      "offset": [
+        4,
+        -18
+      ]
+    },
+    {
+      "id": "leg_r",
+      "bone": "LegR",
+      "zIndex": 26,
+      "texture": "textures/clothes/leg_r.png",
+      "targetHeight": 415,
+      "anchor": [
+        0.5,
+        0.08
+      ],
+      "offset": [
+        -4,
+        -18
+      ]
+    },
+    {
+      "id": "hand_l",
+      "bone": "HandL",
+      "zIndex": 30,
+      "texture": "textures/hands/hand_relax_l.png",
+      "targetHeight": 92,
+      "anchor": [
+        0.5,
+        0.18
+      ],
+      "offset": [
+        0,
+        12
+      ]
+    },
+    {
+      "id": "hand_r",
+      "bone": "HandR",
+      "zIndex": 31,
+      "texture": "textures/hands/hand_relax_r.png",
+      "targetHeight": 92,
+      "anchor": [
+        0.5,
+        0.18
+      ],
+      "offset": [
+        0,
+        12
+      ]
+    },
+    {
+      "id": "arm_upper_l",
+      "bone": "ArmUpperL",
+      "zIndex": 34,
+      "texture": "textures/arms/arm_upper_l.png",
+      "targetHeight": 225,
+      "anchor": [
+        0.5,
+        0.12
+      ],
+      "offset": [
+        -4,
+        4
+      ]
+    },
+    {
+      "id": "arm_upper_r",
+      "bone": "ArmUpperR",
+      "zIndex": 35,
+      "texture": "textures/arms/arm_upper_r.png",
+      "targetHeight": 225,
+      "anchor": [
+        0.5,
+        0.12
+      ],
+      "offset": [
+        4,
+        4
+      ]
+    },
+    {
+      "id": "torso",
+      "bone": "Torso",
+      "zIndex": 40,
+      "texture": "textures/body/torso_front.png",
+      "targetHeight": 240,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        8
+      ]
+    },
+    {
+      "id": "neck",
+      "bone": "Neck",
+      "zIndex": 45,
+      "texture": "textures/head/neck.png",
+      "targetHeight": 56,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        4
+      ]
+    },
+    {
+      "id": "ear_l",
+      "bone": "Head",
+      "zIndex": 48,
+      "texture": "textures/head/ears_l.png",
+      "targetHeight": 34,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        -58,
+        6
+      ]
+    },
+    {
+      "id": "ear_r",
+      "bone": "Head",
+      "zIndex": 49,
+      "texture": "textures/head/ears_r.png",
+      "targetHeight": 34,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        58,
+        6
+      ]
+    },
+    {
+      "id": "face",
+      "bone": "Head",
+      "zIndex": 50,
+      "texture": "textures/head/face_clean.png",
+      "targetHeight": 134,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "eye_white_l",
+      "bone": "Head",
+      "zIndex": 55,
+      "texture": "textures/eyes/eye_white_l.png",
+      "targetHeight": 16,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        -25,
+        4
+      ]
+    },
+    {
+      "id": "eye_white_r",
+      "bone": "Head",
+      "zIndex": 56,
+      "texture": "textures/eyes/eye_white_r.png",
+      "targetHeight": 16,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        25,
+        4
+      ]
+    },
+    {
+      "id": "pupil_l",
+      "bone": "Head",
+      "zIndex": 58,
+      "texture": "textures/eyes/iris_l.png",
+      "targetHeight": 22,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        -25,
+        4
+      ],
+      "eyeTrack": true
+    },
+    {
+      "id": "pupil_r",
+      "bone": "Head",
+      "zIndex": 59,
+      "texture": "textures/eyes/iris_r.png",
+      "targetHeight": 22,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        25,
+        4
+      ],
+      "eyeTrack": true
+    },
+    {
+      "id": "eyelid_l",
+      "bone": "Head",
+      "zIndex": 62,
+      "texture": "textures/eyes/eyelid_up.png",
+      "targetHeight": 10,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        -25,
+        -4
+      ]
+    },
+    {
+      "id": "eyelid_r",
+      "bone": "Head",
+      "zIndex": 63,
+      "texture": "textures/eyes/eyelid_up.png",
+      "targetHeight": 10,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        25,
+        -4
+      ],
+      "flipX": true
+    },
+    {
+      "id": "brow_l",
+      "bone": "Head",
+      "zIndex": 65,
+      "texture": "textures/eyes/brow_l.png",
+      "targetHeight": 8,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        -25,
+        -16
+      ]
+    },
+    {
+      "id": "brow_r",
+      "bone": "Head",
+      "zIndex": 66,
+      "texture": "textures/eyes/brow_r.png",
+      "targetHeight": 8,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        25,
+        -16
+      ]
+    },
+    {
+      "id": "mouth",
+      "bone": "Head",
+      "zIndex": 68,
+      "texture": "textures/mouth/mouth_neutral.png",
+      "targetHeight": 14,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        36
+      ]
+    },
+    {
+      "id": "front_hair",
+      "bone": "Head",
+      "zIndex": 75,
+      "texture": "textures/hair/hair_front.png",
+      "targetHeight": 152,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        -20
+      ]
+    },
+    {
+      "id": "side_hair_l",
+      "bone": "HairSideL",
+      "zIndex": 76,
+      "texture": "textures/hair/hair_side_l.png",
+      "targetHeight": 200,
+      "anchor": [
+        0.5,
+        0.1
+      ],
+      "offset": [
+        -6,
+        -2
+      ]
+    },
+    {
+      "id": "side_hair_r",
+      "bone": "HairSideR",
+      "zIndex": 77,
+      "texture": "textures/hair/hair_side_r.png",
+      "targetHeight": 200,
+      "anchor": [
+        0.5,
+        0.1
+      ],
+      "offset": [
+        6,
+        -2
+      ]
+    },
+    {
+      "id": "headphones",
+      "bone": "Head",
+      "zIndex": 85,
+      "texture": "textures/accessories/headphone.png",
+      "targetHeight": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "offset": [
+        0,
+        -28
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "barcode_patch",
+  "name": "Tereno Barcode Patch",
+  "rigVersion": "nami-rig-v1",
+  "attachmentPoint": "chest_badge",
+  "texture": "textures/accessories/barcode.png"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "casual",
+  "name": "Tereno Casual Tee",
+  "rigVersion": "nami-rig-v1",
+  "category": "outfit",
+  "layerOverrides": {
+    "torso": "textures/wardrobe/casual.png"
+  },
+  "note": "Prototype full-body preview extracted from panel 11"
+}

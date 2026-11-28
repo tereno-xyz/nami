@@ -1,0 +1,10 @@
+{
+  "id": "jacket",
+  "name": "Cyber White Jacket",
+  "rigVersion": "nami-rig-v1",
+  "category": "outfit",
+  "layerOverrides": {
+    "torso": "textures/wardrobe/jacket.png"
+  },
+  "note": "Prototype full-body preview extracted from panel 11"
+}

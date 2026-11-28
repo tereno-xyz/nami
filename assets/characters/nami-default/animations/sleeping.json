@@ -1,0 +1,8 @@
+{
+  "id": "sleeping",
+  "loop": true,
+  "durationSec": 4.8,
+  "breathAmpPx": 4.5,
+  "headNodDeg": 8.0,
+  "expression": "sleep"
+}

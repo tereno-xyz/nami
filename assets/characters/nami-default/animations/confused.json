@@ -1,0 +1,7 @@
+{
+  "id": "confused",
+  "loop": false,
+  "durationSec": 2.0,
+  "headTiltDeg": 12.0,
+  "expression": "confused"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "confident",
+  "mouth": "textures/mouth/mouth_smile.png",
+  "eyelidScaleY": 1.15,
+  "browOffsetY": -1.0,
+  "pupilScale": 1.0
+}

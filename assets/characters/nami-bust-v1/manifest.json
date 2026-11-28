@@ -1,0 +1,33 @@
+{
+  "format": "nami-character-package",
+  "formatVersion": "1.0.0",
+  "packageId": "tereno-xyz/nami-bust-v1",
+  "name": "NAMI 2D Anime Bust v1.1",
+  "version": "0.1.1",
+  "rigVersion": "nami-bust-2d-v1",
+  "license": "CC-BY-NC-SA-4.0",
+  "containsExecutableCode": false,
+  "entry": {
+    "character": "character.json",
+    "rig": "rig.json",
+    "preview": "preview.png"
+  },
+  "fileCount": 15,
+  "checksumsSha256": {
+    "LICENSE": "e8e17bd96b92d1f0bb2ac1f0c092d41614e9fdbd97fdf0bc7185c8ef4014aca7",
+    "character.json": "136b686b7c8f6594d9377a7c0800f8de47f33285bb42bcf30b4b1e76703cbeb5",
+    "preview-bust-qa.png": "fb74f7cbe62c3cde8e414fa9226278483dd659799eb9e87f57e98508b740389a",
+    "preview.png": "ac349f8de9be3a9cdfc1fbf9ef3e01d89d412d07feb4c6929e1457285499a72c",
+    "rig.json": "ffd8fd17ad0c0676e7601fea02da79826aacd9d6406178127bbf97cad33e7c5a",
+    "textures/bangs_front.png": "99f60439fc5ae619546bb09a0dc243a8dabb65e84c1fe5e152d72cf46e233167",
+    "textures/eyes_closed.png": "e32681016a6ae810574040d49f161ac06438fab91f51244a5d16cd7376b76146",
+    "textures/eyes_happy.png": "6e224efe7a0ef37309f558d11544ddc5a0587bee3eadaf99adc6155d77457989",
+    "textures/eyes_wink.png": "df3257ea54ccccaccd1d333af211df18109175ec6d02101daf78d380f729296d",
+    "textures/hair_back.png": "10c92a1292dc7cbcd6ca00c9dd10e7fa0d29042c171f15015d6d958b1fac8359",
+    "textures/head.png": "32ae583a12242b169068f624d0320c5f4f4e96d02c5183ca5e716b88bc0c8952",
+    "textures/iris_l.png": "dce7a3ea226c4a7ba498879432a9bc51b533dec9462938f7cdbb25151e3dd77e",
+    "textures/iris_r.png": "13c3e14aefec56802143399c895aa995d579327c1a91b3d608f7e743e57c8421",
+    "textures/mouth_neutral.png": "f906a43382a605f0632f5095c663a6a740e41ea6b400cfddfeb0199e0e5f316a",
+    "textures/torso.png": "c6f570da3c207531fd3f0d63466fe089f3e7dfdaf9c88f500c13ef40d0a7ec9f"
+  }
+}

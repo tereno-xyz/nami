@@ -1,0 +1,7 @@
+{
+  "id": "happy",
+  "mouth": "textures/mouth/mouth_grin.png",
+  "eyelidScaleY": 1.4,
+  "browOffsetY": -2.5,
+  "pupilScale": 1.05
+}

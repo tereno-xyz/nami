@@ -1,0 +1,8 @@
+{
+  "id": "credit_earned",
+  "loop": false,
+  "durationSec": 2.2,
+  "bouncePx": 12,
+  "handR": "textures/hands/hand_ok.png",
+  "expression": "happy"
+}

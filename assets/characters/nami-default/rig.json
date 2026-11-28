@@ -1,0 +1,285 @@
+{
+  "schemaVersion": "1.0.0",
+  "rigVersion": "nami-rig-v1",
+  "coordinateSpace": {
+    "width": 512,
+    "height": 1024,
+    "origin": "top-left"
+  },
+  "bones": [
+    {
+      "id": "Root",
+      "parent": null,
+      "position": [
+        256,
+        960
+      ],
+      "rotationDeg": 0,
+      "length": 0
+    },
+    {
+      "id": "Hip",
+      "parent": "Root",
+      "position": [
+        0,
+        -455
+      ],
+      "rotationDeg": 0,
+      "length": 40
+    },
+    {
+      "id": "Torso",
+      "parent": "Hip",
+      "position": [
+        0,
+        -110
+      ],
+      "rotationDeg": 0,
+      "length": 160
+    },
+    {
+      "id": "Neck",
+      "parent": "Torso",
+      "position": [
+        0,
+        -118
+      ],
+      "rotationDeg": 0,
+      "length": 34
+    },
+    {
+      "id": "Head",
+      "parent": "Neck",
+      "position": [
+        0,
+        -68
+      ],
+      "rotationDeg": 0,
+      "length": 110
+    },
+    {
+      "id": "HairBack",
+      "parent": "Head",
+      "position": [
+        0,
+        38
+      ],
+      "rotationDeg": 0,
+      "length": 180,
+      "physics": {
+        "damping": 0.14,
+        "stiffness": 0.22,
+        "maxSwingDeg": 10
+      }
+    },
+    {
+      "id": "HairSideL",
+      "parent": "Head",
+      "position": [
+        -58,
+        56
+      ],
+      "rotationDeg": 0,
+      "length": 140,
+      "physics": {
+        "damping": 0.12,
+        "stiffness": 0.25,
+        "maxSwingDeg": 12
+      }
+    },
+    {
+      "id": "HairSideR",
+      "parent": "Head",
+      "position": [
+        58,
+        56
+      ],
+      "rotationDeg": 0,
+      "length": 140,
+      "physics": {
+        "damping": 0.12,
+        "stiffness": 0.25,
+        "maxSwingDeg": 12
+      }
+    },
+    {
+      "id": "ShoulderL",
+      "parent": "Torso",
+      "position": [
+        -64,
+        -84
+      ],
+      "rotationDeg": 12,
+      "length": 44
+    },
+    {
+      "id": "ArmUpperL",
+      "parent": "ShoulderL",
+      "position": [
+        -14,
+        10
+      ],
+      "rotationDeg": 8,
+      "length": 105
+    },
+    {
+      "id": "ArmLowerL",
+      "parent": "ArmUpperL",
+      "position": [
+        -8,
+        96
+      ],
+      "rotationDeg": 4,
+      "length": 92
+    },
+    {
+      "id": "HandL",
+      "parent": "ArmLowerL",
+      "position": [
+        -4,
+        84
+      ],
+      "rotationDeg": 0,
+      "length": 54
+    },
+    {
+      "id": "ShoulderR",
+      "parent": "Torso",
+      "position": [
+        64,
+        -84
+      ],
+      "rotationDeg": -12,
+      "length": 44
+    },
+    {
+      "id": "ArmUpperR",
+      "parent": "ShoulderR",
+      "position": [
+        14,
+        10
+      ],
+      "rotationDeg": -8,
+      "length": 105
+    },
+    {
+      "id": "ArmLowerR",
+      "parent": "ArmUpperR",
+      "position": [
+        8,
+        96
+      ],
+      "rotationDeg": -4,
+      "length": 92
+    },
+    {
+      "id": "HandR",
+      "parent": "ArmLowerR",
+      "position": [
+        4,
+        84
+      ],
+      "rotationDeg": 0,
+      "length": 54
+    },
+    {
+      "id": "LegL",
+      "parent": "Hip",
+      "position": [
+        -42,
+        24
+      ],
+      "rotationDeg": 0,
+      "length": 360
+    },
+    {
+      "id": "FootL",
+      "parent": "LegL",
+      "position": [
+        -2,
+        350
+      ],
+      "rotationDeg": 0,
+      "length": 70
+    },
+    {
+      "id": "LegR",
+      "parent": "Hip",
+      "position": [
+        42,
+        24
+      ],
+      "rotationDeg": 0,
+      "length": 360
+    },
+    {
+      "id": "FootR",
+      "parent": "LegR",
+      "position": [
+        2,
+        350
+      ],
+      "rotationDeg": 0,
+      "length": 70
+    }
+  ],
+  "attachmentPoints": {
+    "head_top": {
+      "bone": "Head",
+      "offset": [
+        0,
+        -56
+      ]
+    },
+    "eyes_center": {
+      "bone": "Head",
+      "offset": [
+        0,
+        -4
+      ]
+    },
+    "mouth_center": {
+      "bone": "Head",
+      "offset": [
+        0,
+        34
+      ]
+    },
+    "headphones": {
+      "bone": "Head",
+      "offset": [
+        0,
+        -28
+      ]
+    },
+    "chest_badge": {
+      "bone": "Torso",
+      "offset": [
+        0,
+        -34
+      ]
+    },
+    "hand_left": {
+      "bone": "HandL",
+      "offset": [
+        0,
+        24
+      ]
+    },
+    "hand_right": {
+      "bone": "HandR",
+      "offset": [
+        0,
+        24
+      ]
+    }
+  },
+  "eyeTracking": {
+    "maxOffsetPx": {
+      "x": 5.5,
+      "y": 3.5
+    },
+    "headFollowDeg": 7.0,
+    "smoothing": 0.14
+  }
+}

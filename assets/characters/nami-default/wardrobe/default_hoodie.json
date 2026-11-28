@@ -1,0 +1,10 @@
+{
+  "id": "default_hoodie",
+  "name": "Tereno Street Hoodie (Default)",
+  "rigVersion": "nami-rig-v1",
+  "category": "outfit",
+  "layerOverrides": {
+    "torso": "textures/body/torso_front.png",
+    "pants": "textures/clothes/pants.png"
+  }
+}

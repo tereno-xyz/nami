@@ -1,0 +1,7 @@
+{
+  "id": "surprised",
+  "mouth": "textures/mouth/mouth_surprise.png",
+  "eyelidScaleY": 0.85,
+  "browOffsetY": -4.0,
+  "pupilScale": 0.9
+}

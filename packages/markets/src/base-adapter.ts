@@ -1,0 +1,218 @@
+import type { EconomicConfig } from "@tereno-xyz/nami-economics";
+import type { InvokeMetadata, TerenoBridge, TerenoInvokeOutcome } from "@tereno-xyz/nami-tereno-bridge";
+import { createPublicClient, getAddress, http, isAddress, keccak256, parseAbi, type Address, type Hex } from "viem";
+import { base, baseSepolia } from "viem/chains";
+import {
+  combineVerdicts,
+  type DiscoveredOpportunity,
+  type EligibilityStatus,
+  type MarketAdapter,
+  type MarketAuditReport,
+} from "./types.js";
+
+const EIP1967_IMPL_SLOT =
+  "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc" as Hex;
+
+const PAUSED_ABI = parseAbi(["function paused() view returns (bool)"]);
+
+const RISK_SELECTORS: Array<{ selector: string; flag: string }> = [
+  { selector: "40c10f19", flag: "mint_selector" },
+  { selector: "f9f92be4", flag: "blacklist_selector" },
+  { selector: "8456cb59", flag: "pause_selector" },
+  { selector: "e47d6060", flag: "is_blacklisted_selector" },
+  { selector: "3bbac579", flag: "is_bot_selector" },
+];
+
+export interface BaseAuditInput {
+  address: string;
+  mode?: "launch" | "contract" | "holders" | "full";
+  useFreeTrial?: boolean;
+  useCredit?: boolean;
+}
+
+export interface LocalContractInspection {
+  address: Address;
+  computedAtBlock: number;
+  isContract: boolean;
+  bytecodeBytes: number;
+  bytecodeHash: Hex | null;
+  eip1967Implementation: Address | null;
+  paused: boolean | null;
+  detectedRiskSelectors: string[];
+  verdict: "allow" | "review" | "block";
+}
+
+/**
+ * Operator-local `byo_compute` Base contract inspector (Option B + D).
+ * Runs against the operator's own RPC (defaulting to public https://mainnet.base.org)
+ * so Γρίφος quest solving adds zero load to Tereno's Alchemy Free Tier.
+ */
+export async function inspectContractBytecodeLocally(params: {
+  address: string;
+  rpcUrl: string;
+  network?: "eip155:8453" | "eip155:84532";
+}): Promise<LocalContractInspection> {
+  if (!isAddress(params.address)) {
+    throw new Error(`Invalid Base address: ${params.address}`);
+  }
+  const address = getAddress(params.address);
+  const chain = params.network === "eip155:84532" ? baseSepolia : base;
+  const client = createPublicClient({ chain, transport: http(params.rpcUrl, { timeout: 12_000 }) });
+
+  const [blockNumber, bytecode, implRaw] = await Promise.all([
+    client.getBlockNumber(),
+    client.getCode({ address }),
+    client.getStorageAt({ address, slot: EIP1967_IMPL_SLOT }).catch(() => undefined),
+  ]);
+
+  const cleanCode = bytecode && bytecode !== "0x" ? bytecode : null;
+  const bytecodeBytes = cleanCode ? (cleanCode.length - 2) / 2 : 0;
+  const bytecodeHash = cleanCode ? keccak256(cleanCode) : null;
+
+  let eip1967Implementation: Address | null = null;
+  if (implRaw && /^0x[0-9a-fA-F]{64}$/.test(implRaw)) {
+    const candidate = `0x${implRaw.slice(-40)}`;
+    if (candidate !== "0x0000000000000000000000000000000000000000" && isAddress(candidate)) {
+      eip1967Implementation = getAddress(candidate);
+    }
+  }
+
+  let paused: boolean | null = null;
+  if (cleanCode) {
+    try {
+      paused = await client.readContract({ address, abi: PAUSED_ABI, functionName: "paused" });
+    } catch {
+      paused = null;
+    }
+  }
+
+  const lowerCode = (cleanCode ?? "").toLowerCase();
+  const detectedRiskSelectors = cleanCode
+    ? RISK_SELECTORS.filter((item) => lowerCode.includes(item.selector)).map((item) => item.flag)
+    : [];
+
+  const verdict: "allow" | "review" | "block" =
+    !cleanCode || paused === true
+      ? "block"
+      : eip1967Implementation !== null || detectedRiskSelectors.length > 0
+        ? "review"
+        : "allow";
+
+  return {
+    address,
+    computedAtBlock: Number(blockNumber),
+    isContract: Boolean(cleanCode),
+    bytecodeBytes,
+    bytecodeHash,
+    eip1967Implementation,
+    paused,
+    detectedRiskSelectors,
+    verdict,
+  };
+}
+
+export class BaseAdapter implements MarketAdapter<BaseAuditInput> {
+  readonly id = "base" as const;
+  readonly name = "Base Mainnet (DeFi & Launches)";
+
+  constructor(
+    private readonly config: EconomicConfig,
+    private readonly bridge: TerenoBridge,
+  ) {}
+
+  async checkEligibility(): Promise<EligibilityStatus> {
+    const executionAllowed =
+      this.config.executionEnabled && !this.config.dryRun && Boolean(this.config.tradeWalletAddress);
+    return {
+      venue: "base",
+      readAllowed: true,
+      executionAllowed,
+      reason: executionAllowed
+        ? "Base read/audit and dedicated trade wallet execution enabled."
+        : "Base read/audit active; execution disabled (dry-run or NAMI_EXECUTION_ENABLED=false).",
+    };
+  }
+
+  async discover(_query?: string, limit = 10): Promise<DiscoveredOpportunity[]> {
+    const feed = await this.bridge.fetchLaunches();
+    const rawItems = Array.isArray(feed.launches)
+      ? feed.launches
+      : Array.isArray(feed.items)
+        ? feed.items
+        : [];
+
+    return rawItems.slice(0, limit).map((item, idx) => {
+      const rec = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+      const address = String(rec.address ?? rec.tokenAddress ?? "");
+      const symbol = typeof rec.symbol === "string" ? rec.symbol : address.slice(0, 10);
+      const verdict =
+        rec.verdict === "allow" || rec.verdict === "review" || rec.verdict === "block"
+          ? rec.verdict
+          : undefined;
+      return {
+        venue: "base",
+        id: String(rec.id ?? address ?? `launch-${idx}`),
+        title: `${symbol} (${address.slice(0, 8)}…${address.slice(-4)})`,
+        subject: address,
+        verdict,
+        metrics: rec,
+      };
+    });
+  }
+
+  async audit(input: BaseAuditInput, meta: InvokeMetadata): Promise<MarketAuditReport> {
+    if (!isAddress(input.address)) {
+      throw new Error(`Invalid Base contract/token address: ${input.address}`);
+    }
+    const address = getAddress(input.address);
+    const mode = input.mode ?? "launch";
+    const capIds =
+      mode === "full"
+        ? (["token.launch.guard", "token.holders.guard", "contract.guard"] as const)
+        : mode === "holders"
+          ? (["token.holders.guard"] as const)
+          : mode === "contract"
+            ? (["contract.guard"] as const)
+            : (["token.launch.guard"] as const);
+
+    const checks: Array<{ capabilityId: string; outcome: TerenoInvokeOutcome }> = [];
+    const verdicts: Array<"allow" | "review" | "block" | "unavailable"> = [];
+    const reasonCodes = new Set<string>();
+    const receiptUrls: string[] = [];
+    const limitations = new Set<string>();
+    let totalPaidUsd = 0;
+
+    for (const capabilityId of capIds) {
+      const outcome = input.useFreeTrial
+        ? await this.bridge.freeMcpEvaluate({ capabilityId, address }, meta)
+        : input.useCredit
+          ? await this.bridge.invokeWithCredit({ capabilityId, address }, meta)
+          : await this.bridge.invokeCapability({ capabilityId, address }, meta);
+
+      checks.push({ capabilityId, outcome });
+      totalPaidUsd += outcome.paidUsd;
+      if (outcome.ok && outcome.envelope) {
+        verdicts.push(outcome.envelope.verdict);
+        for (const code of outcome.envelope.reasonCodes) reasonCodes.add(code);
+        if (outcome.envelope.receiptUrl) receiptUrls.push(outcome.envelope.receiptUrl);
+        for (const lim of outcome.envelope.limitations ?? []) limitations.add(lim);
+      } else {
+        verdicts.push(this.config.failMode === "closed" ? "block" : "unavailable");
+        if (outcome.policyReasonCode) reasonCodes.add(outcome.policyReasonCode);
+        if (outcome.error) limitations.add(outcome.error);
+      }
+    }
+
+    return {
+      venue: "base",
+      subject: address,
+      overallVerdict: combineVerdicts(verdicts),
+      reasonCodes: [...reasonCodes],
+      totalPaidUsd: Number(totalPaidUsd.toFixed(6)),
+      checks,
+      receiptUrls,
+      limitations: [...limitations],
+      eligibility: await this.checkEligibility(),
+    };
+  }
+}
