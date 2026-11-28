@@ -1,6 +1,6 @@
 {
   "name": "@tereno/nami-markets",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pluggable MarketAdapter plane for NAMI: Base token & contract checks, Γρίφος byo_compute QuestWorker, and optional opt-in prediction adapters",
   "type": "module",
   "license": "MIT",

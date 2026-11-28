@@ -130,7 +130,7 @@ NAMI makes Tereno's collective intelligence loop visible and actionable across *
 
 ## Native Markets & Capabilities
 
-### Supported Ecosystems (`v0.1.0`)
+### Supported Ecosystems
 
 > **Prediction markets are disabled by default.** Polymarket and Kalshi integrations stay closed across the server (`403`), quests, chat, CLI, and UI because prediction markets are restricted or prohibited in many jurisdictions. Base token & smart-contract checks run out of the box. Owners in jurisdictions where prediction markets are legal can opt in explicitly by setting `NAMI_ENABLE_PREDICTION_MARKETS=true` in `~/.nami/.env`.
 

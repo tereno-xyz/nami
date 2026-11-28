@@ -1,9 +1,30 @@
 {
   "name": "@tereno/nami",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "NAMI — Open-source autonomous economic agent CLI for Base risk checks & Tereno shared intelligence",
   "type": "module",
   "license": "MIT",
+  "homepage": "https://github.com/tereno-xyz/nami#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tereno-xyz/nami.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/tereno-xyz/nami/issues"
+  },
+  "keywords": [
+    "nami",
+    "tereno",
+    "base",
+    "ai-agent",
+    "autonomous-agent",
+    "smart-contracts",
+    "x402",
+    "usdc",
+    "mcp",
+    "elizaos"
+  ],
   "bin": {
     "nami": "./dist/bin.js"
   },

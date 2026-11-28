@@ -1,6 +1,6 @@
 {
   "name": "nami-workspace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "NAMI — Open-source autonomous economic agent for Base risk checks & Tereno shared intelligence",
   "license": "MIT",

@@ -309,7 +309,7 @@ describe("@tereno/nami-economics security invariants", () => {
       assert.equal(canonical.distributionId, "nami");
       assert.equal(canonical.isFork, false);
       assert.equal(formatViaTag(canonical), "nami");
-      assert.equal(formatClientHeader(canonical), "nami/0.1.0");
+      assert.equal(formatClientHeader(canonical), "nami/0.1.1");
 
       const fork = loadDistributionManifest(dir, {
         NAMI_DISTRIBUTION_ID: "Acme Alpha Bot!",

@@ -446,7 +446,7 @@ export function renderAgentDashboardHtml(): string {
           <span class="nw-dot" id="presenceDot"></span>
           <span class="nw-name">NAMI</span>
           <span class="nw-label" id="presenceLabel">Ready</span>
-          <span class="nw-ver" id="verTag">v0.1.0</span>
+          <span class="nw-ver" id="verTag">v0.1.1</span>
         </div>
         <div class="nw-tools">
           <button type="button" class="icon-btn" id="namiMicBtn" aria-label="Ask NAMI"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>

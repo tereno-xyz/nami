@@ -1,3 +1,5 @@
 # @tereno/nami-markets
 
-Pluggable `MarketAdapter` layer for NAMI: `BaseAdapter` (launches, exit/cabal/contract audits, local `byo_compute` bytecode inspection), `BaseGuardedExecutor` (opt-in dry-run swap + ERC-7579 `TerenoGuardHook` proofs), `PolymarketAdapter` (Gamma + geoblock compliance), `KalshiAdapter` (Trade API v2 + cross-venue rule diff), `QuestWorker`, and deduplicated `NamiWatchDaemon`.
+Pluggable `MarketAdapter` layer for NAMI: `BaseAdapter` (Base token launches, exit/cabal/contract risk checks, local `byo_compute` bytecode inspection), `MarketDataClient`, practice-only `PaperBook`, `BaseGuardedExecutor` (fail-closed dry-run default), `QuestWorker`, and deduplicated `NamiWatchDaemon`.
+
+Optional prediction-market adapters (`PolymarketAdapter`, `KalshiAdapter`) remain **disabled by default** in NAMI (`NAMI_ENABLE_PREDICTION_MARKETS=false`) and are opt-in only where legal.
