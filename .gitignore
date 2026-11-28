@@ -12,3 +12,6 @@ data/
 wal/
 *.log
 .DS_Store
+docs/RISCO-JURIDICO.md
+docs/BUILD-AND-LAUNCH-LOG.md
+docs/experiments/

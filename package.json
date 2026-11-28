@@ -2,7 +2,7 @@
   "name": "nami-workspace",
   "version": "0.1.0",
   "private": true,
-  "description": "NAMI — Open-source autonomous economic agent powered by Tereno (Base, Polymarket, Kalshi)",
+  "description": "NAMI — Open-source autonomous economic agent for Base risk checks & Tereno shared intelligence",
   "license": "MIT",
   "repository": {
     "type": "git",

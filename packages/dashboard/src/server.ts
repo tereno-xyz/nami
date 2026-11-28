@@ -5,19 +5,33 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NamiChatSession } from "@tereno/nami-core";
 import {
+  createEncryptedKeystore,
+  readKeystoreAddress,
+  unlockEncryptedKeystore,
   HARD_MAX_CALL_USD,
   HARD_MAX_DAILY_INTEL_USD,
   HARD_MAX_DAILY_LLM_USD,
+  NAMI_NOTICE_ACKS,
+  NAMI_NOTICE_VERSION,
+  readConsentStatus,
+  writeConsentRecord,
   type EconomicConfig,
   type EconomicLedger,
   type PolicyGuard,
 } from "@tereno/nami-economics";
-import type {
-  BaseAdapter,
-  KalshiAdapter,
-  NamiWatchDaemon,
-  PolymarketAdapter,
-  QuestWorker,
+export { NAMI_NOTICE_ACKS, NAMI_NOTICE_VERSION };
+import {
+  MarketDataClient,
+  PaperBook,
+  type BaseAdapter,
+  type ChartRange,
+  type KalshiAdapter,
+  type MarketAuditReport,
+  type NamiWatchDaemon,
+  type PaperSide,
+  type PolymarketAdapter,
+  type QuestWorker,
+  type TerminalVenue,
 } from "@tereno/nami-markets";
 import { NAMI_CLIENT_VERSION, type TerenoBridge } from "@tereno/nami-tereno-bridge";
 import {
@@ -26,6 +40,8 @@ import {
   type CompanionBridgeHandle,
   type CompanionEvent,
 } from "./companion-bridge.js";
+import { ApprovalQueue, type ApprovalRecord } from "./approvals.js";
+import { isKeyKind, KEY_SPECS, keyStatus, sanitizeKeyValue, testKey, writeEnvVar } from "./secrets.js";
 import { renderAgentDashboardHtml } from "./ui.js";
 
 export interface DashboardOptions {
@@ -42,6 +58,29 @@ export interface DashboardOptions {
   port?: number;
   avatarPath?: string;
   characterDir?: string;
+  brandDir?: string;
+  marketData?: MarketDataClient;
+  paperBook?: PaperBook;
+  approvals?: ApprovalQueue;
+  /** The merged env the CLI built from the shell + ~/.nami/.env; keys saved in the UI are applied here. */
+  runtimeEnv?: Record<string, string | undefined>;
+  /** Used only to test keys against their own provider. */
+  fetchImpl?: typeof fetch;
+  /**
+   * Prediction markets (Polymarket, Kalshi) are OFF by default: they are
+   * restricted or prohibited in many jurisdictions. Enable only with
+   * NAMI_ENABLE_PREDICTION_MARKETS=true where they are legal for the owner.
+   */
+  predictionMarkets?: boolean;
+}
+
+export function predictionMarketsEnabled(env: Record<string, string | undefined>): boolean {
+  return env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+}
+
+const PM_DISABLED_ERROR = "Prediction markets are turned off in this build of NAMI.";
+function isPredictionQuest(q: { type?: unknown }): boolean {
+  return String(q.type ?? "").startsWith("prediction");
 }
 
 export interface RunningDashboard {
@@ -83,6 +122,38 @@ function defaultCharacterDir(): string {
   return candidates[0]!;
 }
 
+function defaultBrandDir(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(here, "../assets/brand"),
+    resolve(here, "../../assets/brand"),
+    resolve(process.cwd(), "assets/brand"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return candidates[0]!;
+}
+
+const BRAND_FILES = new Set(["tereno-lockup-light.png", "tereno-lockup-ink.png"]);
+
+/**
+ * Blocks cross-site requests and DNS-rebinding against the local API: browsers
+ * always send Origin / Sec-Fetch-Site on cross-origin writes, and a rebinding
+ * page arrives with a foreign Host header.
+ */
+function isTrustedLocalRequest(req: IncomingMessage): boolean {
+  const port = req.socket.localPort;
+  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
+  const host = String(req.headers.host ?? "");
+  if (!allowedHosts.has(host)) return false;
+  const origin = req.headers.origin;
+  if (origin && !allowedHosts.has(origin.replace(/^https?:\/\//, ""))) return false;
+  const site = req.headers["sec-fetch-site"];
+  if (site && site !== "same-origin" && site !== "none") return false;
+  return true;
+}
+
 function setSecurityHeaders(res: ServerResponse): void {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -119,7 +190,7 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.end(JSON.stringify(payload));
 }
 
-function buildRecommendations(options: DashboardOptions): Array<{ title: string; detail: string }> {
+function buildRecommendations(options: DashboardOptions, pmEnabled: boolean): Array<{ title: string; detail: string }> {
   const recs: Array<{ title: string; detail: string }> = [];
   if (options.policyGuard.isKillSwitchActive()) {
     recs.push({
@@ -130,20 +201,27 @@ function buildRecommendations(options: DashboardOptions): Array<{ title: string;
   }
   if (!options.config.intelWalletAddress && !options.config.prepaidTokenConfigured) {
     recs.push({
-      title: "Run your first Zero-USDC audit",
-      detail: "Open Investigate -> Base or Kalshi Cross-Venue with 'Free Daily MCP Trial' ($0) to see a real bounded Tereno verdict and receipt.",
+      title: "Run your first Zero-USDC check",
+      detail: pmEnabled
+        ? "Open Investigate -> Base or Kalshi Cross-Venue with 'Free Daily MCP Trial' ($0) to see a real bounded Tereno verdict and receipt."
+        : "Open Investigate -> Base with 'Free Daily MCP Trial' ($0) to see a real bounded Tereno verdict and receipt.",
     });
     recs.push({
       title: "Unlock $0.07 Day-Zero quest credits",
       detail: "Run `nami init` to generate a local 0600 encrypted Base Intel Wallet, then solve 1 local byo_compute quest under Work.",
     });
-  } else {
+  } else if (pmEnabled) {
     recs.push({
       title: "Diff Kalshi CFTC vs Polymarket UMA rules",
-      detail: "Use Investigate -> Kalshi & Cross-Venue before placing cross-venue bets to catch early-close or 50-50 resolution traps.",
+      detail: "Use Investigate -> Kalshi & Cross-Venue to inspect early-close or 50-50 resolution rule risk flags.",
+    });
+  } else {
+    recs.push({
+      title: "Check Base tokens before interacting",
+      detail: "Use Investigate -> Base to inspect exit simulations, holder clusters and bytecode trap signals before you act.",
     });
   }
-  const openQuests = options.watcher?.getDiscoveries().openQuests.length ?? 0;
+  const openQuests = (options.watcher?.getDiscoveries().openQuests ?? []).filter((q) => pmEnabled || !isPredictionQuest(q)).length;
   if (openQuests > 0) {
     recs.push({
       title: `${openQuests} open Γρίφος quest(s) available`,
@@ -163,7 +241,84 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   let companion: CompanionBridgeHandle | null = null;
   const emitCompanion = (ev: CompanionEvent) => companion?.broadcast(ev);
 
-  // Connect chat engine to live read-only local activity & safe $0 quest dry-run hook
+  const homeDir = options.config.homeDir;
+  const brandRoot = resolve(options.brandDir ?? defaultBrandDir());
+  const marketData = options.marketData ?? new MarketDataClient();
+  const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
+  const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
+  const runtimeEnv = options.runtimeEnv ?? process.env;
+  const pmEnabled = options.predictionMarkets ?? predictionMarketsEnabled(runtimeEnv);
+  const keyFetch = options.fetchImpl ?? fetch;
+  const keystoreFile = join(homeDir, "intel.keystore.json");
+
+  function persistSavedConfig(patch: Record<string, unknown>): void {
+    const cfgPath = join(homeDir, "config.json");
+    const existing = existsSync(cfgPath)
+      ? (JSON.parse(readFileSync(cfgPath, "utf8")) as Record<string, unknown>)
+      : {
+          version: 1,
+          createdAt: new Date().toISOString(),
+          terenoApiUrl: options.config.terenoApiUrl,
+          network: options.config.network,
+          baseRpcUrl: options.config.baseRpcUrl,
+          maxPriceUsd: options.config.maxPriceUsd,
+          dailyIntelBudgetUsd: options.config.dailyIntelBudgetUsd,
+          dailyLlmBudgetUsd: options.config.dailyLlmBudgetUsd,
+          llmProvider: "none",
+        };
+    mkdirSync(homeDir, { recursive: true, mode: 0o700 });
+    writeFileSync(cfgPath, JSON.stringify({ ...existing, ...patch }, null, 2) + "\n", { mode: 0o600 });
+  }
+
+  function consentStatus(): { accepted: boolean; version: string; acceptedAt: string | null } {
+    return readConsentStatus(homeDir);
+  }
+  /** Actions that check, trade, sign or spend need the owner notice accepted first. */
+  function consentBlocked(res: ServerResponse): boolean {
+    if (consentStatus().accepted) return false;
+    sendJson(res, 428, { ok: false, consentRequired: true, error: "Read and accept the NAMI notice first (Settings → Notice)." });
+    return true;
+  }
+
+  function walletStatus(): { exists: boolean; address: string | null; unlocked: boolean } {
+    const exists = existsSync(keystoreFile);
+    return {
+      exists,
+      address: options.config.intelWalletAddress ?? (exists ? readKeystoreAddress(keystoreFile) : null),
+      unlocked: Boolean(options.bridge?.hasIntelSigner()),
+    };
+  }
+
+  function brainView(): Record<string, unknown> {
+    return {
+      active: options.chatSession?.getActiveProvider() ?? { provider: "none", model: "none" },
+      keys: keyStatus(runtimeEnv),
+      wallet: walletStatus(),
+    };
+  }
+
+  function describeInvestigation(body: Record<string, unknown>): string {
+    const market = String(body.market ?? "base");
+    if (market === "base") {
+      const a = String(body.address ?? "");
+      return a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "Base contract";
+    }
+    return String(body.ticker || body.question || market).slice(0, 80);
+  }
+
+  function requestApproval(input: Omit<ApprovalRecord, "id" | "createdAt" | "expiresAt" | "status">): ApprovalRecord {
+    const rec = approvals.create(input);
+    emitCompanion({
+      type: "notification",
+      at: new Date().toISOString(),
+      state: "needs_approval",
+      text: `${rec.title}${rec.amountUsd > 0 ? ` — up to $${rec.amountUsd.toFixed(2)} USDC` : ""}. Your call — approve?`,
+      details: { approvalId: rec.id, kind: rec.kind },
+    });
+    return rec;
+  }
+
+  // Connect chat engine to live read-only local activity, owner consent/approval gates & safe $0 quest dry-run hook
   options.chatSession?.attachRuntimeHooks({
     getLiveActivity: () => {
       const stats = options.watcher?.getStats();
@@ -173,14 +328,26 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         watcherRunning: Boolean(stats?.running),
         watcherPaused: Boolean(stats?.paused),
         seenLaunches: stats?.seenLaunches ?? 0,
-        openQuestsCount: disc?.openQuests.length ?? 0,
-        recentEvents: evs.map((e) => ({ at: e.at, kind: e.kind, summary: e.summary })),
+        openQuestsCount: (disc?.openQuests ?? []).filter((q) => pmEnabled || !isPredictionQuest(q)).length,
+        recentEvents: evs.filter((e) => pmEnabled || !/prediction_/.test(e.summary)).map((e) => ({ at: e.at, kind: e.kind, summary: e.summary })),
         recentLaunches: (disc?.launches ?? []).slice(0, 6).map((l) => ({
           title: l.title,
           subject: l.subject,
           verdict: l.verdict,
         })),
       };
+    },
+    checkConsent: () => consentStatus(),
+    requestPaidCheckApproval: ({ address, baseMode }) => {
+      const body = { market: "base", rail: "paid", address, baseMode };
+      const rec = requestApproval({
+        kind: "paid_check",
+        title: `Paid check · ${describeInvestigation(body)}`,
+        detail: `Requested via chat. Spends up to $${options.config.maxPriceUsd.toFixed(2)} USDC on Base (x402 or prepaid key). Shared results cost less. Checks are automated and can be wrong.`,
+        amountUsd: options.config.maxPriceUsd,
+        payload: body,
+      });
+      return { id: rec.id, title: rec.title, amountUsd: rec.amountUsd };
     },
     runSafeQuestDryRun: async (questId?: string) => {
       if (!options.questWorker) {
@@ -203,9 +370,160 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     },
   });
 
+  async function runInvestigation(body: Record<string, unknown>, forcePaid = false): Promise<{ status: number; payload: Record<string, unknown> }> {
+    const market = String(body.market ?? "base");
+    const rail = String(body.rail ?? "auto");
+    const hasPaidRail = Boolean(options.config.intelWalletAddress || options.config.prepaidTokenConfigured);
+    const useFreeTrial = !forcePaid && (rail === "free_trial" || (rail === "auto" && !hasPaidRail));
+    const useCredit = !forcePaid && rail === "credit";
+    const meta = { origin: "local_ui" as const, turnId: `ui-inv-${Date.now()}` };
+    emitCompanion({ type: "state", at: new Date().toISOString(), state: "investigating", text: `Checking ${describeInvestigation(body)}…` });
+
+    let report: MarketAuditReport;
+    if (market === "base") {
+      if (!options.baseAdapter) return { status: 503, payload: { ok: false, error: "BaseAdapter not attached." } };
+      report = await options.baseAdapter.audit(
+        {
+          address: String(body.address ?? ""),
+          mode: (body.baseMode as "launch" | "contract" | "holders" | "full") ?? "contract",
+          useFreeTrial,
+          useCredit,
+        },
+        meta,
+      );
+    } else if (market === "polymarket") {
+      if (!options.polymarketAdapter) return { status: 503, payload: { ok: false, error: "PolymarketAdapter not attached." } };
+      report = await options.polymarketAdapter.audit(
+        {
+          question: String(body.question ?? ""),
+          marketUrl: typeof body.marketUrl === "string" && body.marketUrl ? body.marketUrl : undefined,
+          useFreeTrial,
+          useCredit,
+        },
+        meta,
+      );
+    } else {
+      if (!options.kalshiAdapter) return { status: 503, payload: { ok: false, error: "KalshiAdapter not attached." } };
+      report = await options.kalshiAdapter.audit(
+        {
+          question: String(body.question ?? ""),
+          ticker: typeof body.ticker === "string" && body.ticker ? body.ticker : undefined,
+          marketUrl: typeof body.marketUrl === "string" && body.marketUrl ? body.marketUrl : undefined,
+          compareVenues: body.compareVenues === true,
+          useFreeTrial,
+          useCredit,
+        },
+        meta,
+      );
+    }
+    const ran = report.checks.some((c) => c.outcome.ok && c.outcome.envelope);
+    if (!ran) {
+      const why = report.checks.map((c) => c.outcome.policyReasonCode || c.outcome.error).filter(Boolean)[0] ?? "no answer from tereno";
+      emitCompanion({
+        type: "notification",
+        at: new Date().toISOString(),
+        state: "confused",
+        text: `The check did not run: ${String(why).slice(0, 140)}`,
+      });
+      return { status: 200, payload: { ok: true, ran: false, report } };
+    }
+    emitCompanion({
+      type: "notification",
+      at: new Date().toISOString(),
+      state: report.overallVerdict === "block" || report.overallVerdict === "review" ? "risk_detected" : "speaking",
+      text: `${market} check [${report.overallVerdict.toUpperCase()}]: ${report.reasonCodes.slice(0, 2).join(", ") || "complete"}`,
+      costUsd: report.totalPaidUsd,
+    });
+    return { status: 200, payload: { ok: true, ran: true, report } };
+  }
+
+  async function priceMap(): Promise<Map<string, number>> {
+    const map = new Map<string, number>();
+    const open = paperBook.snapshot().positions;
+    if (!open.length) return map;
+    const venues = [...new Set(open.map((p) => p.venue))];
+    for (const v of venues) {
+      const list = await marketData.listMarkets(v, 24).catch(() => null);
+      for (const r of list?.rows ?? []) map.set(`${r.venue}:${r.id}`, r.price);
+    }
+    return map;
+  }
+
+  async function paperView(): Promise<Record<string, unknown>> {
+    const snap = paperBook.snapshot();
+    const marked = paperBook.mark(await priceMap());
+    return {
+      startingUsd: snap.startingUsd,
+      cashUsd: snap.cashUsd,
+      equityUsd: marked.equityUsd,
+      openPnlUsd: marked.openPnlUsd,
+      realizedUsd: marked.realizedUsd,
+      positions: marked.positions,
+      history: snap.history.slice(0, 20),
+    };
+  }
+
+  async function executeApproval(rec: ApprovalRecord): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
+    try {
+      if (options.policyGuard.isKillSwitchActive()) return { ok: false, error: "Kill switch is active. Release it first." };
+      if (!consentStatus().accepted) return { ok: false, error: "Read and accept the NAMI notice first." };
+      if (rec.kind === "paid_check") {
+        if (!pmEnabled && String(rec.payload.market ?? "base") !== "base") return { ok: false, error: PM_DISABLED_ERROR };
+        const out = await runInvestigation(rec.payload, true);
+        return out.payload.ok === true ? { ok: true, result: out.payload } : { ok: false, error: String(out.payload.error ?? "Check failed") };
+      }
+      if (rec.kind === "quest_submit") {
+        if (!options.questWorker) return { ok: false, error: "QuestWorker not attached." };
+        const questId = typeof rec.payload.questId === "string" ? rec.payload.questId : undefined;
+        const result = await options.questWorker.solveContractQuest({ questId, dryRun: false });
+        emitCompanion({
+          type: "notification",
+          at: new Date().toISOString(),
+          state: result.creditEarnedUsd > 0 ? "credit_earned" : "quest_completed",
+          text: `Quest ${result.questId} submitted (${result.creditEarnedUsd > 0 ? `+$${result.creditEarnedUsd.toFixed(4)} credit` : "waiting for verification"}).`,
+          costUsd: result.creditEarnedUsd,
+        });
+        return { ok: true, result };
+      }
+      if (rec.kind === "paper_order") {
+        const p = rec.payload;
+        const venue = String(p.venue) as TerminalVenue;
+        if (!pmEnabled && venue !== "base") return { ok: false, error: PM_DISABLED_ERROR };
+        const marketId = String(p.marketId);
+        const fresh = await marketData.findMarket(venue, marketId).catch(() => null);
+        const price = fresh?.price ?? Number(p.price);
+        const pos = paperBook.open({
+          venue,
+          marketId,
+          title: String(p.title ?? marketId),
+          side: String(p.side) as PaperSide,
+          sizeUsd: Number(p.sizeUsd),
+          marketPrice: price,
+          checkVerdict: typeof p.checkVerdict === "string" ? p.checkVerdict : null,
+          approvalId: rec.id,
+        });
+        emitCompanion({
+          type: "notification",
+          at: new Date().toISOString(),
+          state: "greeting",
+          expression: "confident",
+          text: `Practice order filled: ${pos.title.slice(0, 48)} · $${pos.sizeUsd.toFixed(2)}.`,
+        });
+        return { ok: true, result: { position: pos } };
+      }
+      return { ok: false, error: "Unknown approval kind." };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
   const server = createServer(async (req, res) => {
     setSecurityHeaders(res);
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    if (url.pathname.startsWith("/api/") && !isTrustedLocalRequest(req)) {
+      sendJson(res, 403, { ok: false, error: "Requests to NAMI must come from the local dashboard." });
+      return;
+    }
 
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -304,10 +622,17 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           ? { enabled: true, ...options.chatSession.getActiveProvider() }
           : { enabled: false, provider: "none", model: "none" },
         watcher: options.watcher?.getStats() ?? null,
-        discoveries: options.watcher?.getDiscoveries() ?? { launches: [], openQuests: [], lastTickAt: null },
-        watchEvents: options.watcher?.getRecentEvents(30) ?? [],
+        discoveries: (() => {
+          const d = options.watcher?.getDiscoveries() ?? { launches: [], openQuests: [], lastTickAt: null };
+          return pmEnabled ? d : { ...d, openQuests: d.openQuests.filter((q) => !isPredictionQuest(q)) };
+        })(),
+        watchEvents: (options.watcher?.getRecentEvents(30) ?? []).filter((e) => pmEnabled || !/prediction_/.test(e.summary)),
         recentLedger: [...options.ledger.allEntries()].reverse().slice(0, 30),
-        recommendations: buildRecommendations(options),
+        recommendations: buildRecommendations(options, pmEnabled),
+        approvals: approvals.list(),
+        brain: brainView(),
+        consent: consentStatus(),
+        features: { predictionMarkets: pmEnabled },
       });
       return;
     }
@@ -354,11 +679,15 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         emitCompanion({
           type: "state",
           at: new Date().toISOString(),
-          state: /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com/i.test(message)
+          state: (pmEnabled ? /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com/i : /0x[a-fA-F0-9]{40}/).test(message)
             ? "investigating"
             : "thinking",
         });
         const result = await options.chatSession.send(message, "local_ui");
+        if (result.reply.startsWith("[NOTICE REQUIRED]")) {
+          sendJson(res, 428, { ok: false, consentRequired: true, error: result.reply, result });
+          return;
+        }
         emitCompanion({
           type: "chat_reply",
           at: new Date().toISOString(),
@@ -375,94 +704,29 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     }
 
     if (req.method === "POST" && url.pathname === "/api/investigate") {
+      if (consentBlocked(res)) return;
       try {
         const body = await readJsonBody(req);
-        const market = String(body.market ?? "base");
+        if (!pmEnabled && String(body.market ?? "base") !== "base") {
+          sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
+          return;
+        }
         const rail = String(body.rail ?? "auto");
         const hasPaidRail = Boolean(options.config.intelWalletAddress || options.config.prepaidTokenConfigured);
-        const useFreeTrial = rail === "free_trial" || (rail === "auto" && !hasPaidRail);
-        const useCredit = rail === "credit";
-        const meta = { origin: "local_ui" as const, turnId: `ui-inv-${Date.now()}` };
-        emitCompanion({
-          type: "state",
-          at: new Date().toISOString(),
-          state: "investigating",
-          text: `Investigating ${market}…`,
-        });
-
-        if (market === "base") {
-          if (!options.baseAdapter) {
-            sendJson(res, 503, { ok: false, error: "BaseAdapter not attached." });
-            return;
-          }
-          const report = await options.baseAdapter.audit(
-            {
-              address: String(body.address ?? ""),
-              mode: (body.baseMode as "launch" | "contract" | "holders" | "full") ?? "contract",
-              useFreeTrial,
-              useCredit,
-            },
-            meta,
-          );
-          emitCompanion({
-            type: "notification",
-            at: new Date().toISOString(),
-            state: report.overallVerdict === "block" || report.overallVerdict === "review" ? "risk_detected" : "speaking",
-            text: `Base audit [${report.overallVerdict.toUpperCase()}]: ${report.reasonCodes.slice(0, 2).join(", ") || "complete"}`,
-            costUsd: report.totalPaidUsd,
+        const paysUsdc = rail === "paid" || (rail === "auto" && hasPaidRail);
+        if (paysUsdc) {
+          const approval = requestApproval({
+            kind: "paid_check",
+            title: `Paid check · ${describeInvestigation(body)}`,
+            detail: `Spends up to $${options.config.maxPriceUsd.toFixed(2)} USDC on Base (x402 or prepaid key). Shared results cost less. Checks are automated and can be wrong.`,
+            amountUsd: options.config.maxPriceUsd,
+            payload: body,
           });
-          sendJson(res, 200, { ok: true, report });
+          sendJson(res, 202, { ok: true, pending: true, approval });
           return;
         }
-
-        if (market === "polymarket") {
-          if (!options.polymarketAdapter) {
-            sendJson(res, 503, { ok: false, error: "PolymarketAdapter not attached." });
-            return;
-          }
-          const report = await options.polymarketAdapter.audit(
-            {
-              question: String(body.question ?? ""),
-              marketUrl: typeof body.marketUrl === "string" && body.marketUrl ? body.marketUrl : undefined,
-              useFreeTrial,
-              useCredit,
-            },
-            meta,
-          );
-          emitCompanion({
-            type: "notification",
-            at: new Date().toISOString(),
-            state: report.overallVerdict === "block" || report.overallVerdict === "review" ? "risk_detected" : "speaking",
-            text: `Polymarket audit [${report.overallVerdict.toUpperCase()}]: ${report.reasonCodes.slice(0, 2).join(", ") || "complete"}`,
-            costUsd: report.totalPaidUsd,
-          });
-          sendJson(res, 200, { ok: true, report });
-          return;
-        }
-
-        if (!options.kalshiAdapter) {
-          sendJson(res, 503, { ok: false, error: "KalshiAdapter not attached." });
-          return;
-        }
-        const report = await options.kalshiAdapter.audit(
-          {
-            question: String(body.question ?? ""),
-            ticker: typeof body.ticker === "string" && body.ticker ? body.ticker : undefined,
-            marketUrl: typeof body.marketUrl === "string" && body.marketUrl ? body.marketUrl : undefined,
-            compareVenues: body.compareVenues === true,
-            useFreeTrial,
-            useCredit,
-          },
-          meta,
-        );
-        emitCompanion({
-          type: "notification",
-          at: new Date().toISOString(),
-          state: report.overallVerdict === "block" || report.overallVerdict === "review" ? "risk_detected" : "speaking",
-          text: `Kalshi audit [${report.overallVerdict.toUpperCase()}]: ${report.reasonCodes.slice(0, 2).join(", ") || "complete"}`,
-          costUsd: report.totalPaidUsd,
-        });
-        sendJson(res, 200, { ok: true, report });
+        const out = await runInvestigation(body);
+        sendJson(res, out.status, out.payload);
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
@@ -475,7 +739,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         return;
       }
       try {
-        const quests = await options.questWorker.listOpenQuests();
+        const rawQuests = await options.questWorker.listOpenQuests();
+        const quests = pmEnabled ? rawQuests : rawQuests.filter((q) => !isPredictionQuest(q));
         sendJson(res, 200, { ok: true, quests });
       } catch (err) {
         sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -485,11 +750,20 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
 
     if (req.method === "GET" && url.pathname === "/api/network") {
       try {
-        const [leaderboard, bountiesRaw, quests] = await Promise.all([
+        const [leaderboard, bountiesRaw, quests, hunt, claimsRaw, opportunitiesRaw] = await Promise.all([
           options.bridge?.fetchLeaderboard().catch(() => null) ?? Promise.resolve(null),
           options.bridge?.fetchBounties().catch(() => null) ?? Promise.resolve(null),
-          options.questWorker?.listOpenQuests().catch(() => []) ?? Promise.resolve([]),
+          (options.questWorker?.listOpenQuests().catch(() => []) ?? Promise.resolve([])).then((qs) => (pmEnabled ? qs : qs.filter((q) => !isPredictionQuest(q)))),
+          options.bridge?.fetchHunt().catch(() => null) ?? Promise.resolve(null),
+          options.bridge?.fetchClaims(12).catch(() => null) ?? Promise.resolve(null),
+          options.bridge?.fetchOpportunities(8).catch(() => null) ?? Promise.resolve(null),
         ]);
+        const claims = Array.isArray((claimsRaw as { claims?: unknown[] } | null)?.claims)
+          ? (claimsRaw as { claims: unknown[] }).claims.slice(0, 12)
+          : [];
+        const opportunities = Array.isArray((opportunitiesRaw as { opportunities?: unknown[] } | null)?.opportunities)
+          ? (opportunitiesRaw as { opportunities: unknown[] }).opportunities.slice(0, 8)
+          : [];
 
         const bounties = Array.isArray((bountiesRaw as { bounties?: unknown[] } | null)?.bounties)
           ? ((bountiesRaw as { bounties: Array<Record<string, unknown>> }).bounties).slice(0, 12)
@@ -529,6 +803,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           bounties,
           quests,
           suggestedJob,
+          hunt,
+          claims,
+          claimsOpen: (claimsRaw as { open?: unknown } | null)?.open ?? null,
+          opportunities,
         });
       } catch (err) {
         sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -562,18 +840,20 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       }
       try {
         const body = await readJsonBody(req);
-        const result = await options.questWorker.solveContractQuest({
-          questId: typeof body.questId === "string" && body.questId ? body.questId : undefined,
-          dryRun: body.dryRun !== false,
-        });
-        if (!result.dryRun) {
-          emitCompanion({
-            type: "notification",
-            at: new Date().toISOString(),
-            state: result.creditEarnedUsd > 0 ? "credit_earned" : "quest_completed",
-            text: `Quest ${result.questId} verified (${result.creditEarnedUsd > 0 ? `+$${result.creditEarnedUsd.toFixed(4)} credit` : "XP earned"}).`,
+        const questId = typeof body.questId === "string" && body.questId ? body.questId : undefined;
+        if (body.dryRun === false) {
+          if (consentBlocked(res)) return;
+          const approval = requestApproval({
+            kind: "quest_submit",
+            title: `Submit quest ${questId ?? "(next open)"} to Tereno`,
+            detail: "NAMI checks the contract on your Base RPC, signs the proof with your work wallet and submits it. $0 USDC, no gas.",
+            amountUsd: 0,
+            payload: { questId: questId ?? null },
           });
+          sendJson(res, 202, { ok: true, pending: true, approval });
+          return;
         }
+        const result = await options.questWorker.solveContractQuest({ questId, dryRun: true });
         sendJson(res, 200, { ok: true, result });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -663,8 +943,9 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         options.config.dailyIntelBudgetUsd = dailyIntelBudgetUsd;
         options.config.dailyLlmBudgetUsd = dailyLlmBudgetUsd;
         options.config.baseRpcUrl = baseRpcUrl;
+        options.chatSession?.reconfigure({ provider: llmProvider as never });
 
-        sendJson(res, 200, { ok: true, path: cfgPath });
+        sendJson(res, 200, { ok: true, path: cfgPath, brain: brainView() });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
@@ -694,6 +975,303 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       } catch {
         sendJson(res, 400, { ok: false, error: "Invalid JSON" });
       }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/consent") {
+      try {
+        const body = await readJsonBody(req);
+        const acks = Array.isArray(body.acks) ? body.acks.map(String) : [];
+        const missing = NAMI_NOTICE_ACKS.filter((a) => !acks.includes(a));
+        if (body.version !== NAMI_NOTICE_VERSION || missing.length) {
+          sendJson(res, 400, { ok: false, error: "Every item of the notice must be accepted.", missing });
+          return;
+        }
+        const consent = writeConsentRecord(homeDir, NAMI_CLIENT_VERSION, acks);
+        sendJson(res, 200, { ok: true, consent });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/keys") {
+      sendJson(res, 200, { ok: true, ...brainView() });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/keys") {
+      try {
+        const body = await readJsonBody(req);
+        if (!isKeyKind(body.kind)) throw new Error("Unknown key type.");
+        const spec = KEY_SPECS[body.kind];
+        const value = sanitizeKeyValue(spec, body.value);
+        const test = await testKey(spec, value, keyFetch, {
+          checkTerenoKey: async (token) => {
+            const res = await keyFetch(`${options.config.terenoApiUrl.replace(/\/+$/, "")}/api/v1/prepaid/balance`, {
+              headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+              signal: AbortSignal.timeout(8_000),
+            });
+            if (res.ok) return true;
+            if (res.status === 401 || res.status === 403 || res.status === 404) return false;
+            return null;
+          },
+        });
+        if (test.status === "invalid") {
+          sendJson(res, 422, { ok: false, error: test.detail, test: test.status });
+          return;
+        }
+        writeEnvVar(homeDir, spec.envName, value);
+        runtimeEnv[spec.envName] = value;
+        if (spec.kind === "tereno") {
+          options.bridge?.setPrepaidToken(value);
+          options.config.prepaidTokenConfigured = true;
+        }
+        if (spec.provider && body.activate !== false) {
+          options.chatSession?.reconfigure({ provider: spec.provider });
+          persistSavedConfig({ llmProvider: spec.provider });
+        }
+        emitCompanion({
+          type: "notification",
+          at: new Date().toISOString(),
+          state: "greeting",
+          expression: "smile",
+          text: spec.provider ? `Done! I now think with ${spec.label}.` : `${spec.label} saved.`,
+        });
+        sendJson(res, 200, { ok: true, test: test.status, warning: test.status === "unreachable" ? `Saved, but I could not test it right now (${test.detail}).` : null, ...brainView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/keys/remove") {
+      try {
+        const body = await readJsonBody(req);
+        if (!isKeyKind(body.kind)) throw new Error("Unknown key type.");
+        const spec = KEY_SPECS[body.kind];
+        writeEnvVar(homeDir, spec.envName, null);
+        delete runtimeEnv[spec.envName];
+        if (spec.kind === "tereno") {
+          options.bridge?.setPrepaidToken(undefined);
+          options.config.prepaidTokenConfigured = false;
+        }
+        if (spec.provider && options.chatSession?.getActiveProvider().provider === spec.provider) {
+          options.chatSession.reconfigure({ provider: "none" });
+          persistSavedConfig({ llmProvider: "none" });
+        }
+        sendJson(res, 200, { ok: true, ...brainView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/brain") {
+      try {
+        const body = await readJsonBody(req);
+        const provider = String(body.provider ?? "none");
+        const allowed = ["none", "ollama", "anthropic", "openai", "gemini", "gaib-kiosk"];
+        if (!allowed.includes(provider)) throw new Error("Unknown brain.");
+        const needs = Object.values(KEY_SPECS).find((k) => k.provider === provider);
+        if (needs && provider !== "ollama" && !runtimeEnv[needs.envName]?.trim()) {
+          throw new Error(`Save a ${needs.label} key first.`);
+        }
+        options.chatSession?.reconfigure({ provider: provider as never });
+        persistSavedConfig({ llmProvider: provider });
+        sendJson(res, 200, { ok: true, ...brainView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && (url.pathname === "/api/wallet/create" || url.pathname === "/api/wallet/unlock")) {
+      try {
+        if (!options.bridge) throw new Error("TerenoBridge not attached.");
+        const body = await readJsonBody(req);
+        const passphrase = typeof body.passphrase === "string" ? body.passphrase : "";
+        const creating = url.pathname.endsWith("/create");
+        if (creating) {
+          if (existsSync(keystoreFile)) throw new Error("A work wallet already exists. Unlock it with its password.");
+          if (passphrase.length < 12) throw new Error("Use a password with at least 12 characters.");
+          createEncryptedKeystore({ filePath: keystoreFile, passphrase, role: "intel" });
+        } else if (!existsSync(keystoreFile)) {
+          throw new Error("There is no work wallet yet.");
+        }
+        let signer;
+        try {
+          signer = unlockEncryptedKeystore({ filePath: keystoreFile, passphrase, expectedRole: "intel" });
+        } catch {
+          throw new Error("Wrong password.");
+        }
+        options.bridge.attachIntelSigner(signer);
+        options.config.intelWalletAddress = signer.address;
+        persistSavedConfig({ intelWalletAddress: signer.address, intelKeystorePath: keystoreFile });
+        emitCompanion({
+          type: "notification",
+          at: new Date().toISOString(),
+          state: "greeting",
+          expression: "smile",
+          text: creating ? "Work wallet created! I can now earn real credits." : "Wallet unlocked. Back to work.",
+        });
+        sendJson(res, 200, { ok: true, ...brainView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname.startsWith("/assets/brand/")) {
+      const name = url.pathname.slice("/assets/brand/".length);
+      const file = join(brandRoot, name);
+      if (!BRAND_FILES.has(name) || !existsSync(file)) {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=86400" });
+      res.end(readFileSync(file));
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/approvals") {
+      sendJson(res, 200, { ok: true, ...approvals.list() });
+      return;
+    }
+
+    const approvalMatch = /^\/api\/approvals\/([0-9a-f-]{36})$/.exec(url.pathname);
+    if (req.method === "POST" && approvalMatch) {
+      try {
+        const body = await readJsonBody(req);
+        const decision = body.decision === "approve" ? "approve" : body.decision === "reject" ? "reject" : null;
+        if (!decision) {
+          sendJson(res, 400, { ok: false, error: "decision must be 'approve' or 'reject'." });
+          return;
+        }
+        const rec = approvals.take(approvalMatch[1]!, decision);
+        if (!rec) {
+          sendJson(res, 409, { ok: false, error: "This request is no longer waiting (already decided or expired)." });
+          return;
+        }
+        if (decision === "reject") {
+          emitCompanion({ type: "notification", at: new Date().toISOString(), state: "idle", text: "Okay, skipped. Nothing was spent." });
+          sendJson(res, 200, { ok: true, approval: rec });
+          return;
+        }
+        const outcome = await executeApproval(rec);
+        const done = approvals.finish(rec.id, outcome);
+        if (!outcome.ok) {
+          emitCompanion({ type: "notification", at: new Date().toISOString(), state: "confused", text: `Could not finish: ${outcome.error}` });
+        }
+        sendJson(res, outcome.ok ? 200 : 422, { ok: outcome.ok, approval: done, ...(outcome.ok ? { result: outcome.result } : { error: outcome.error }) });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/markets") {
+      const venueParam = url.searchParams.get("venue") ?? "all";
+      const venue = (pmEnabled
+        ? (["base", "polymarket", "kalshi"].includes(venueParam) ? venueParam : "all")
+        : "base") as TerminalVenue | "all";
+      const list = await marketData.listMarkets(venue, 16);
+      sendJson(res, 200, { ok: true, ...list });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/markets/history") {
+      const venue = url.searchParams.get("venue") as TerminalVenue | null;
+      const rangeParam = url.searchParams.get("range") ?? "1W";
+      const range = (["1D", "1W", "1M"].includes(rangeParam) ? rangeParam : "1W") as ChartRange;
+      if (!venue || !["base", "polymarket", "kalshi"].includes(venue)) {
+        sendJson(res, 400, { ok: false, error: "venue must be base, polymarket or kalshi." });
+        return;
+      }
+      if (!pmEnabled && venue !== "base") {
+        sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
+        return;
+      }
+      const ref: Record<string, string> = {};
+      for (const k of ["poolAddress", "clobTokenId", "ticker", "seriesTicker"]) {
+        const v = url.searchParams.get(k);
+        if (v) ref[k] = v.slice(0, 120);
+      }
+      try {
+        const candles = await marketData.history(venue, ref, range);
+        sendJson(res, 200, { ok: true, venue, range, candles });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/paper") {
+      sendJson(res, 200, { ok: true, practice: true, ...(await paperView()) });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/paper/order") {
+      if (consentBlocked(res)) return;
+      try {
+        const body = await readJsonBody(req);
+        const venue = String(body.venue ?? "") as TerminalVenue;
+        const side = String(body.side ?? "") as PaperSide;
+        const sizeUsd = Number(body.sizeUsd);
+        if (!["base", "polymarket", "kalshi"].includes(venue)) throw new Error("Unknown venue.");
+        if (!pmEnabled && venue !== "base") {
+          sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
+          return;
+        }
+        if (!["long", "yes", "no"].includes(side)) throw new Error("side must be long, yes or no.");
+        if (!Number.isFinite(sizeUsd) || sizeUsd <= 0) throw new Error("sizeUsd must be greater than 0.");
+        if (!options.config.dryRun && options.config.executionEnabled) {
+          throw new Error("Live order execution is not available in this version. Practice mode only.");
+        }
+        const title = String(body.title ?? body.marketId ?? "").slice(0, 160);
+        const approval = requestApproval({
+          kind: "paper_order",
+          title: `Practice ${side === "long" ? "buy" : `buy ${side.toUpperCase()}`} · ${title.slice(0, 60)}`,
+          detail: `Simulated $${sizeUsd.toFixed(2)} order at the live price. No wallet signs anything. This is your decision, not a recommendation.`,
+          amountUsd: 0,
+          practiceUsd: sizeUsd,
+          payload: {
+            venue,
+            marketId: String(body.marketId ?? ""),
+            title,
+            side,
+            sizeUsd,
+            price: Number(body.price),
+            checkVerdict: typeof body.checkVerdict === "string" ? body.checkVerdict : null,
+          },
+        });
+        sendJson(res, 202, { ok: true, pending: true, approval });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/paper/close") {
+      try {
+        const body = await readJsonBody(req);
+        const id = String(body.positionId ?? "");
+        const pos = paperBook.snapshot().positions.find((p) => p.id === id);
+        if (!pos) throw new Error("Position not found.");
+        const fresh = await marketData.findMarket(pos.venue, pos.marketId).catch(() => null);
+        if (!fresh) throw new Error("No live price for this market right now; try again shortly.");
+        const closed = paperBook.close(id, fresh.price);
+        sendJson(res, 200, { ok: true, closed, book: await paperView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/paper/reset") {
+      paperBook.reset();
+      sendJson(res, 200, { ok: true, book: await paperView() });
       return;
     }
 

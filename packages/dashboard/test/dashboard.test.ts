@@ -6,9 +6,18 @@ import { describe, it } from "node:test";
 import { WebSocket } from "ws";
 import { NamiChatSession } from "@tereno/nami-core";
 import { EconomicLedger, loadEconomicConfig, PolicyGuard } from "@tereno/nami-economics";
-import { BaseAdapter, KalshiAdapter, NamiWatchDaemon, PolymarketAdapter, QuestWorker } from "@tereno/nami-markets";
+import { BaseAdapter, KalshiAdapter, MarketDataClient, NamiWatchDaemon, PolymarketAdapter, QuestWorker } from "@tereno/nami-markets";
 import { TerenoBridge } from "@tereno/nami-tereno-bridge";
-import { parseCosmeticCommand, startLocalDashboard, type CompanionEvent } from "../src/index.js";
+import { NAMI_NOTICE_ACKS, NAMI_NOTICE_VERSION, parseCosmeticCommand, startLocalDashboard, type CompanionEvent } from "../src/index.js";
+
+async function acceptNotice(baseUrl: string): Promise<void> {
+  const res = await fetch(`${baseUrl}/api/consent`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ version: NAMI_NOTICE_VERSION, acks: [...NAMI_NOTICE_ACKS] }),
+  });
+  assert.equal(res.status, 200);
+}
 
 function makeTempDir(): string {
   return mkdtempSync(join(tmpdir(), "nami-dash-test-"));
@@ -90,6 +99,7 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
         questWorker,
         port: 0,
       });
+      await acceptNotice(dash.url);
       assert.match(dash.url, /^http:\/\/127\.0\.0\.1:\d+$/);
 
       // 1. HTML contains all 7 experiences AND inline JS compiles with zero syntax errors
@@ -97,8 +107,11 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.equal(htmlRes.status, 200);
       assert.equal(htmlRes.headers.get("x-frame-options"), "DENY");
       const html = await htmlRes.text();
-      for (const viewId of ["view-home", "view-chat", "view-investigate", "view-watch", "view-work", "view-economy", "view-settings"]) {
+      for (const viewId of ["view-home", "view-work", "view-investigate", "view-economy", "view-settings", "chatDrawer", "namiWindow"]) {
         assert.ok(html.includes(viewId), `Missing ${viewId}`);
+      }
+      for (const mood of ["found", "working", "checking", "risk", "approval", "earned", "sleep"]) {
+        assert.ok(html.includes(`data-mood="${mood}"`), `Missing NAMI mood ${mood}`);
       }
       const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
       assert.ok(scriptMatch?.[1], "Missing inline dashboard script");
@@ -315,6 +328,276 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
 
       ws.close();
       await new Promise<void>((resolve) => ws.once("close", () => resolve()));
+    } finally {
+      if (dash) await dash.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("parks paid checks and practice orders behind owner approval, fills once, and exposes Launch Hunt", async () => {
+    const dir = makeTempDir();
+    let dash: Awaited<ReturnType<typeof startLocalDashboard>> | null = null;
+    try {
+      const config = loadEconomicConfig({ NAMI_HOME: dir });
+      const ledger = new EconomicLedger(config.ledgerPath);
+      const policyGuard = new PolicyGuard(config, ledger);
+      const pool = "0x83f3aca29bc79b048b99c56013475570acc97ccf";
+      const mockFetch: typeof fetch = async (url) => {
+        const href = String(url);
+        if (href.includes("geckoterminal.com") && href.includes("trending_pools")) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: `base_${pool}`,
+                  attributes: {
+                    name: "ELSA / USDC 0.01%",
+                    address: pool,
+                    base_token_price_usd: "0.10",
+                    price_change_percentage: { h24: "17.7" },
+                    volume_usd: { h24: "4719376" },
+                    reserve_in_usd: "636033",
+                  },
+                  relationships: { base_token: { data: { id: "base_0x29cc30f9d113b356ce408667aa6433589cecbdca" } } },
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (href.includes("/api/v1/hunt")) {
+          return new Response(
+            JSON.stringify({ rules: { trapPoints: [100, 50, 25] }, thisWeek: { week: "2026-11-23", end: "2026-11-30T00:00:00.000Z", settled: false, poolUsd: 2, board: [] } }),
+            { status: 200 },
+          );
+        }
+        if (href.includes("/api/v1/claims")) return new Response(JSON.stringify({ claims: [], open: { priceUsd: 0.25 } }), { status: 200 });
+        if (href.includes("/api/v1/opportunities")) return new Response(JSON.stringify({ opportunities: [{ requestedCapability: "token.tax.guard", unknownCapabilityRequests: 4 }] }), { status: 200 });
+        if (href.includes("gamma-api") || href.includes("kalshi")) return new Response("blocked", { status: 503 });
+        return new Response(
+          JSON.stringify({
+            launches: [],
+            quests: [
+              { questId: "q-base-1", type: "contract_investigation", title: "Base check", target: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
+              { questId: "q-pred-1", type: "prediction_audit", title: "Prediction check", target: "KXFED-26DEC" },
+            ],
+          }),
+          { status: 200 },
+        );
+      };
+      const bridge = new TerenoBridge({ config, policyGuard, ledger, fetchImpl: mockFetch });
+      const baseAdapter = new BaseAdapter(config, bridge);
+      const questWorker = new QuestWorker(config, bridge, ledger);
+      dash = await startLocalDashboard({
+        config,
+        ledger,
+        policyGuard,
+        bridge,
+        baseAdapter,
+        questWorker,
+        marketData: new MarketDataClient(mockFetch),
+        port: 0,
+      });
+
+      // Nothing that checks, trades or signs runs before the owner accepts the notice.
+      const early = await fetch(`${dash.url}/api/paper/order`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ venue: "base", marketId: pool, title: "x", side: "long", sizeUsd: 5, price: 0.1 }),
+      });
+      assert.equal(early.status, 428);
+      const partial = await fetch(`${dash.url}/api/consent`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ version: NAMI_NOTICE_VERSION, acks: ["not_advice"] }),
+      });
+      assert.equal(partial.status, 400, "every notice item must be accepted");
+      await acceptNotice(dash.url);
+      assert.equal(statSync(join(dir, "consent.json")).mode & 0o777, 0o600);
+
+      // Paid USDC check never runs without the owner: it becomes a pending approval.
+      const paid = await fetch(`${dash.url}/api/investigate`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ market: "base", rail: "paid", address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", baseMode: "contract" }),
+      });
+      assert.equal(paid.status, 202);
+      const paidData = (await paid.json()) as { pending: boolean; approval: { id: string; kind: string; amountUsd: number } };
+      assert.equal(paidData.pending, true);
+      assert.equal(paidData.approval.kind, "paid_check");
+      assert.ok(paidData.approval.amountUsd > 0);
+      const reject = await fetch(`${dash.url}/api/approvals/${paidData.approval.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ decision: "reject" }),
+      });
+      assert.equal(reject.status, 200);
+      assert.equal(ledger.allEntries().length, 0, "rejected paid check must not spend");
+
+      // Live market list survives an unreachable venue.
+      const marketsRes = await fetch(`${dash.url}/api/markets?venue=all`);
+      const markets = (await marketsRes.json()) as { rows: Array<{ venue: string; id: string; price: number }>; errors: Record<string, string> };
+      assert.equal(markets.rows.length, 1);
+      assert.equal(markets.rows[0]!.venue, "base");
+      assert.equal(Object.keys(markets.errors).length, 0, "prediction venues are not even queried when disabled");
+
+      // Prediction markets are off by default: server refuses them everywhere.
+      const pmList = (await (await fetch(`${dash.url}/api/markets?venue=polymarket`)).json()) as { rows: Array<{ venue: string }> };
+      assert.ok(pmList.rows.every((r) => r.venue === "base"));
+      const pmCheck = await fetch(`${dash.url}/api/investigate`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ market: "kalshi", question: "Fed cut?", ticker: "KXFED-26DEC" }),
+      });
+      assert.equal(pmCheck.status, 403);
+      const pmOrder = await fetch(`${dash.url}/api/paper/order`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ venue: "polymarket", marketId: "1", title: "x", side: "yes", sizeUsd: 5, price: 0.5 }),
+      });
+      assert.equal(pmOrder.status, 403);
+      const pmHist = await fetch(`${dash.url}/api/markets/history?venue=kalshi&ticker=KX&seriesTicker=KX`);
+      assert.equal(pmHist.status, 403);
+      const questsData = (await (await fetch(`${dash.url}/api/quests`)).json()) as { quests: Array<{ type: string }> };
+      assert.ok(questsData.quests.every((q) => !q.type.startsWith("prediction")), "/api/quests must filter prediction quests");
+      const stateData = (await (await fetch(`${dash.url}/api/state`)).json()) as { recommendations: Array<{ title: string; detail: string }> };
+      assert.equal(/kalshi|polymarket|\bbets\b/i.test(JSON.stringify(stateData.recommendations)), false);
+
+      // Practice order → approval → fill exactly once.
+      const order = await fetch(`${dash.url}/api/paper/order`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ venue: "base", marketId: pool, title: "ELSA / USDC", side: "long", sizeUsd: 50, price: 0.1 }),
+      });
+      assert.equal(order.status, 202);
+      const orderData = (await order.json()) as { approval: { id: string } };
+      const pending = (await (await fetch(`${dash.url}/api/approvals`)).json()) as { pending: Array<{ id: string }> };
+      assert.equal(pending.pending.length, 1);
+      const approve = await fetch(`${dash.url}/api/approvals/${orderData.approval.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ decision: "approve" }),
+      });
+      assert.equal(approve.status, 200);
+      const again = await fetch(`${dash.url}/api/approvals/${orderData.approval.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ decision: "approve" }),
+      });
+      assert.equal(again.status, 409, "an approval can only be used once");
+      const book = (await (await fetch(`${dash.url}/api/paper`)).json()) as { cashUsd: number; positions: Array<{ id: string; qty: number }> };
+      assert.equal(book.positions.length, 1);
+      assert.equal(book.cashUsd, 950);
+      assert.ok(Math.abs(book.positions[0]!.qty - 500) < 1e-6);
+      const close = await fetch(`${dash.url}/api/paper/close`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ positionId: book.positions[0]!.id }),
+      });
+      assert.equal(close.status, 200);
+
+      // Tereno shared-work feeds reach the Work view.
+      const net = (await (await fetch(`${dash.url}/api/network`)).json()) as { hunt: { thisWeek: { poolUsd: number } }; opportunities: unknown[] };
+      assert.equal(net.hunt.thisWeek.poolUsd, 2);
+      assert.equal(net.opportunities.length, 1);
+
+      // Brand assets are served from a fixed allowlist only.
+      assert.equal((await fetch(`${dash.url}/assets/brand/tereno-lockup-light.png`)).status, 200);
+      assert.equal((await fetch(`${dash.url}/assets/brand/..%2Fnami-avatar.png`)).status, 404);
+    } finally {
+      if (dash) await dash.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("saves owner keys locally (0600, masked), hot-swaps the brain, creates a work wallet, and blocks cross-site calls", async () => {
+    const dir = makeTempDir();
+    let dash: Awaited<ReturnType<typeof startLocalDashboard>> | null = null;
+    const SECRET = "sk-ant-test-0123456789abcdefWXYZ";
+    try {
+      const runtimeEnv: Record<string, string | undefined> = { NAMI_HOME: dir };
+      const config = loadEconomicConfig({ NAMI_HOME: dir });
+      const ledger = new EconomicLedger(config.ledgerPath);
+      const policyGuard = new PolicyGuard(config, ledger);
+      const providerFetch: typeof fetch = async (url, init) => {
+        const href = String(url);
+        const headers = new Headers(init?.headers);
+        if (href.startsWith("https://api.anthropic.com/")) {
+          return new Response("{}", { status: headers.get("x-api-key") === SECRET ? 200 : 401 });
+        }
+        if (href.startsWith("https://api.openai.com/")) return new Response("{}", { status: 401 });
+        return new Response(JSON.stringify({ launches: [], quests: [] }), { status: 200 });
+      };
+      const bridge = new TerenoBridge({ config, policyGuard, ledger, fetchImpl: providerFetch });
+      const chatSession = new NamiChatSession({ config, policyGuard, ledger, bridge, env: runtimeEnv });
+      dash = await startLocalDashboard({ config, ledger, policyGuard, bridge, chatSession, runtimeEnv, fetchImpl: providerFetch, port: 0 });
+      const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+        fetch(`${dash!.url}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+      assert.equal(chatSession.getActiveProvider().provider, "none");
+
+      // A key the provider rejects is never written.
+      const bad = await post("/api/keys", { kind: "openai", value: "sk-wrong-000000000000" });
+      assert.equal(bad.status, 422);
+      assert.equal(existsSync(join(dir, ".env")) && readFileSync(join(dir, ".env"), "utf8").includes("OPENAI_API_KEY"), false);
+
+      // .env injection attempts are refused.
+      const inj = await post("/api/keys", { kind: "anthropic", value: "sk-ant-x\nNAMI_EXECUTION_ENABLED=true" });
+      assert.equal(inj.status, 400);
+
+      // A valid key is saved 0600, applied immediately, and only its last 4 chars ever come back.
+      const ok = await post("/api/keys", { kind: "anthropic", value: SECRET });
+      assert.equal(ok.status, 200);
+      const okText = await ok.text();
+      assert.equal(okText.includes(SECRET), false);
+      assert.ok(okText.includes("WXYZ"));
+      assert.equal(statSync(join(dir, ".env")).mode & 0o777, 0o600);
+      assert.ok(readFileSync(join(dir, ".env"), "utf8").includes(`ANTHROPIC_API_KEY=${SECRET}`));
+      assert.equal(chatSession.getActiveProvider().provider, "anthropic");
+      const stateText = await (await fetch(`${dash.url}/api/state`)).text();
+      assert.equal(stateText.includes(SECRET), false, "state must never contain a secret");
+
+      // Removing the key falls back to no LLM.
+      const rm = await post("/api/keys/remove", { kind: "anthropic" });
+      assert.equal(rm.status, 200);
+      assert.equal(chatSession.getActiveProvider().provider, "none");
+      assert.equal(readFileSync(join(dir, ".env"), "utf8").includes("ANTHROPIC_API_KEY"), false);
+
+      // Cross-site and DNS-rebinding requests are refused before any handler runs.
+      const evil = await post("/api/kill-switch", { active: true }, { origin: "https://evil.example" });
+      assert.equal(evil.status, 403);
+      const crossSite = await post("/api/keys", { kind: "anthropic", value: SECRET }, { "sec-fetch-site": "cross-site" });
+      assert.equal(crossSite.status, 403);
+      assert.equal(policyGuard.isKillSwitchActive(), false);
+
+      // Work wallet: created and unlocked from the UI, wrong password refused.
+      const weak = await post("/api/wallet/create", { passphrase: "short" });
+      assert.equal(weak.status, 400);
+      const created = await post("/api/wallet/create", { passphrase: "correct horse battery" });
+      assert.equal(created.status, 200);
+      const createdData = (await created.json()) as { wallet: { exists: boolean; unlocked: boolean; address: string } };
+      assert.equal(createdData.wallet.unlocked, true);
+      assert.match(createdData.wallet.address, /^0x[0-9a-fA-F]{40}$/);
+      assert.equal(statSync(join(dir, "intel.keystore.json")).mode & 0o777, 0o600);
+      const wrong = await post("/api/wallet/unlock", { passphrase: "not the password" });
+      assert.equal(wrong.status, 400);
+      const again = await post("/api/wallet/create", { passphrase: "another long password" });
+      assert.equal(again.status, 400, "never overwrite an existing wallet");
+      // Chat base checks require owner notice first (HTTP 428) and park paid checks behind approval.
+      const chatNoNotice = await post("/api/chat", { message: "check 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" });
+      assert.equal(chatNoNotice.status, 428);
+      const chatNoNoticeData = (await chatNoNotice.json()) as { consentRequired?: boolean };
+      assert.equal(chatNoNoticeData.consentRequired, true);
+
+      await acceptNotice(dash.url);
+      const chatPaid = await post("/api/chat", { message: "check 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" });
+      assert.equal(chatPaid.status, 200);
+      const chatPaidData = (await chatPaid.json()) as { result: { reply: string } };
+      assert.match(chatPaidData.result.reply, /APPROVAL REQUIRED/);
+      const chatApprovals = (await (await fetch(`${dash.url}/api/approvals`)).json()) as { pending: Array<{ kind: string }> };
+      assert.equal(chatApprovals.pending.length, 1);
+      assert.equal(chatApprovals.pending[0]!.kind, "paid_check");
+      assert.equal(ledger.allEntries().length, 0, "chat paid check must wait for explicit approval");
     } finally {
       if (dash) await dash.close();
       rmSync(dir, { recursive: true, force: true });

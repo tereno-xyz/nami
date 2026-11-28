@@ -1,7 +1,7 @@
 {
   "name": "@tereno/nami-tereno-bridge",
   "version": "0.1.0",
-  "description": "Typed Tereno client bridge for NAMI supporting all 6 canonical capabilities (including Kalshi & cross-venue), x402 v2, prepaid USDC keys, Γρίφος quests, and $TERENO delegation",
+  "description": "Typed Tereno client bridge for NAMI supporting Tereno verification capabilities, x402 v2, prepaid USDC keys, Γρίφος quests, and $TERENO delegation",
   "type": "module",
   "license": "MIT",
   "main": "./dist/index.js",

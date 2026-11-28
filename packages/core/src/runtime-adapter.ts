@@ -38,6 +38,15 @@ export interface NamiRuntimeDeps {
   bridge: TerenoBridge;
   getLiveActivity?: () => NamiLiveActivitySnapshot | null;
   runSafeQuestDryRun?: (questId?: string) => Promise<string>;
+  /** Prediction markets (Polymarket, Kalshi) stay disabled unless explicitly enabled. */
+  predictionMarkets?: boolean;
+  /** Optional owner notice consent check; blocks external checks when not accepted. */
+  checkConsent?: () => { accepted: boolean; version: string };
+  /** Optional owner approval hook for paid checks triggered via chat. */
+  requestPaidCheckApproval?: (input: {
+    address: string;
+    baseMode: "launch" | "contract" | "holders";
+  }) => { id: string; title: string; amountUsd: number } | null;
 }
 
 export interface NamiAgentBundle {
@@ -132,14 +141,31 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
       if (!match) {
         return { success: false, text: "No Base 0x address found in message." };
       }
+      if (deps.checkConsent && !deps.checkConsent().accepted) {
+        const msg =
+          "[NOTICE REQUIRED] Read and accept the NAMI owner notice first (Settings -> Notice or `nami consent accept`).";
+        if (callback) await callback({ text: msg });
+        return { success: false, text: msg, data: { consentRequired: true } };
+      }
       const address = match[0];
       const wantsLaunch = /\b(launch|honeypot|exit|sell|lp|pool)\b/i.test(text);
       const wantsHolders = /\b(holder|holders|cabal|sybil|cluster|whale)\b/i.test(text);
+      const baseMode = wantsHolders ? ("holders" as const) : wantsLaunch ? ("launch" as const) : ("contract" as const);
       const capabilityId = wantsHolders
         ? ("token.holders.guard" as const)
         : wantsLaunch
           ? ("token.launch.guard" as const)
           : ("contract.guard" as const);
+
+      const hasPaidRail = Boolean(deps.config.intelWalletAddress || deps.config.prepaidTokenConfigured);
+      if (hasPaidRail && deps.requestPaidCheckApproval) {
+        const pending = deps.requestPaidCheckApproval({ address, baseMode });
+        if (pending) {
+          const msg = `[APPROVAL REQUIRED] Paid ${capabilityId} check for ${address} is waiting for your approval (up to $${pending.amountUsd.toFixed(2)} USDC). Approve it in "Needs you" to run.`;
+          if (callback) await callback({ text: msg });
+          return { success: true, text: msg, data: { pendingApproval: pending } };
+        }
+      }
 
       const outcome = await deps.bridge.invokeCapability(
         { capabilityId, address },
@@ -182,12 +208,16 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
     },
   };
 
+  const pmEnabled = deps.predictionMarkets === true;
+  const isPredictionQuest = (q: { type?: unknown }): boolean => String(q.type ?? "").startsWith("prediction");
+
   const auditMarketAction: Action = {
     name: "NAMI_AUDIT_MARKET",
     similes: ["AUDIT_POLYMARKET", "AUDIT_KALSHI", "COMPARE_VENUES"],
     description:
-      "Audit Polymarket UMA oracle risk, Kalshi CFTC contract rules, or cross-venue rule divergence via Tereno prediction.evidence.",
+      "Audit Polymarket UMA oracle risk, Kalshi CFTC contract rules, or cross-venue rule divergence via Tereno prediction.evidence (disabled by default).",
     validate: async (_runtime: IAgentRuntime, message: Memory) => {
+      if (!pmEnabled) return false;
       const text = messageText(message);
       return (
         KALSHI_TICKER_RE.test(text) ||
@@ -201,6 +231,18 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
       _options?: Record<string, unknown>,
       callback?: HandlerCallback,
     ): Promise<ActionResult> => {
+      if (!pmEnabled) {
+        const msg =
+          "Prediction markets (Polymarket, Kalshi) are turned off in this build of NAMI — they are restricted or prohibited in many countries. I can check Base tokens and contracts for risk flags instead: paste a 0x address.";
+        if (callback) await callback({ text: msg });
+        return { success: false, text: msg };
+      }
+      if (deps.checkConsent && !deps.checkConsent().accepted) {
+        const msg =
+          "[NOTICE REQUIRED] Read and accept the NAMI owner notice first (Settings -> Notice or `nami consent accept`).";
+        if (callback) await callback({ text: msg });
+        return { success: false, text: msg, data: { consentRequired: true } };
+      }
       const text = messageText(message);
       const tickerMatch = text.match(KALSHI_TICKER_RE);
       const urlMatch = text.match(URL_RE);
@@ -309,7 +351,8 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
       callback?: HandlerCallback,
     ): Promise<ActionResult> => {
       const data = await deps.bridge.fetchQuests();
-      const quests = Array.isArray(data.quests) ? data.quests : [];
+      const rawQuests = Array.isArray(data.quests) ? data.quests : [];
+      const quests = pmEnabled ? rawQuests : rawQuests.filter((q) => !isPredictionQuest(q as { type?: unknown }));
       const text = `Found ${quests.length} open Γρίφος investigation quest(s) on Tereno (first verified quest earns $0.07 Day-Zero credit).`;
       if (callback) await callback({ text });
       return { success: true, text, data };
@@ -412,9 +455,10 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
         deps.bridge.fetchQuests().catch(() => ({ quests: [] })),
         deps.bridge.fetchBounties().catch(() => ({ bounties: [] })),
       ]);
-      const quests = Array.isArray((qData as { quests?: unknown[] }).quests)
+      const rawQuests = Array.isArray((qData as { quests?: unknown[] }).quests)
         ? ((qData as { quests: Array<{ questId?: string; title?: string; target?: string; type?: string }> }).quests)
         : [];
+      const quests = pmEnabled ? rawQuests : rawQuests.filter((q) => !isPredictionQuest(q));
       const bounties = Array.isArray((bData as { bounties?: unknown[] }).bounties)
         ? ((bData as { bounties: Array<Record<string, unknown>> }).bounties)
         : [];

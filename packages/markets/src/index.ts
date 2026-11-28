@@ -5,3 +5,5 @@ export * from "./polymarket-adapter.js";
 export * from "./kalshi-adapter.js";
 export * from "./quest-worker.js";
 export * from "./watcher.js";
+export * from "./market-data.js";
+export * from "./paper-book.js";

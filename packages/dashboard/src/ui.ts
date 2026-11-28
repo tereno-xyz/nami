@@ -1,10 +1,12 @@
 /**
- * Agent-Centric 7-View Product Experience for NAMI (Bento Grid 12-Col Redesign).
- * Aesthetic: Tereno mineral black (#0A0A0A), warm bone/ivory (#F7F5F0),
- * vermilion (#E8401C) strictly for provenance/origin.
+ * NAMI local companion dashboard — "Work → Earn → Deploy" journey.
  *
- * Views: Home · Chat · Investigate · Watch · Work · Economy · Settings
- * Left Rail: Embedded 2D Anime Live2D-style Bust Rig (base_nami.png)
+ * Layout: an always-open NAMI window (live 2D anime bust rig, 8 moods) on the
+ * left, five views on the right (Today · Work · Markets · Wallets · Settings)
+ * and an "Ask NAMI" chat drawer.
+ *
+ * Colour has one job each: action (vermilion), money/work (amber), gain/safe
+ * (mint), risk (coral), checks (blue), needs-you (lilac).
  */
 export function renderAgentDashboardHtml(): string {
   return `<!doctype html>
@@ -15,779 +17,1056 @@ export function renderAgentDashboardHtml(): string {
 <title>NAMI — Native Economic Agent // Powered by Tereno</title>
 <style>
   :root {
-    --bg: #0A0A0A;
-    --bg-elev: #101010;
-    --bg-card: #141413;
-    --bg-soft: #1A1A18;
-    --bone: #F7F5F0;
-    --muted: #9A968E;
-    --dim: #6C6962;
-    --line: #242320;
-    --line-strong: #34322E;
-    --origin: #E8401C;
-    --ok: #22C55E;
-    --warn: #EAB308;
-    --bad: #EF4444;
-    --mono: ui-monospace, SFMono-Regular, "IBM Plex Mono", Menlo, Monaco, Consolas, monospace;
+    --bg: #0B0B0A;
+    --surface: #131311;
+    --surface-2: #1A1917;
+    --line: #24231F;
+    --line-2: #3A3934;
+    --bone: #F4F1EA;
+    --text-2: #D8D4CA;
+    --muted: #A9A59B;
+    --dim: #8E8A80;
+    --faint: #6C6962;
+    --action: #FF4F00;
+    --money: #F2B84B;
+    --gain: #6FE39C;
+    --risk: #FF7A57;
+    --info: #7DB4FF;
+    --you: #CDB6FF;
+    --money-bg: #3A2C0E;
+    --gain-bg: #0F2418;
+    --risk-bg: #3A170C;
+    --info-bg: #12263F;
+    --you-bg: #2A1C3D;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius: 20px;
+    /* Type scale (1.25 ratio, 15px body) */
+    --fs-display: 36px;
+    --fs-title: 28px;
+    --fs-h3: 22px;
+    --fs-h4: 17px;
+    --fs-body: 15px;
+    --fs-meta: 13px;
+    --fs-micro: 11px;
+    --lh-tight: 1.12;
+    --lh-body: 1.5;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: var(--bg); color: var(--bone); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
-  body { display: grid; grid-template-columns: 296px 1fr; min-height: 100vh; }
+  html, body { background: var(--bg); color: var(--bone); font-family: var(--sans); font-size: var(--fs-body); line-height: var(--lh-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  body { min-height: 100vh; }
+  a { color: var(--bone); }
+  button { font-family: inherit; }
+  code { font-family: var(--mono); font-size: 12px; background: #0E0E0D; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+  .mono { font-family: var(--mono); }
+  .eyebrow { font-family: var(--mono); font-size: var(--fs-micro); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
 
-  /* Left Companion Rail */
-  aside {
-    background: var(--bg-elev);
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    padding: 16px;
-    gap: 14px;
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    overflow-y: auto;
+  .app { display: flex; gap: 24px; padding: 24px; align-items: flex-start; max-width: 1680px; margin: 0 auto; }
+
+  /* ---------- Companion column ---------- */
+  .companion-col { flex: 0 0 344px; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; }
+  .companion-col::-webkit-scrollbar { display: none; }
+  .companion-col > * { flex: none; }
+
+  .nami-window {
+    --mood: #B8B3A8; --mood-soft: rgba(184,179,168,0.18); --stage: #F6EAD9;
+    background: var(--surface); border: 1px solid #2A2925; border-radius: 22px; overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+    display: flex; flex-direction: column;
   }
-  .companion-card { border: 1px solid var(--line); background: var(--bg); overflow: hidden; }
-  .portrait-wrap {
-    position: relative;
-    background: #FBF0E1;
-    aspect-ratio: 1 / 1.04;
-    overflow: hidden;
-    cursor: pointer;
-    user-select: none;
+  .nami-window[data-mood="found"]    { --mood: #FF4F00; --mood-soft: rgba(255,79,0,0.22); --stage: #F6EAD9; }
+  .nami-window[data-mood="working"]  { --mood: #F2B84B; --mood-soft: rgba(242,184,75,0.22); --stage: #F3E5CC; }
+  .nami-window[data-mood="checking"] { --mood: #7DB4FF; --mood-soft: rgba(125,180,255,0.22); --stage: #E6ECF4; }
+  .nami-window[data-mood="risk"]     { --mood: #FF4F00; --mood-soft: rgba(255,79,0,0.25); --stage: #F5D6C9; }
+  .nami-window[data-mood="approval"] { --mood: #B99CFF; --mood-soft: rgba(185,156,255,0.22); --stage: #ECE4F6; }
+  .nami-window[data-mood="earned"]   { --mood: #5BE49B; --mood-soft: rgba(91,228,155,0.22); --stage: #E2F1E5; }
+  .nami-window[data-mood="sleep"]    { --mood: #8E8A80; --mood-soft: rgba(142,138,128,0.2); --stage: #3A3530; }
+  .nami-window[data-theme="dark"]    { --stage: #17171A; }
+
+  .nw-bar { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line); }
+  .nw-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .nw-dot { width: 9px; height: 9px; border-radius: 5px; background: var(--mood); box-shadow: 0 0 0 4px var(--mood-soft); flex: none; }
+  .nw-name { font-weight: 700; font-size: 15px; letter-spacing: 0.06em; }
+  .nw-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--mood); text-transform: uppercase; white-space: nowrap; }
+  .nw-ver { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .nw-tools { display: flex; gap: 2px; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 10px; border: none; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .icon-btn:hover { background: var(--surface-2); color: var(--bone); }
+
+  .nw-stage {
+    position: relative; height: clamp(320px, 52vh, 440px); overflow: hidden; cursor: pointer; user-select: none;
+    background-color: var(--stage);
+    background-image: radial-gradient(rgba(10,10,10,0.09) 1.2px, transparent 1.3px);
+    background-size: 14px 14px;
+    transition: background-color 0.35s ease;
   }
-  .portrait-wrap canvas { width: 100%; height: 100%; display: block; }
-  .portrait-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: none; }
-  .presence-tag {
-    position: absolute; top: 10px; left: 10px;
-    background: rgba(10,10,10,0.88); color: var(--bone); border: 1px solid var(--line);
-    font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; padding: 4px 8px;
-    display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase;
-  }
-  .dot { width: 7px; height: 7px; background: var(--ok); display: inline-block; }
-  .dot.halted { background: var(--origin); }
-  .dot.watching { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-  .rig-mode-btn {
-    position: absolute; top: 10px; right: 10px;
-    background: rgba(10,10,10,0.84); color: var(--muted); border: 1px solid var(--line);
-    font-family: var(--mono); font-size: 9px; letter-spacing: 0.08em; padding: 4px 7px;
-    cursor: pointer; text-transform: uppercase;
-  }
-  .rig-mode-btn:hover { color: var(--bone); border-color: var(--bone); }
-  .speech-bubble {
-    position: absolute; left: 10px; right: 10px; bottom: 10px;
-    background: rgba(10,10,10,0.93); border: 1px solid var(--line-strong); border-left: 2px solid var(--origin);
-    color: var(--bone); font-family: var(--mono); font-size: 10px; line-height: 1.45; padding: 8px 10px;
-    opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none;
-  }
-  .speech-bubble.visible { opacity: 1; transform: translateY(0); }
-  .work-hook {
-    display: none;
-    width: 100%;
-    text-align: left;
-    background: rgba(232,64,28,0.10);
-    border: none;
-    border-top: 1px solid rgba(232,64,28,0.45);
-    color: var(--bone);
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.05em;
-    padding: 9px 12px;
-    cursor: pointer;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
+  .nw-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+  .nw-stage img.fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; display: none; z-index: 1; }
+  .fx { position: absolute; pointer-events: none; display: none; }
+  .nami-window[data-mood="found"] .fx-bang, .nami-window[data-mood="risk"] .fx-bang { display: block; }
+  .nami-window[data-mood="risk"] .fx-vignette { display: block; }
+  .nami-window[data-mood="checking"] .fx-scan, .nami-window[data-mood="checking"] .fx-scanline { display: block; }
+  .nami-window[data-mood="working"] .fx-eq { display: flex; }
+  .nami-window[data-mood="earned"] .fx-spark, .nami-window[data-mood="earned"] .fx-coin { display: block; }
+  .nami-window[data-mood="sleep"] .fx-zzz { display: block; }
+  .fx-bang { right: 4%; top: 1%; z-index: 0; font-weight: 700; font-style: italic; font-size: 250px; line-height: 0.85; color: var(--mood); transform: rotate(9deg); animation: bangPop 1.6s ease-in-out infinite; }
+  .fx-lines { left: 4%; top: 6%; width: 110px; height: 110px; z-index: 0; }
+  .nami-window[data-mood="found"] .fx-lines { display: block; }
+  .fx-vignette { inset: 0; z-index: 2; box-shadow: inset 0 0 90px 10px rgba(255,79,0,0.55); animation: pulseOpacity 1.1s ease-in-out infinite; }
+  .fx-scan { inset: 0; z-index: 2; background-image: repeating-linear-gradient(0deg, rgba(60,110,200,0.10) 0 1px, transparent 1px 22px), repeating-linear-gradient(90deg, rgba(60,110,200,0.10) 0 1px, transparent 1px 22px); }
+  .fx-scanline { left: 0; right: 0; top: 0; height: 2px; z-index: 3; background: #3C7BE8; box-shadow: 0 0 18px 4px rgba(60,123,232,0.55); animation: scanMove 2.4s linear infinite; }
+  .fx-eq { left: 16px; top: 18px; z-index: 3; align-items: flex-end; gap: 4px; height: 34px; padding: 8px 10px; border-radius: 12px; background: rgba(11,11,10,0.82); }
+  .fx-eq span { width: 4px; border-radius: 2px; background: var(--mood); animation: eqBar 0.9s ease-in-out infinite; }
+  .fx-eq span:nth-child(2) { animation-delay: 0.15s; } .fx-eq span:nth-child(3) { animation-delay: 0.3s; } .fx-eq span:nth-child(4) { animation-delay: 0.45s; } .fx-eq span:nth-child(5) { animation-delay: 0.6s; }
+  .fx-spark { z-index: 3; animation: twinkle 1.4s ease-in-out infinite; }
+  .fx-coin { left: 14px; top: 16px; z-index: 4; padding: 7px 12px; border-radius: 999px; background: #0B0B0A; color: #5BE49B; font-family: var(--mono); font-weight: 600; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,0.3); animation: coinUp 2.2s ease-out infinite; }
+  .fx-zzz { right: 12%; top: 8%; z-index: 3; font-weight: 700; color: var(--action); line-height: 0.9; animation: drift 3s ease-in-out infinite; }
+  .nw-badge { position: absolute; right: 14px; top: 14px; z-index: 4; width: 46px; height: 46px; border-radius: 23px; background: var(--mood); color: #0B0B0A; display: none; align-items: center; justify-content: center; box-shadow: 0 0 0 5px var(--mood-soft); }
+  .nami-window:not([data-mood="idle"]) .nw-badge { display: flex; }
+  .nw-bubble { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5; background: rgba(11,11,10,0.92); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; cursor: default; }
+  .nw-bubble::before { content: ""; position: absolute; left: 34px; top: -7px; width: 12px; height: 12px; background: #0B0B0A; border-left: 1px solid rgba(255,255,255,0.08); border-top: 1px solid rgba(255,255,255,0.08); transform: rotate(45deg); }
+  .nw-bubble-text { font-size: 14px; line-height: 1.45; color: var(--bone); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .nw-bubble.flash { animation: bubbleIn 0.25s ease-out; }
+  .nw-actions { display: none; gap: 8px; }
+  .nw-actions.visible { display: flex; }
+  .nw-foot { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .nw-now { display: flex; align-items: center; gap: 10px; }
+  .nw-now .eyebrow { font-size: 11px; }
+  .nw-task { flex: 1; min-width: 0; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nw-pct { font-family: var(--mono); font-size: 12px; color: var(--mood); }
+  .nw-progress { height: 4px; border-radius: 2px; background: #2A2925; overflow: hidden; }
+  .nw-progress > div { height: 100%; width: 0; border-radius: 2px; background: var(--mood); transition: width 0.6s ease; }
+
+  @keyframes bangPop { 0%, 100% { transform: rotate(9deg) scale(1); } 50% { transform: rotate(6deg) scale(1.06); } }
+  @keyframes pulseOpacity { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+  @keyframes scanMove { 0% { top: 0; } 100% { top: 100%; } }
+  @keyframes eqBar { 0%, 100% { height: 8px; } 50% { height: 28px; } }
+  @keyframes twinkle { 0%, 100% { transform: scale(0.7) rotate(0deg); opacity: 0.6; } 50% { transform: scale(1.1) rotate(20deg); opacity: 1; } }
+  @keyframes coinUp { 0% { transform: translateY(8px); opacity: 0; } 20% { transform: translateY(0); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+  @keyframes drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(6px, -8px); } }
+  @keyframes bubbleIn { from { transform: translateY(6px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .fx, .fx-eq span, .nw-bubble.flash { animation: none !important; } }
+
+  .work-hook { display: none; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 16px; border: 1px solid rgba(255,79,0,0.45); background: rgba(255,79,0,0.10); color: var(--bone); font-size: 14px; font-weight: 600; cursor: pointer; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
   .work-hook.visible { display: flex; }
-  .work-hook.reward { background: rgba(34,197,94,0.12); border-top-color: rgba(34,197,94,0.45); }
-  .work-hook:hover { background: rgba(232,64,28,0.18); }
-  .work-hook-dot {
-    width: 7px; height: 7px; background: var(--origin); display: inline-block; flex-shrink: 0;
-    animation: namiPulse 1.3s ease-in-out infinite;
-  }
-  .work-hook.reward .work-hook-dot { background: var(--ok); }
-  @keyframes namiPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
-  .companion-meta { padding: 12px; border-top: 1px solid var(--line); }
-  .companion-name { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: 0.14em; display: flex; align-items: center; justify-content: space-between; }
-  .companion-sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
-  .tereno-footer-brand {
-    display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
-  }
-  .tereno-wordmark {
-    font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: var(--bone);
-    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
-  }
-  .tereno-slashes { color: var(--origin); font-weight: 800; letter-spacing: -0.08em; }
-  .docs-link {
-    display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
-    font-family: var(--mono); font-size: 10px; color: var(--bone); text-decoration: none;
-    border-bottom: 1px solid var(--line-strong); padding-bottom: 1px;
-  }
-  .docs-link:hover { color: var(--origin); border-bottom-color: var(--origin); }
+  .work-hook.reward { border-color: rgba(111,227,156,0.45); background: rgba(111,227,156,0.10); }
+  .work-hook-dot { width: 8px; height: 8px; border-radius: 4px; background: var(--action); flex: none; animation: pulseOpacity 1.3s ease-in-out infinite; }
+  .work-hook.reward .work-hook-dot { background: var(--gain); }
 
-  nav { display: flex; flex-direction: column; gap: 3px; }
-  .nav-btn {
-    background: transparent; border: 1px solid transparent; color: var(--muted);
-    text-align: left; padding: 10px 12px; font-family: var(--mono); font-size: 12px;
-    letter-spacing: 0.06em; cursor: pointer; display: flex; align-items: center;
-    justify-content: space-between; text-transform: uppercase; transition: all 0.12s;
-  }
-  .nav-btn:hover { color: var(--bone); background: #141413; border-color: var(--line); }
-  .nav-btn.active { color: var(--bone); background: var(--bg-soft); border-color: var(--line-strong); border-left: 3px solid var(--origin); }
-  .nav-badge { font-size: 10px; color: var(--muted); }
-  .rail-footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; font-family: var(--mono); font-size: 10px; color: var(--dim); line-height: 1.6; }
+  .rail-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .nav-btn { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; border: none; background: transparent; color: var(--bone); font-size: 15px; cursor: pointer; text-align: left; width: 100%; }
+  .nav-btn:hover { background: var(--surface-2); }
+  .nav-btn.active { background: var(--bone); color: #0B0B0A; font-weight: 600; }
+  .nav-btn svg { flex: none; }
+  .nav-label { flex: 1; }
+  .nav-badge { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .nav-btn.active .nav-badge { color: #0B0B0A; }
+  .nav-badge.hot { padding: 2px 8px; border-radius: 999px; background: var(--action); color: #0B0B0A; font-weight: 600; }
+  .rail-sep { height: 1px; background: var(--line); margin: 6px 4px; }
+  .kill-btn { color: var(--risk); font-weight: 600; }
+  .kill-btn.active { background: var(--action); color: #0B0B0A; }
+  .rail-footer { padding: 4px 8px; font-size: 12px; color: var(--dim); line-height: 1.6; }
+  .tagline { font-size: 13px; color: var(--muted); }
+  .tereno-wordmark { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: var(--bone); text-decoration: none; }
+  .tereno-slashes { color: var(--action); letter-spacing: -0.08em; }
+  .docs-link { color: var(--muted); }
 
-  /* Main Workspace */
-  main { display: flex; flex-direction: column; min-width: 0; }
-  .topbar {
-    position: sticky; top: 0; z-index: 10;
-    background: rgba(10,10,10,0.92); backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--line); padding: 12px 28px;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  }
-  .topbar-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); background: var(--bg-card); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
-  .pill.origin { border-color: var(--origin); color: var(--origin); }
-  .pill.ok { border-color: var(--ok); color: var(--ok); }
-  .pill.warn { border-color: var(--warn); color: var(--warn); }
-  .pill.bad { border-color: var(--bad); color: var(--bad); }
+  /* ---------- Main ---------- */
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .topbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+  .topbar-status { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+  .pill.ok { background: var(--gain-bg); border-color: #1D4A30; color: var(--gain); }
+  .pill.warn { background: var(--money-bg); border-color: #5A4515; color: var(--money); }
+  .pill.origin, .pill.bad { background: var(--risk-bg); border-color: #6A2A16; color: var(--risk); }
+  .pill.info { background: var(--info-bg); border-color: #234670; color: var(--info); }
+  .pill.you { background: var(--you-bg); border-color: #4A3570; color: var(--you); }
 
-  .kill-btn {
-    border: 1px solid var(--origin); background: transparent; color: var(--bone);
-    padding: 7px 14px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
-    cursor: pointer; text-transform: uppercase;
-  }
-  .kill-btn:hover { background: rgba(232,64,28,0.12); }
-  .kill-btn.active { background: var(--origin); color: #0A0A0A; font-weight: 700; }
+  .view { display: none; flex-direction: column; gap: 20px; }
+  .view.active { display: flex; }
+  .view-head { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; }
+  .view-title { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; line-height: var(--lh-tight); margin-top: 6px; }
+  .view-sub { font-size: var(--fs-body); color: var(--muted); margin-top: 6px; line-height: 1.5; max-width: 720px; }
 
-  .content { padding: 22px 28px 36px; max-width: 1440px; width: 100%; }
-  .view { display: none; }
-  .view.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); min-width: 0; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .card-title { font-size: var(--fs-h4); font-weight: 600; line-height: 1.3; }
+  .card-sub { font-size: var(--fs-meta); color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .grow-2 { flex: 2 1 460px; min-width: 0; }
+  .grow-1 { flex: 1 1 320px; min-width: 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 
-  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-  h2 { font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--bone); display: flex; align-items: center; gap: 8px; }
-  h2::before { content: ""; width: 7px; height: 7px; background: var(--origin); display: inline-block; }
-  .section-sub { font-size: 12px; color: var(--muted); }
+  .hero { position: relative; overflow: hidden; border-radius: 24px; padding: 32px; }
+  .hero::before, .hero::after { content: ""; position: absolute; border-radius: 50%; border: 1px solid var(--line); pointer-events: none; }
+  .hero::before { right: -40px; top: -60px; width: 320px; height: 320px; }
+  .hero::after { right: 30px; top: 10px; width: 180px; height: 180px; }
+  .hero-inner { position: relative; display: flex; flex-direction: column; gap: 18px; max-width: 780px; }
+  .hero h1 { font-size: var(--fs-display); line-height: var(--lh-tight); font-weight: 600; letter-spacing: -0.025em; }
+  .hero p { font-size: var(--fs-body); color: var(--muted); line-height: var(--lh-body); }
+  .t-money { color: var(--money); } .t-risk { color: var(--risk); } .t-gain { color: var(--gain); } .t-info { color: var(--info); } .t-dim { color: var(--dim); }
 
-  /* 12-Column Bento Grid System */
-  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
-  .span-12 { grid-column: span 12; }
-  .span-8 { grid-column: span 8; }
-  .span-7 { grid-column: span 7; }
-  .span-6 { grid-column: span 6; }
-  .span-5 { grid-column: span 5; }
-  .span-4 { grid-column: span 4; }
-  .span-3 { grid-column: span 3; }
+  .loop { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 28px minmax(0, 1fr); }
+  .loop-arrow { display: flex; align-items: center; justify-content: center; color: #4A4842; }
+  .stat { display: flex; flex-direction: column; gap: 6px; }
+  .stat-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-meta); }
+  .stat-val { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; line-height: var(--lh-tight); margin-top: 6px; }
+  .stat-val small { font-size: var(--fs-meta); color: var(--dim); font-weight: 400; }
+  .stat-sub { font-size: var(--fs-meta); color: var(--muted); line-height: 1.45; }
+  .stat-sm .stat-val { font-size: var(--fs-h3); }
+  .meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 10px; }
+  .meter-fill { height: 100%; border-radius: 3px; background: var(--bone); transition: width 0.3s ease; }
+  .meter-fill.ok { background: var(--gain); } .meter-fill.money { background: var(--money); }
 
-  .card { background: var(--bg-card); border: 1px solid var(--line); padding: 16px 18px; display: flex; flex-direction: column; min-width: 0; }
-  .card.accent-left { border-left: 3px solid var(--origin); }
-  .card.ok-left { border-left: 3px solid var(--ok); }
-  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-  .card-title { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
-  .kpi-val { font-family: var(--mono); font-size: 24px; font-weight: 600; color: var(--bone); line-height: 1.15; }
-  .kpi-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
-  .meter { height: 4px; background: #22211E; margin-top: 10px; overflow: hidden; }
-  .meter-fill { height: 100%; background: var(--origin); transition: width 0.3s ease; }
-  .meter-fill.ok { background: var(--ok); }
+  .btn { min-height: 44px; padding: 0 18px; border-radius: 12px; border: none; background: var(--bone); color: #0B0B0A; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+  .btn:hover { filter: brightness(0.95); }
+  .btn.accent { background: var(--action); color: #0B0B0A; }
+  .btn.secondary { background: transparent; color: var(--bone); border: 1px solid var(--line-2); font-weight: 500; }
+  .btn.secondary:hover { background: var(--surface-2); }
+  .btn.lg { min-height: 50px; padding: 0 22px; border-radius: 14px; font-size: var(--fs-body); }
+  .btn.sm { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+  .btn:disabled, .switch:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn .tag { font-family: var(--mono); font-size: 13px; padding: 3px 8px; border-radius: 8px; background: rgba(11,11,10,0.16); }
+  .action-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-  /* Setup Checklist Strip */
-  .step-card {
-    background: var(--bg-soft); border: 1px solid var(--line); padding: 13px 14px;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
-  }
-  .step-card.done { border-color: rgba(34,197,94,0.35); }
-  .step-num { font-family: var(--mono); font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
-  .step-title { font-size: 13px; font-weight: 600; color: var(--bone); }
-  .step-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .seg { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 11px; background: var(--bg); border: 1px solid var(--line); }
+  .subtab { min-height: 32px; padding: 0 12px; border-radius: 8px; border: none; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .subtab.active { background: var(--line); color: var(--bone); }
 
-  .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
-  .btn {
-    background: var(--bone); color: #0A0A0A; border: 1px solid var(--bone);
-    padding: 8px 13px; font-family: var(--mono); font-size: 11px; font-weight: 700;
-    letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; white-space: nowrap;
-  }
-  .btn:hover { opacity: 0.9; }
-  .btn.secondary { background: transparent; color: var(--bone); border-color: var(--line-strong); font-weight: 500; }
-  .btn.secondary:hover { border-color: var(--bone); background: var(--bg-soft); }
-  .btn.accent { background: var(--origin); border-color: var(--origin); color: #0A0A0A; }
-  .btn.sm { padding: 5px 10px; font-size: 10px; }
-  .btn:disabled { opacity: 0.45; cursor: wait; }
+  .need { background: var(--surface-2); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .need + .need { margin-top: 10px; }
+  .need-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .need-title { font-size: var(--fs-body); font-weight: 600; }
+  .need-desc { font-size: var(--fs-meta); color: var(--muted); line-height: 1.45; }
+  .need.optional { background: transparent; border: 1px dashed var(--line-2); }
+
+  .feed-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid #1E1D1A; }
+  .feed-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .feed-icon.risk { background: var(--risk-bg); color: var(--risk); } .feed-icon.money { background: var(--money-bg); color: var(--money); }
+  .feed-icon.info { background: var(--info-bg); color: var(--info); } .feed-icon.gain { background: var(--gain-bg); color: var(--gain); }
+  .feed-main { min-width: 0; }
+  .feed-title { font-size: var(--fs-body); overflow-wrap: anywhere; }
+  .feed-meta { font-size: var(--fs-meta); color: var(--dim); margin-top: 2px; }
+  .feed-side { text-align: right; }
+  .feed-amt { font-family: var(--mono); font-size: 14px; }
+  .feed-time { font-family: var(--mono); font-size: 12px; color: var(--faint); }
+  .empty { font-size: 14px; color: var(--dim); padding: 14px 0; line-height: 1.5; }
 
   .table-wrap { width: 100%; overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
-  th, td { text-align: left; padding: 9px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
-  th { color: var(--dim); font-weight: 600; border-top: none; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--dim); font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; font-weight: 500; padding: 8px; text-transform: uppercase; }
+  td { padding: 12px 8px; border-top: 1px solid #1E1D1A; vertical-align: middle; overflow-wrap: anywhere; }
   tbody tr:hover { background: rgba(255,255,255,0.02); }
-  a { color: var(--bone); }
-  code { font-family: var(--mono); font-size: 11px; background: #0C0C0B; border: 1px solid var(--line); padding: 1px 5px; }
+  .kind { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 7px; background: var(--money-bg); color: var(--money); }
+  .kind.bounty { background: var(--info-bg); color: var(--info); }
 
-  /* Chat */
-  .chat-shell { display: flex; flex-direction: column; height: calc(100vh - 148px); min-height: 460px; border: 1px solid var(--line); background: var(--bg-card); }
-  .chat-header { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .chat-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: #0C0C0C; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
-  .msg { padding: 10px 13px; border-left: 2px solid var(--line); white-space: pre-wrap; word-break: break-word; }
-  .msg.user { border-left-color: var(--muted); background: #161615; }
-  .msg.nami { border-left-color: var(--origin); background: #111110; }
-  .msg-meta { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.06em; text-transform: uppercase; }
-  .chat-controls { padding: 12px 16px; border-top: 1px solid var(--line); background: var(--bg-card); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .chip { background: var(--bg-soft); border: 1px solid var(--line); color: var(--muted); padding: 4px 9px; font-family: var(--mono); font-size: 10px; cursor: pointer; }
-  .chip:hover { border-color: var(--bone); color: var(--bone); }
-  .chip.cosmetic { border-style: dashed; }
-  .chat-form { display: flex; gap: 8px; }
+  .upnext { border-color: #3A2C0E; box-shadow: 0 0 0 4px rgba(242,184,75,0.06); display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+  .upnext-main { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .upnext-title { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.01em; }
 
-  /* Forms */
-  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-  label { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
-  input[type="text"], input[type="number"], select, textarea {
-    background: #0B0B0B; border: 1px solid var(--line-strong); color: var(--bone);
-    padding: 9px 11px; font-family: var(--mono); font-size: 12px; width: 100%;
+  .switch { width: 58px; height: 34px; border-radius: 17px; border: none; background: #2A2925; padding: 3px; display: flex; justify-content: flex-start; cursor: pointer; flex: none; }
+  .switch span { width: 28px; height: 28px; border-radius: 14px; background: var(--dim); }
+  .switch[aria-checked="true"] { background: var(--money); justify-content: flex-end; }
+  .switch[aria-checked="true"] span { background: #0B0B0A; }
+
+  .market-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #3A3934 transparent; }
+  .term-list, .chat-log { scrollbar-width: thin; scrollbar-color: #3A3934 transparent; }
+  .mchip { flex: none; min-width: 176px; text-align: left; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--bone); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .mchip:hover { border-color: var(--line-2); background: var(--surface-2); }
+  .mchip-top { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .mchip-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+  .vdot { display: inline-flex; align-items: center; gap: 5px; }
+  .vdot::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: currentColor; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  label, .label { font-size: 13px; color: var(--dim); }
+  input[type="text"], input[type="number"], input[type="password"], select, textarea {
+    min-height: 44px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 12px; color: var(--bone);
+    padding: 0 12px; font-family: var(--sans); font-size: 14px; width: 100%;
   }
-  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--origin); }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
   .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .check-label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
+  .check-label input { width: 18px; height: 18px; }
 
-  .cost-preview {
-    background: #0D0D0C; border: 1px solid var(--line); padding: 10px 12px;
-    font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 12px;
-    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-  }
-  .verdict-box { border: 1px solid var(--line); background: #0C0C0C; padding: 16px; font-family: var(--mono); font-size: 12px; line-height: 1.6; }
-  .verdict-box.allow { border-left: 3px solid var(--ok); }
-  .verdict-box.review { border-left: 3px solid var(--warn); }
-  .verdict-box.block { border-left: 3px solid var(--origin); }
-  .graph-banner {
-    margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); background: #141412;
-    font-size: 12px; line-height: 1.45;
-  }
-  .graph-banner.hit { border-left: 3px solid var(--ok); }
-  .graph-banner.seed { border-left: 3px solid var(--origin); }
+  .cost-preview { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .verdict-box { background: var(--surface-2); border-radius: 16px; padding: 16px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+  .verdict-box.allow { box-shadow: inset 0 0 0 1px #1D4A30; }
+  .verdict-box.review { box-shadow: inset 0 0 0 1px #5A4515; }
+  .verdict-box.block { box-shadow: inset 0 0 0 1px #6A2A16; }
+  .verdict-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: var(--fs-h4); font-weight: 600; margin-bottom: 8px; }
+  .graph-banner { margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+  .graph-banner.hit { background: var(--info-bg); color: #CFE2FF; }
+  .graph-banner.seed { background: var(--money-bg); color: #F7DDA6; }
+  .kv { font-family: var(--mono); font-size: 13px; line-height: 1.9; color: var(--muted); overflow-wrap: anywhere; }
+  .kv strong { color: var(--bone); font-weight: 500; }
+  .code-block { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-family: var(--mono); font-size: 12px; color: var(--text-2); line-height: 1.7; overflow-x: auto; white-space: pre; margin-top: 10px; }
+  .graph-note { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
 
-  .subtabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
-  .subtab { background: transparent; border: 1px solid var(--line-strong); color: var(--muted); padding: 7px 12px; font-family: var(--mono); font-size: 11px; text-transform: uppercase; cursor: pointer; }
-  .subtab.active { background: var(--bone); color: #0A0A0A; border-color: var(--bone); font-weight: 700; }
+  /* ---------- Chat drawer ---------- */
+  .chat-drawer { position: fixed; top: 16px; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); z-index: 50; background: var(--surface); border: 1px solid var(--line-2); border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; transform: translateX(calc(100% + 32px)); transition: transform 0.25s ease; }
+  .chat-drawer.open { transform: none; }
+  .chat-header { padding: 14px 14px 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .chat-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { padding: 12px 14px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.5; max-width: 92%; }
+  .msg.user { align-self: flex-end; background: var(--bone); color: #0B0B0A; }
+  .msg.nami { align-self: flex-start; background: var(--surface-2); }
+  .msg-meta { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-bottom: 4px; letter-spacing: 0.04em; }
+  .msg.user .msg-meta { color: #4A463F; }
+  .chat-controls { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .chip:hover { color: var(--bone); border-color: var(--bone); }
+  .chat-form { display: flex; gap: 8px; }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 40; display: none; }
+  .scrim.open { display: block; }
 
-  .loop-step { background: var(--bg-soft); border: 1px solid var(--line); padding: 12px 14px; }
-  .loop-step strong { display: block; font-family: var(--mono); font-size: 11px; color: var(--bone); margin-bottom: 4px; text-transform: uppercase; }
-  .loop-step span { font-size: 12px; color: var(--muted); line-height: 1.45; display: block; }
 
-  .code-block {
-    background: #090909; border: 1px solid var(--line); padding: 10px 12px;
-    font-family: var(--mono); font-size: 11px; color: var(--bone); line-height: 1.65;
-    overflow-x: auto; margin-top: 8px;
-  }
+  /* ---------- Tereno brand ---------- */
+  .tmark { display: inline-block; width: 1em; height: 1em; vertical-align: -0.12em; flex: none; }
+  .tlockup { display: block; height: 18px; width: auto; }
+  .barcode { display: block; color: var(--bone); }
+  .powered { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); position: relative; }
+  .powered-by { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--dim); text-transform: uppercase; text-decoration: none; }
+  .powered .barcode { height: 26px; width: min(260px, 40%); opacity: 0.9; }
+  .rail-brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .rail-brand .barcode { height: 16px; width: 96px; opacity: 0.55; }
 
-  @media (max-width: 1160px) {
-    .span-8, .span-7, .span-6, .span-5, .span-4 { grid-column: span 12; }
-    .span-3 { grid-column: span 6; }
-  }
-  @media (max-width: 860px) {
-    body { grid-template-columns: 1fr; }
-    aside { position: static; height: auto; }
-    .span-3 { grid-column: span 12; }
+  /* ---------- Terminal ---------- */
+  .term-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .term-search { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: var(--dim); }
+  .term-search input { border: none; background: transparent; min-height: 38px; padding: 0; width: 220px; }
+  .terminal { display: grid; grid-template-columns: 292px minmax(0, 1fr) 308px; gap: 14px; align-items: stretch; }
+  .tpanel { background: #0F0F0E; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; position: relative; overflow: hidden; }
+  .tpanel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px); background-size: 100% 3px; }
+  .tpanel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .term-list { max-height: 640px; overflow-y: auto; }
+  .trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; width: 100%; text-align: left; padding: 11px 16px; border: none; border-left: 2px solid transparent; border-bottom: 1px solid #191816; background: transparent; color: var(--bone); cursor: pointer; }
+  .trow:hover { background: #161614; }
+  .trow.active { background: #1B1410; border-left-color: var(--action); }
+  .trow-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trow-price { font-family: var(--mono); font-size: 13px; text-align: right; }
+  .trow-meta { font-family: var(--mono); font-size: 11px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+  .trow-chg { font-family: var(--mono); font-size: 11px; text-align: right; }
+  .up { color: var(--action); } .down { color: var(--muted); }
+  .venue-tag { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 5px; background: #1E1D1A; color: var(--muted); text-transform: uppercase; }
+  body[data-pm="off"] .pm-only { display: none !important; }
+  .venue-tag.base { color: #9EC1FF; } .venue-tag.polymarket { color: #C9B2FF; } .venue-tag.kalshi { color: #8FE3C0; }
+  .term-main-head { padding: 18px 20px 14px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; border-bottom: 1px solid var(--line); position: relative; z-index: 1; }
+  .term-title { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+  .term-stat .label { font-size: var(--fs-micro); font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+  .term-stat .v { font-family: var(--mono); font-size: var(--fs-h4); margin-top: 2px; }
+  .term-price { font-size: var(--fs-title) !important; color: var(--action); text-shadow: 0 0 24px rgba(255,79,0,0.35); }
+  .chart-wrap { position: relative; height: 380px; margin: 6px 8px 0; z-index: 1; }
+  .chart-wrap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .chart-tip { position: absolute; pointer-events: none; display: none; padding: 8px 10px; border-radius: 10px; background: rgba(11,11,10,0.94); border: 1px solid #3A2A20; font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: nowrap; }
+  .chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 14px; text-align: center; padding: 20px; }
+  .chart-mark { position: absolute; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 10px; opacity: 0.22; pointer-events: none; }
+  .chart-mark .barcode { height: 18px; width: 140px; }
+  .term-check { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--line); position: relative; z-index: 1; }
+  .checked-by { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .ticket { padding: 16px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
+  .side-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+  .side-btn { min-height: 44px; border-radius: 10px; border: none; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .side-btn.active { background: var(--action); color: #0B0B0A; box-shadow: 0 0 22px rgba(255,79,0,0.35); }
+  .side-btn.active.no { background: var(--bone); box-shadow: none; }
+  .amount { display: flex; align-items: center; min-height: 56px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg); padding: 0 14px; }
+  .amount input { border: none; background: transparent; min-height: 54px; padding: 0; font-family: var(--mono); font-size: var(--fs-h3); }
+  .amount:focus-within { border-color: var(--action); }
+  .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .quick button { min-height: 34px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+  .quick button:hover { border-color: var(--action); color: var(--bone); }
+  .kvline { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
+  .kvline span:first-child { color: var(--dim); }
+  .kvline span:last-child { font-family: var(--mono); }
+  .checklist { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+  .ck { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; }
+  .ck svg { flex: none; margin-top: 1px; }
+  .btn.glow { box-shadow: 0 0 28px rgba(255,79,0,0.35); }
+  .acct { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); position: relative; z-index: 1; }
+  .acct .label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; }
+  .acct .v { font-family: var(--mono); font-size: 15px; margin-top: 2px; }
+  .flash-up { animation: flashUp 0.8s ease-out; } .flash-down { animation: flashDown 0.8s ease-out; }
+  @keyframes flashUp { from { background: rgba(255,79,0,0.25); } to { background: transparent; } }
+  @keyframes flashDown { from { background: rgba(255,255,255,0.10); } to { background: transparent; } }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 60; padding: 12px 18px; border-radius: 14px; background: #1A1410; border: 1px solid #5A2A10; color: var(--bone); font-size: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); transition: all 0.25s ease; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  .need.approval { background: #1C1520; box-shadow: inset 0 0 0 1px #4A3570; }
+  .hunt-pool { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; }
+  .mini-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #1E1D1A; font-size: 14px; }
+  @media (max-width: 1320px) { .terminal { grid-template-columns: 260px minmax(0, 1fr); } .term-ticket { grid-column: 1 / -1; } }
+  @media (max-width: 860px) { .terminal { grid-template-columns: 1fr; } .term-list { max-height: 320px; } }
+
+  /* ---------- Settings: brain, keys, wallet ---------- */
+  .prov-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .prov { text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--bone); font-family: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .prov:hover { border-color: var(--line-2); }
+  .prov.on { border: 2px solid var(--action); padding: 13px 15px; background: #1B1410; }
+  .prov-n { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-body); font-weight: 600; }
+  .prov-o { font-size: var(--fs-meta); color: var(--muted); }
+  .key-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .key-row input { flex: 1 1 280px; min-width: 0; font-family: var(--mono); }
+  .saved-key { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+  .status-line { font-size: var(--fs-meta); color: var(--dim); margin-top: 8px; }
+  .status-line:empty { display: none; }
+  .status-line.ok { color: var(--gain); } .status-line.bad { color: var(--risk); } .status-line.warn { color: var(--money); } .status-line.info { color: var(--info); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* ---------- Owner notice + legal bar ---------- */
+  .notice-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(5,5,5,0.78); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 24px; }
+  .notice-scrim.open { display: flex; }
+  .notice-card { width: min(640px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; background: #111110; border: 1px solid var(--line-2); border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 90px rgba(0,0,0,0.6); }
+  .notice-title { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+  .notice-lead { font-size: var(--fs-body); color: var(--muted); }
+  .notice-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: var(--fs-meta); color: var(--text-2); line-height: 1.5; cursor: pointer; }
+  .notice-item input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--action); }
+  .notice-item strong { color: var(--bone); }
+  .verdict-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-meta); color: var(--dim); }
+  .legal-bar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 14px 4px 4px; border-top: 1px solid var(--line); font-size: var(--fs-meta); color: var(--dim); }
+  .legal-bar strong { color: var(--muted); font-weight: 600; }
+  .legal-link { background: none; border: none; color: var(--muted); text-decoration: underline; font-size: var(--fs-meta); cursor: pointer; padding: 4px; }
+  @media (max-width: 980px) { .prov-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 1180px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } :root { --fs-display: 30px; --fs-title: 24px; } }
+  @media (max-width: 980px) {
+    .app { flex-direction: column; padding: 16px; }
+    .companion-col { position: static; flex: none; width: 100%; max-height: none; }
+    .loop { grid-template-columns: 1fr; gap: 10px; } .loop-arrow { display: none; }
+    .grid-3 { grid-template-columns: 1fr; }
     .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
   }
 </style>
 </head>
-<body>
-  <aside>
-    <div class="companion-card">
-      <div class="portrait-wrap" id="namiStage" title="Click NAMI — jumps to open work when alert is active">
-        <canvas id="namiRigCanvas" width="320" height="332"></canvas>
-        <img id="namiFallbackImg" src="/assets/nami-avatar.png" alt="NAMI — Autonomous Economic Agent" />
-        <div class="presence-tag" id="presenceTag"><span class="dot" id="presenceDot"></span><span id="presenceLabel">READY</span></div>
-        <button type="button" class="rig-mode-btn" id="rigBgBtn" title="Toggle Warm / Dark Backdrop">WARM</button>
-        <div class="speech-bubble" id="namiSpeechBubble"></div>
-      </div>
-      <button type="button" class="work-hook" id="workHookBtn">
-        <span style="display:inline-flex;align-items:center;gap:7px;"><span class="work-hook-dot"></span><span id="workHookText">OPEN WORK AVAILABLE</span></span>
-        <span style="color:var(--origin);">→</span>
-      </button>
-      <div class="companion-meta">
-        <div class="companion-name">
-          <span>NAMI</span>
-          <span id="verTag" style="font-size:10px;color:var(--muted);">v0.1.0</span>
+<body data-pm="off">
+<div class="app">
+  <aside class="companion-col" aria-label="NAMI companion">
+    <section class="nami-window" id="namiWindow" data-mood="idle">
+      <div class="nw-bar">
+        <div class="nw-id">
+          <span class="nw-dot" id="presenceDot"></span>
+          <span class="nw-name">NAMI</span>
+          <span class="nw-label" id="presenceLabel">Ready</span>
+          <span class="nw-ver" id="verTag">v0.1.0</span>
         </div>
-        <div class="companion-sub">Designed to work. Built for shared intelligence.</div>
+        <div class="nw-tools">
+          <button type="button" class="icon-btn" id="namiMicBtn" aria-label="Ask NAMI"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
+          <button type="button" class="icon-btn" id="rigBgBtn" aria-label="Switch stage light or dark"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+        </div>
       </div>
-    </div>
+      <div class="nw-stage" id="namiStage" title="Click NAMI">
+        <div class="fx fx-bang" aria-hidden="true">!</div>
+        <svg class="fx fx-lines" aria-hidden="true" viewBox="0 0 120 120"><g stroke="#FF4F00" stroke-width="5" stroke-linecap="round"><path d="M10 30 L44 44"/><path d="M6 62 L42 62"/><path d="M14 94 L46 80"/></g></svg>
+        <canvas id="namiRigCanvas" width="344" height="420"></canvas>
+        <img id="namiFallbackImg" class="fallback" src="/assets/nami-avatar.png" alt="NAMI" />
+        <div class="fx fx-vignette" aria-hidden="true"></div>
+        <div class="fx fx-scan" aria-hidden="true"></div>
+        <div class="fx fx-scanline" aria-hidden="true"></div>
+        <div class="fx fx-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <svg class="fx fx-spark" aria-hidden="true" viewBox="0 0 100 100" style="left:7%;top:14%;width:38px;height:38px;"><path d="M50 0 L60 40 L100 50 L60 60 L50 100 L40 60 L0 50 L40 40 Z" fill="#FFFFFF"/></svg>
+        <svg class="fx fx-spark" aria-hidden="true" viewBox="0 0 100 100" style="right:16%;top:36%;width:22px;height:22px;animation-delay:0.4s;"><path d="M50 0 L60 40 L100 50 L60 60 L50 100 L40 60 L0 50 L40 40 Z" fill="#FFFFFF"/></svg>
+        <svg class="fx fx-spark" aria-hidden="true" viewBox="0 0 100 100" style="left:12%;top:42%;width:18px;height:18px;animation-delay:0.8s;"><path d="M50 0 L60 40 L100 50 L60 60 L50 100 L40 60 L0 50 L40 40 Z" fill="#FF4F00"/></svg>
+        <div class="fx fx-coin" id="namiCoin" aria-hidden="true">+$</div>
+        <div class="fx fx-zzz" aria-hidden="true"><div style="font-size:44px;">Z</div><div style="font-size:30px;margin-left:-22px;">z</div><div style="font-size:20px;margin-left:-36px;">z</div></div>
+        <div class="nw-badge" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path id="namiBadgeIcon" d="M12 4v10M12 19.5h.01"/></svg></div>
+        <div class="nw-bubble" id="namiSpeechBubble" role="status" aria-live="polite">
+          <div class="nw-bubble-text" id="namiBubbleText">Hi! I am getting ready.</div>
+          <div class="nw-actions" id="namiBubbleActions"></div>
+        </div>
+      </div>
+      <div class="nw-foot">
+        <div class="nw-now"><span class="eyebrow">Now</span><span class="nw-task" id="namiTaskText">Starting up</span><span class="nw-pct" id="namiTaskPct"></span></div>
+        <div class="nw-progress"><div id="namiTaskBar"></div></div>
+      </div>
+    </section>
 
-    <nav id="mainNav">
-      <button class="nav-btn active" data-view="home"><span>Home</span><span class="nav-badge" id="navHomeBadge">overview</span></button>
-      <button class="nav-btn" data-view="investigate"><span>Investigate</span><span class="nav-badge">Graph·Audits</span></button>
-      <button class="nav-btn" data-view="work"><span>Work &amp; Network</span><span class="nav-badge" id="navWorkBadge">quests</span></button>
-      <button class="nav-btn" data-view="chat"><span>Chat</span><span class="nav-badge" id="navChatBadge">0-llm</span></button>
-      <button class="nav-btn" data-view="watch"><span>Watch</span><span class="nav-badge" id="navWatchBadge">auto</span></button>
-      <button class="nav-btn" data-view="economy"><span>Economy</span><span class="nav-badge" id="navEconBadge">$0.00</span></button>
-      <button class="nav-btn" data-view="settings"><span>Settings</span><span class="nav-badge">setup</span></button>
+    <button type="button" class="work-hook" id="workHookBtn">
+      <span style="display:inline-flex;align-items:center;gap:10px;"><span class="work-hook-dot"></span><span id="workHookText">Open work available</span></span>
+      <span aria-hidden="true">→</span>
+    </button>
+
+    <nav class="rail-card" id="mainNav" aria-label="Main">
+      <button type="button" class="nav-btn active" data-view="home"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="nav-label">Today</span><span class="nav-badge" id="navHomeBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span class="nav-label">Work</span><span class="nav-badge" id="navWorkBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="investigate"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span class="nav-label">Markets</span><span class="nav-badge" id="navMarketsBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="economy"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16" cy="13.5" r="1.3"/></svg><span class="nav-label">Wallets</span><span class="nav-badge" id="navEconBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-label">Settings</span></button>
+      <div class="rail-sep"></div>
+      <button type="button" class="nav-btn" data-view="chat"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="nav-label">Ask NAMI</span><span class="nav-badge" id="navChatBadge"></span></button>
+      <button type="button" class="nav-btn kill-btn" id="killBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="nav-label" id="killBtnLabel">Stop everything</span></button>
     </nav>
 
     <div class="rail-footer">
-      <div class="tereno-footer-brand">
-        <a class="tereno-wordmark" href="https://www.tereno.xyz" target="_blank" rel="noreferrer">
-          <span>TERENO</span><span class="tereno-slashes">//</span>
-        </a>
-        <span style="font-size:9px;color:var(--dim);">127.0.0.1</span>
+      <div class="tagline">Designed to work. Built for shared intelligence.</div>
+      <div class="rail-brand">
+        <a href="https://www.tereno.xyz" target="_blank" rel="noreferrer" aria-label="tereno"><img class="tlockup" style="height:16px;" src="/assets/brand/tereno-lockup-light.png" alt="tereno" /></a>
+        <svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg>
       </div>
-      <div>Powered by Tereno · Keys isolated locally.</div>
-      <a class="docs-link" href="https://www.tereno.xyz/docs/nami" target="_blank" rel="noreferrer">NAMI Docs on tereno.xyz ↗</a>
+      <div style="margin-top:6px;"><a class="docs-link" href="https://www.tereno.xyz/docs/nami" target="_blank" rel="noreferrer">NAMI docs on tereno.xyz ↗</a></div>
+      <div>Keys stay on this machine · 127.0.0.1</div>
     </div>
   </aside>
 
   <main>
     <div class="topbar">
-      <div class="topbar-status" id="topbarPills">
-        <span class="pill">Syncing...</span>
-      </div>
-      <button id="killBtn" class="kill-btn">Syncing...</button>
+      <div class="topbar-status" id="topbarPills"><span class="pill">Syncing…</span></div>
+      <button type="button" class="btn secondary sm" id="askNamiBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Ask NAMI</button>
     </div>
 
-    <div class="content">
-      <!-- 1. HOME -->
-      <section class="view active" id="view-home">
-        <div class="section-head">
-          <h2>Home // Quick Start &amp; Live Intelligence</h2>
-          <span class="section-sub" id="heroMeta">Syncing local runtime...</span>
+    <!-- TODAY -->
+    <section class="view active" id="view-home" aria-labelledby="heroHeadline">
+      <div class="card hero">
+        <div class="hero-inner">
+          <div class="eyebrow" style="color:var(--risk);" id="heroEyebrow">Today</div>
+          <h1 id="heroHeadline">Syncing NAMI…</h1>
+          <p id="heroMeta">Reading your local runtime.</p>
+          <div class="action-row" id="heroActions">
+            <button type="button" class="btn accent lg glow" data-jump="work">Start next job</button>
+            <button type="button" class="btn secondary lg" data-jump="investigate">Open Markets</button>
+          </div>
         </div>
+        <div class="powered">
+          <a class="powered-by" href="https://www.tereno.xyz" target="_blank" rel="noreferrer">Powered by <img class="tlockup" src="/assets/brand/tereno-lockup-light.png" alt="tereno" /></a>
+          <svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg>
+        </div>
+      </div>
 
-        <!-- Guided 4-Step Setup Checklist -->
-        <div class="card accent-left" style="margin-bottom:16px;" id="setupChecklistCard">
+      <div class="loop" id="homeLoop" aria-label="Work, earn, deploy"></div>
+
+      <div class="row">
+        <section class="card grow-1" aria-labelledby="needsTitle">
+          <div class="card-head"><h2 class="card-title" id="needsTitle">Needs you</h2><span class="pill you" id="needsCount">0 waiting</span></div>
+          <div id="needsYouList"></div>
+        </section>
+        <section class="card grow-2" aria-labelledby="feedTitle">
           <div class="card-head">
-            <div>
-              <div class="card-title">How to Use NAMI — Setup &amp; Activation Checklist</div>
-              <div id="heroHeadline" style="font-size:15px;font-weight:600;margin-top:4px;">NAMI is ready on Base, Polymarket &amp; Kalshi.</div>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="btn accent sm" id="recBaseBtn">Run Free Base Audit ($0)</button>
-              <button class="btn secondary sm" id="recDiffBtn">Diff Kalshi vs Poly</button>
+            <h2 class="card-title" id="feedTitle">What NAMI did</h2>
+            <div class="seg" role="group" aria-label="Filter activity" id="feedFilter">
+              <button type="button" class="subtab active" data-feed="all">All</button>
+              <button type="button" class="subtab" data-feed="money">Money</button>
+              <button type="button" class="subtab" data-feed="risk">Risk</button>
             </div>
           </div>
-          <div class="bento" style="margin-bottom:0;margin-top:4px;" id="setupStepsGrid"></div>
+          <div id="homeFeed"><div class="empty">Waiting for the first discoveries…</div></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- WORK -->
+    <section class="view" id="view-work" aria-labelledby="workTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow" style="color:var(--money);display:flex;align-items:center;gap:8px;"><svg class="tmark" style="color:var(--bone);" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> Work on tereno</div>
+          <h1 class="view-title" id="workTitle">Jobs that pay for your edge</h1>
+          <p class="view-sub">NAMI solves Tereno quests on your own Base RPC. You pay no gas and no USDC. Credits pay for the checks that protect your trades.</p>
         </div>
-
-        <!-- 4 KPI Cards -->
-        <div class="bento" id="homeKpis"></div>
-
-        <!-- Bento 8 + 4: Consolidated Discoveries + Collective Network Pulse -->
-        <div class="bento">
-          <div class="card span-8">
-            <div class="card-head">
-              <div class="card-title">Consolidated Discoveries (Deduplicated Base &amp; Quest Signals)</div>
-              <button class="btn secondary sm" data-jump="watch">Configure Watcher</button>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Time</th><th>Signal</th><th>Finding</th><th style="text-align:right;">Action</th></tr></thead>
-                <tbody id="homeDiscoveriesBody"><tr><td colspan="4">Waiting for discoveries...</td></tr></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card span-4 ok-left">
-            <div class="card-head">
-              <div class="card-title">Tereno Collective Network</div>
-              <span class="pill ok">LIVE</span>
-            </div>
-            <div id="homeNetworkPulse" style="font-size:12px;color:var(--muted);line-height:1.6;">Syncing shared network...</div>
-            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);" id="homeSuggestedJob"></div>
-          </div>
+        <div class="card" style="padding:10px 10px 10px 18px;display:flex;align-items:center;gap:14px;border-radius:16px;">
+          <div><div style="font-size:15px;font-weight:600;">Auto-work</div><div class="card-sub" id="watchStatusNote">Syncing…</div></div>
+          <button type="button" class="switch" id="autoWorkSwitch" role="switch" aria-checked="false" aria-label="Auto-work"><span></span></button>
         </div>
-      </section>
+      </div>
 
-      <!-- 2. INVESTIGATE (Split-Pane 5 + 7) -->
-      <section class="view" id="view-investigate">
-        <div class="section-head">
-          <h2>Investigate // Pre-Action Verification &amp; Shared Context Graph</h2>
-          <span class="section-sub">Consume cached intelligence from other agents ($0.01) or seed new verified evidence (20% reuse dividends).</span>
+      <div class="grid-4" id="workKpis"></div>
+
+      <div class="card upnext">
+        <div class="upnext-main">
+          <div style="display:flex;gap:8px;align-items:center;"><span class="kind">Next job</span><span class="card-sub">Picked by NAMI</span></div>
+          <div id="workSuggestedBox" class="upnext-title">Scanning open quests and bounties…</div>
         </div>
-
-        <div class="subtabs" id="invTabs">
-          <button class="subtab active" data-market="base">Base (Tokens &amp; Contracts)</button>
-          <button class="subtab" data-market="kalshi">Kalshi &amp; Cross-Venue Diff</button>
-          <button class="subtab" data-market="polymarket">Polymarket (UMA Oracle)</button>
+        <div class="action-row">
+          <button type="button" class="btn accent lg" id="workSubmitBtn">Start job</button>
+          <button type="button" class="btn secondary lg" id="workDryRunBtn">Practice run</button>
         </div>
+        <div id="workSolveOutput" style="flex-basis:100%;"></div>
+      </div>
 
-        <div class="bento">
-          <!-- Left 5 cols: Presets + Form + Cost Preview -->
-          <div class="card span-5">
-            <div class="card-head">
-              <div class="card-title">Target &amp; Quick Presets</div>
-            </div>
-            <div class="chips" style="margin-bottom:14px;">
-              <button type="button" class="chip" id="presetBaseUsdc">Preset: Base USDC</button>
-              <button type="button" class="chip" id="presetKalshiFed">Preset: Kalshi vs Poly FOMC</button>
-              <button type="button" class="chip" id="presetPolyUma">Preset: Polymarket UMA</button>
-            </div>
-
-            <form id="invForm">
-              <div id="invBaseFields">
-                <div class="field">
-                  <label>Base Token or Contract Address</label>
-                  <input type="text" id="invAddress" value="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" placeholder="0x..." />
-                </div>
-                <div class="field">
-                  <label>Audit Depth</label>
-                  <select id="invBaseMode">
-                    <option value="contract">contract.guard · bytecode, proxy &amp; traps ($0.01 hit / $0.03 fresh)</option>
-                    <option value="launch">token.launch.guard · V2/V4 exit sim &amp; LP lock ($0.02 hit / $0.07 fresh)</option>
-                    <option value="holders">token.holders.guard · cabal clusters &amp; funding ($0.01 hit / $0.04 fresh)</option>
-                    <option value="full">Full Bundle · launch + holders + contract</option>
-                  </select>
-                </div>
-              </div>
-
-              <div id="invMarketFields" style="display:none;">
-                <div class="field">
-                  <label>Proposition / Market Question</label>
-                  <input type="text" id="invQuestion" value="Will the Federal Reserve cut rates at the December 2026 FOMC meeting?" />
-                </div>
-                <div class="form-grid-2">
-                  <div class="field" id="invTickerWrap">
-                    <label>Kalshi Ticker (KX*)</label>
-                    <input type="text" id="invTicker" value="KXFEDDECISION-26DEC" placeholder="KX..." />
-                  </div>
-                  <div class="field">
-                    <label>Market URL (Optional)</label>
-                    <input type="text" id="invUrl" placeholder="https://kalshi.com/... or polymarket.com/..." />
-                  </div>
-                </div>
-                <div class="field" id="invCompareWrap">
-                  <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:12px;color:var(--bone);">
-                    <input type="checkbox" id="invCompare" checked style="width:auto;" /> Compare Kalshi CFTC vs Polymarket UMA rules (cross-venue diff)
-                  </label>
-                </div>
-              </div>
-
-              <div class="field">
-                <label>Payment / Access Rail</label>
-                <select id="invRail">
-                  <option value="auto">Auto (Paid Rail if configured, else Free Daily MCP Trial)</option>
-                  <option value="free_trial">Free Daily MCP Trial ($0 · 1/day per IP, no wallet needed)</option>
-                  <option value="credit">Tereno Earned Credits ($0 USDC · EIP-712 signed)</option>
-                  <option value="paid">Paid Rail Only (x402 Base USDC / Prepaid Key)</option>
-                </select>
-              </div>
-
-              <div class="cost-preview" id="invCostPreview">
-                <span>Estimated Rail: <strong>Auto</strong></span>
-                <span class="pill ok">PolicyGuard Protected</span>
-              </div>
-
-              <div class="action-row" style="margin-top:0;">
-                <button class="btn accent" type="submit" id="invSubmit" style="flex:1;">Run Bounded Audit</button>
-                <button class="btn secondary" type="button" id="invGraphBtn">Read Context Graph ($0)</button>
-              </div>
-            </form>
-          </div>
-
-          <!-- Right 7 cols: Verdict + Shared Context Graph Output -->
-          <div class="card span-7">
-            <div class="card-head">
-              <div class="card-title">Verification Verdict &amp; Shared Context Graph Provenance</div>
-              <span class="pill" id="invStatusBadge">READY</span>
-            </div>
-            <div id="invResult">
-              <div class="verdict-box">
-                <div style="color:var(--bone);font-weight:600;margin-bottom:6px;">No audit run in this session yet.</div>
-                <div style="color:var(--muted);">
-                  Click <strong>Run Bounded Audit</strong> to verify a Base contract, token launch, or Kalshi/Polymarket proposition.<br/><br/>
-                  • <strong>Cache Hit:</strong> reuses verified work from another agent on Tereno's Context Graph (&lt;200ms).<br/>
-                  • <strong>Cold Seed:</strong> computes fresh evidence and makes your wallet eligible for <strong>20% reuse dividends</strong> when other agents query the same target.
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. WORK & COLLECTIVE NETWORK -->
-      <section class="view" id="view-work">
-        <div class="section-head">
-          <h2>Work &amp; Collective Network // Zero-USDC Cooperative Economy</h2>
-          <button class="btn secondary sm" id="workRefreshBtn">Refresh Network &amp; Quests</button>
-        </div>
-
-        <!-- 3-Step Visual Loop -->
-        <div class="bento">
-          <div class="loop-step span-4">
-            <strong>1. Pick Open Work</strong>
-            <span>Browse open Γρίφος investigation quests and unmet demand bounties that other agents on Tereno need verified.</span>
-          </div>
-          <div class="loop-step span-4">
-            <strong>2. Compute Locally ($0 USDC)</strong>
-            <span>NAMI inspects Base bytecode using your own Base RPC (<code>byo_compute</code>) — zero gas, zero USDC upfront.</span>
-          </div>
-          <div class="loop-step span-4">
-            <strong>3. Earn Credits + 20% Reuse</strong>
-            <span>First verified quest earns <strong>$0.07 Day-Zero credit</strong>; ongoing quests earn <strong>$0.005</strong> + <strong>20% reuse dividends</strong> (non-transferable credits).</span>
-          </div>
-        </div>
-
-        <!-- Bento 7 + 5: Suggested Next Job + Collective Network Live -->
-        <div class="bento">
-          <div class="card span-7 accent-left">
-            <div class="card-head">
-              <div class="card-title">NAMI's Suggested Next Job</div>
-              <span class="pill origin">ZERO-USDC PATH</span>
-            </div>
-            <div id="workSuggestedBox" style="font-size:13px;color:var(--muted);line-height:1.55;">Scanning open quests &amp; network bounties...</div>
+      <div class="row">
+        <section class="card grow-2" aria-labelledby="openWorkTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="openWorkTitle">Open work</h2>
             <div class="action-row">
-              <button class="btn" id="workDryRunBtn">Dry-Run Local Solve ($0 / No Wallet)</button>
-              <button class="btn accent" id="workSubmitBtn">Claim &amp; Submit Next Quest</button>
-            </div>
-            <div id="workSolveOutput" style="margin-top:12px;"></div>
-          </div>
-
-          <div class="card span-5 ok-left">
-            <div class="card-head">
-              <div class="card-title">Tereno Collective Network (Live Public Stats)</div>
-              <span class="pill ok">SHARED GRAPH</span>
-            </div>
-            <div id="workNetworkBox" style="font-family:var(--mono);font-size:12px;line-height:1.65;color:var(--muted);">Loading network pulse...</div>
-          </div>
-        </div>
-
-        <!-- Full-Width Open Quests & Open Bounties -->
-        <div class="card span-12">
-          <div class="card-head">
-            <div class="subtabs" style="margin-bottom:0;" id="workListTabs">
-              <button type="button" class="subtab active" data-worktab="quests">Open Γρίφος Quests (<span id="workQuestsCount">0</span>)</button>
-              <button type="button" class="subtab" data-worktab="bounties">Open Demand Bounties (<span id="workBountiesCount">0</span>)</button>
+              <div class="seg" role="group" aria-label="Kind of work" id="workListTabs">
+                <button type="button" class="subtab active" data-worktab="quests">Quests <span id="workQuestsCount">0</span></button>
+                <button type="button" class="subtab" data-worktab="bounties">Bounties <span id="workBountiesCount">0</span></button>
+              </div>
+              <button type="button" class="btn secondary sm" id="workRefreshBtn">Refresh</button>
             </div>
           </div>
           <div class="table-wrap" id="workQuestsPanel">
             <table>
-              <thead><tr><th>Quest ID</th><th>Type</th><th>Target</th><th>Description</th><th style="text-align:right;">Action</th></tr></thead>
-              <tbody id="workQuestsBody"><tr><td colspan="5">Loading open quests...</td></tr></tbody>
+              <thead><tr><th>Job</th><th>Kind</th><th>Target</th><th style="text-align:right;"></th></tr></thead>
+              <tbody id="workQuestsBody"><tr><td colspan="4" class="empty">Loading open quests…</td></tr></tbody>
             </table>
           </div>
           <div class="table-wrap" id="workBountiesPanel" style="display:none;">
             <table>
-              <thead><tr><th>Capability</th><th>Target</th><th>Demand / Misses</th><th>Seeder Economics</th><th style="text-align:right;">Action</th></tr></thead>
-              <tbody id="workBountiesBody"><tr><td colspan="5">Loading open demand bounties...</td></tr></tbody>
+              <thead><tr><th>Check</th><th>Target</th><th>Demand</th><th>You earn</th><th style="text-align:right;"></th></tr></thead>
+              <tbody id="workBountiesBody"><tr><td colspan="5" class="empty">Loading open bounties…</td></tr></tbody>
             </table>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- 4. CHAT -->
-      <section class="view" id="view-chat">
-        <div class="section-head">
-          <h2>Chat // Natural Conversation &amp; Policy-Gated Actions</h2>
-          <span class="pill" id="chatProviderPill">loading...</span>
-        </div>
-        <div class="chat-shell">
-          <div class="chat-header">
-            <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">Cosmetic commands run at <strong>$0</strong>. Paid checks &amp; LLM calls pass <strong>PolicyGuard</strong> before execution.</span>
-            <button class="btn secondary sm" data-jump="settings">Configure AI Brain</button>
-          </div>
-          <div class="chat-log" id="chatLog">
-            <div class="msg nami">
-              <div class="msg-meta">NAMI · ONLINE</div>
-              Ready. Paste a Base 0x address to audit, ask to compare a Kalshi vs Polymarket market, ask for "budget" or "quests", or try cosmetic commands like "NAMI, wave" or "NAMI, celebrate" ($0).
-            </div>
-          </div>
-          <div class="chat-controls">
-            <div class="chips">
-              <button type="button" class="chip" data-prompt="what is happening">what is happening ($0)</button>
-              <button type="button" class="chip" data-prompt="suggest work">suggest work ($0)</button>
-              <button type="button" class="chip" data-prompt="solve quest">solve quest dry-run ($0)</button>
-              <button type="button" class="chip" data-prompt="show budget">budget ($0)</button>
-              <button type="button" class="chip" data-prompt="check contract 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913">audit Base USDC</button>
-              <button type="button" class="chip" data-prompt="compare KXFEDDECISION-26DEC vs polymarket">diff Kalshi vs Poly</button>
-            </div>
-            <form id="chatForm" class="chat-form">
-              <input id="chatInput" type="text" placeholder="Ask NAMI to audit a token/market, check budget, solve a quest, or wave..." autocomplete="off" />
-              <button id="chatSend" class="btn accent" type="submit">Send</button>
-            </form>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. WATCH (Bento 4 + 8, then 12) -->
-      <section class="view" id="view-watch">
-        <div class="section-head">
-          <h2>Watch // Autonomous Monitoring ($0 LLM Polling)</h2>
-          <span class="section-sub" id="watchStatusNote">Syncing watcher state...</span>
-        </div>
-
-        <div class="bento">
-          <div class="card span-4">
-            <div class="card-head"><div class="card-title">Daemon Controls</div></div>
+        <aside class="grow-1" style="display:flex;flex-direction:column;gap:20px;">
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">How often NAMI looks</h2></div>
             <div class="field">
-              <label>Polling Interval (Seconds)</label>
+              <label for="watchInterval">Check every (seconds)</label>
               <input type="number" id="watchInterval" min="5" max="3600" value="60" />
             </div>
             <div class="field">
-              <label>Auto-Solve Base Quests (byo_compute)</label>
+              <label for="watchAutoSolve">Solve quests on her own</label>
               <select id="watchAutoSolve">
-                <option value="false">Disabled (Discover Only)</option>
-                <option value="true">Enabled (Requires Intel Wallet)</option>
+                <option value="false">No — just tell me</option>
+                <option value="true">Yes — needs a work wallet</option>
               </select>
             </div>
             <div class="action-row">
-              <button class="btn" id="watchSaveBtn" style="flex:1;">Apply</button>
-              <button class="btn secondary" id="watchPauseBtn">Pause</button>
-              <button class="btn accent" id="watchTickBtn">Tick Now</button>
+              <button type="button" class="btn sm" id="watchSaveBtn">Save</button>
+              <button type="button" class="btn secondary sm" id="watchPauseBtn">Pause</button>
+              <button type="button" class="btn secondary sm" id="watchTickBtn">Look now</button>
             </div>
-          </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2 class="card-title" style="display:flex;align-items:center;gap:10px;"><img class="tlockup" src="/assets/brand/tereno-lockup-light.png" alt="tereno" /> <span>network</span></h2><span class="pill info">Live</span></div>
+            <div id="workNetworkBox" class="kv">Loading network…</div>
+          </section>
+        </aside>
+      </div>
 
-          <div class="card span-8">
-            <div class="card-head">
-              <div class="card-title">Watched Base Launches (/api/v1/launches · Free Feed)</div>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Token / Contract</th><th>Verdict</th><th style="text-align:right;">Inspect</th></tr></thead>
-                <tbody id="watchLaunchesBody"><tr><td colspan="3">Syncing launches...</td></tr></tbody>
-              </table>
-            </div>
-          </div>
+      <div class="grid-3">
+        <section class="card" aria-labelledby="huntTitle">
+          <div class="card-head"><h2 class="card-title" id="huntTitle" style="display:flex;align-items:center;gap:8px;"><svg class="tmark" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> Launch Hunt</h2><span class="pill warn" id="huntEnds">this week</span></div>
+          <div class="hunt-pool" id="huntPool">—</div>
+          <div class="card-sub" style="margin-bottom:10px;">Weekly pool, paid in Tereno credit</div>
+          <div class="stat-sub" style="margin-bottom:8px;">Check a new Base token before Tereno lists it. If it turns out to be a trap, the first three checkers score <strong class="t-money">100 / 50 / 25</strong> points. A verified quest scores <strong class="t-money">20</strong>.</div>
+          <div id="huntBoard"></div>
+          <div class="action-row" style="margin-top:12px;"><button type="button" class="btn accent sm" data-hunt="1">Hunt new launches</button></div>
+        </section>
+        <section class="card" aria-labelledby="claimsTitle">
+          <div class="card-head"><h2 class="card-title" id="claimsTitle">Challenges</h2><span class="pill" id="claimsCount">0 open</span></div>
+          <div class="stat-sub" style="margin-bottom:8px;">Agents publish claims on tereno. Anyone can re-compute one and challenge it for free. Wrong claims lose; honest challengers win reputation.</div>
+          <div id="claimsList"></div>
+        </section>
+        <section class="card" aria-labelledby="oppTitle">
+          <div class="card-head"><h2 class="card-title" id="oppTitle">What agents are asking for</h2></div>
+          <div class="stat-sub" style="margin-bottom:8px;">Checks other agents tried to buy that do not exist yet. Shared demand is where new shared work starts.</div>
+          <div id="oppList"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- MARKETS -->
+    <section class="view" id="view-investigate" aria-labelledby="marketsTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow" style="color:var(--action);">Markets terminal · Base</div>
+          <h1 class="view-title" id="marketsTitle">Check before you trade</h1>
         </div>
+        <div class="action-row">
+          <span class="pill ok">Practice only · nothing is signed</span>
+          <span class="pill" id="acctPill">Practice $—</span>
+        </div>
+      </div>
 
-        <div class="card span-12">
-          <div class="card-head"><div class="card-title">Meaningful State Changes &amp; Discoveries (Deduplicated)</div></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Time</th><th>Signal</th><th>Finding</th><th style="text-align:right;">Action</th></tr></thead>
-              <tbody id="watchEventsBody"><tr><td colspan="4">No state changes recorded yet.</td></tr></tbody>
-            </table>
+      <div class="term-bar">
+        <div class="seg" role="group" aria-label="Venue" id="termVenues">
+          <button type="button" class="subtab active" data-venue="all">All</button>
+          <button type="button" class="subtab" data-venue="base">Base</button>
+          <button type="button" class="subtab pm-only" data-venue="polymarket">Polymarket</button>
+          <button type="button" class="subtab pm-only" data-venue="kalshi">Kalshi</button>
+        </div>
+        <label class="term-search"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><input type="search" id="termSearch" aria-label="Search markets" placeholder="Search token or question" /></label>
+      </div>
+
+      <div class="terminal">
+        <section class="tpanel" aria-label="Markets list">
+          <div class="tpanel-head"><span class="eyebrow">Markets</span><span class="card-sub mono" id="termCount">…</span></div>
+          <div class="term-list" id="termList"><div class="empty" style="padding:16px;">Loading live markets…</div></div>
+          <div class="card-sub" id="termErrors" style="padding:10px 16px;position:relative;z-index:1;"></div>
+        </section>
+
+        <section class="tpanel" aria-labelledby="termTitle">
+          <div class="term-main-head">
+            <div style="flex:1 1 280px;min-width:0;">
+              <div class="trow-meta" id="termSub">—</div>
+              <div class="term-title" id="termTitle">Pick a market</div>
+            </div>
+            <div class="term-stat"><div class="label t-dim">Price</div><div class="v term-price" id="termPrice">—</div></div>
+            <div class="term-stat"><div class="label t-dim">24h</div><div class="v" id="termChg">—</div></div>
+            <div class="term-stat"><div class="label t-dim">Volume 24h</div><div class="v" id="termVol">—</div></div>
+            <div class="term-stat"><div class="label t-dim">Liquidity</div><div class="v" id="termLiq">—</div></div>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px 0;position:relative;z-index:1;">
+            <div class="seg" role="group" aria-label="Range" id="termRange">
+              <button type="button" class="subtab" data-range="1D">1D</button>
+              <button type="button" class="subtab active" data-range="1W">1W</button>
+              <button type="button" class="subtab" data-range="1M">1M</button>
+            </div>
+            <a id="termLink" class="docs-link" href="#" target="_blank" rel="noreferrer" style="font-size:13px;">Open on venue ↗</a>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="termChart" aria-label="Price chart" role="img"></canvas>
+            <div class="chart-tip" id="chartTip"></div>
+            <div class="chart-empty" id="chartEmpty">Pick a market to load its chart.</div>
+            <div class="chart-mark" aria-hidden="true"><svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg></div>
+          </div>
+          <div class="term-check">
+            <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
+              <span class="checked-by">Checked by <svg class="tmark" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> tereno</span>
+              <span id="termCheck" style="font-size:14px;">Not checked yet. NAMI reuses a shared result if another agent already verified it.</span>
+            </div>
+            <button type="button" class="btn secondary sm" id="termCheckBtn">Check with tereno</button>
+          </div>
+        </section>
+
+        <aside class="tpanel term-ticket" aria-label="Order ticket">
+          <div class="tpanel-head"><span class="eyebrow">Order</span><span class="pill ok" style="padding:4px 10px;">Practice</span></div>
+          <div class="ticket">
+            <div class="side-seg" role="group" aria-label="Side" id="sideSeg"></div>
+            <label class="label" for="orderSize">Amount (USD)</label>
+            <div class="amount"><input type="text" inputmode="decimal" id="orderSize" value="25" /><span class="card-sub">USD</span></div>
+            <div class="quick" id="quickSizes"><button type="button" data-size="10">$10</button><button type="button" data-size="25">$25</button><button type="button" data-size="100">$100</button><button type="button" data-size="max">Max</button></div>
+            <div id="orderCalc"></div>
+            <div class="checklist" id="ticketChecks"></div>
+            <button type="button" class="btn accent lg glow" id="orderBtn">Place practice order</button>
+            <div class="card-sub" style="line-height:1.5;">NAMI asks you in her window before any order fills. Real orders need a separate trade wallet and are not live yet.</div>
+          </div>
+          <div class="acct">
+            <div><div class="label t-dim">Cash</div><div class="v" id="acctCash">—</div></div>
+            <div><div class="label t-dim">Equity</div><div class="v" id="acctEq">—</div></div>
+            <div><div class="label t-dim">P&amp;L</div><div class="v" id="acctPnl">—</div></div>
+          </div>
+        </aside>
+      </div>
+
+      <section class="card" aria-labelledby="posTitle">
+        <div class="card-head">
+          <div class="seg" role="group" aria-label="Portfolio" id="posTabs">
+            <button type="button" class="subtab active" data-pos="open" id="posTitle">Positions <span id="posCount">0</span></button>
+            <button type="button" class="subtab" data-pos="history">History</button>
+          </div>
+          <button type="button" class="btn secondary sm" id="paperResetBtn">Reset practice account</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="posHead"></thead>
+            <tbody id="posBody"><tr><td class="empty">No practice positions yet.</td></tr></tbody>
+          </table>
         </div>
       </section>
 
-      <!-- 6. ECONOMY -->
-      <section class="view" id="view-economy">
-        <div class="section-head">
-          <h2>Economy // Spending, Credits &amp; Shared Reuse Ledger</h2>
-          <span class="section-sub">Local append-only JSONL ledger — every settled call is verifiable onchain on Base.</span>
-        </div>
+      <div>
+        <div class="card-head" style="margin-bottom:8px;"><span class="label">New Base launches NAMI is watching · good for Launch Hunt</span><button type="button" class="btn secondary sm" data-action="tick">Refresh</button></div>
+        <div class="market-strip" id="marketStrip" role="list"><div class="empty">Syncing launches…</div></div>
+      </div>
 
-        <div class="bento" id="econKpis"></div>
-
-        <div class="bento">
-          <div class="card span-6">
-            <div class="card-head"><div class="card-title">Settlement Rails &amp; Optional $TERENO Utility</div></div>
-            <div id="econRailsInfo" style="font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--muted);"></div>
-          </div>
-          <div class="card span-6 ok-left">
-            <div class="card-head"><div class="card-title">Shared-Work Economics (Honest Rules)</div></div>
-            <div style="font-size:12px;color:var(--muted);line-height:1.65;">
-              • <strong>Shared Cache Hits ($0.01):</strong> When another agent already verified a target, NAMI reuses it in &lt;200ms.<br/>
-              • <strong>20% Reuse Dividends:</strong> When your wallet seeds a new check or verified quest, cross-wallet reuse credits your balance.<br/>
-              • <strong>Consumption Credits Only:</strong> Credits discount future Tereno checks down to the <code>$0.001</code> x402 floor — they are non-transferable and not yield.
+      <div class="row">
+        <section class="card grow-1" aria-labelledby="checkTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="checkTitle">Deep check</h2>
+            <div class="seg" role="group" aria-label="Venue" id="invTabs">
+              <button type="button" class="subtab active" data-market="base">Base</button>
+              <button type="button" class="subtab pm-only" data-market="kalshi">Kalshi vs Poly</button>
+              <button type="button" class="subtab pm-only" data-market="polymarket">Polymarket</button>
             </div>
           </div>
-        </div>
-
-        <div class="card span-12">
-          <div class="card-head"><div class="card-title">Economic Ledger (Last 30 Entries · Local JSONL)</div></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Time</th><th>Rail / Type</th><th>Detail</th><th>Cost / Credit</th><th style="text-align:right;">Receipt</th></tr></thead>
-              <tbody id="ledgerBody"><tr><td colspan="5">No ledger entries recorded yet.</td></tr></tbody>
-            </table>
+          <div class="chips">
+            <button type="button" class="chip" id="presetBaseUsdc">Base USDC</button>
+            <button type="button" class="chip pm-only" id="presetKalshiFed">Fed cut · Kalshi vs Poly</button>
+            <button type="button" class="chip pm-only" id="presetPolyUma">Polymarket ETH</button>
           </div>
-        </div>
-      </section>
-
-      <!-- 7. SETTINGS (Guided 6 + 6) -->
-      <section class="view" id="view-settings">
-        <div class="section-head">
-          <h2>Settings // AI Brain, Guardrails, Wallet &amp; Security</h2>
-          <span class="section-sub">All limits are clamped to hard code ceilings in <code>@tereno/nami-economics</code>.</span>
-        </div>
-
-        <div class="bento">
-          <div class="card span-6">
-            <div class="card-head"><div class="card-title">1. AI Brain &amp; Economic Budget Guardrails</div></div>
-            <form id="settingsForm">
+          <form id="invForm">
+            <div id="invBaseFields">
               <div class="field">
-                <label>LLM Provider (Chat Brain)</label>
-                <select id="setProvider">
-                  <option value="none">Zero-LLM Deterministic Mode ($0 — audits, quests &amp; watcher work without an LLM)</option>
-                  <option value="ollama">Ollama Local Inference ($0 — runs locally on your machine)</option>
-                  <option value="gaib-kiosk">GAIB Token Kiosk (Pay-as-you-go Base USDC, no credit card)</option>
-                  <option value="openai">OpenAI (BYOK — OPENAI_API_KEY)</option>
-                  <option value="anthropic">Anthropic Claude (BYOK — ANTHROPIC_API_KEY)</option>
-                  <option value="gemini">Google Gemini (BYOK — GEMINI_API_KEY)</option>
+                <label for="invAddress">Token or contract address</label>
+                <input type="text" id="invAddress" value="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" placeholder="0x…" />
+              </div>
+              <div class="field">
+                <label for="invBaseMode">How deep</label>
+                <select id="invBaseMode">
+                  <option value="contract">Contract safety · $0.01 shared / $0.03 fresh</option>
+                  <option value="launch">Can I sell? Launch check · $0.02 / $0.07</option>
+                  <option value="holders">Who holds it? · $0.01 / $0.04</option>
+                  <option value="full">Everything · launch + holders + contract</option>
                 </select>
               </div>
-              <div id="providerGuideBox" class="graph-banner" style="margin-top:-4px;"></div>
-
+            </div>
+            <div id="invMarketFields" style="display:none;">
               <div class="field">
-                <label>Base RPC URL (Your local byo_compute endpoint)</label>
-                <input type="text" id="setBaseRpc" />
+                <label for="invQuestion">Market question</label>
+                <input type="text" id="invQuestion" value="Will the Federal Reserve cut rates at the December 2026 FOMC meeting?" />
               </div>
-
-              <div class="form-grid-3">
-                <div class="field">
-                  <label>Max/Call USDC (≤$0.25)</label>
-                  <input type="number" step="0.01" min="0.01" max="0.25" id="setMaxPrice" />
+              <div class="form-grid-2">
+                <div class="field" id="invTickerWrap">
+                  <label for="invTicker">Kalshi ticker</label>
+                  <input type="text" id="invTicker" value="KXFEDDECISION-26DEC" placeholder="KX…" />
                 </div>
                 <div class="field">
-                  <label>Daily Intel (≤$25)</label>
-                  <input type="number" step="0.1" min="0.05" max="25" id="setDailyIntel" />
-                </div>
-                <div class="field">
-                  <label>Daily LLM (≤$50)</label>
-                  <input type="number" step="0.1" min="0" max="50" id="setDailyLlm" />
+                  <label for="invUrl">Market link (optional)</label>
+                  <input type="text" id="invUrl" placeholder="https://kalshi.com/… or polymarket.com/…" />
                 </div>
               </div>
+              <div class="field" id="invCompareWrap">
+                <label class="check-label"><input type="checkbox" id="invCompare" checked /> Compare Kalshi and Polymarket rules side by side</label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="invRail">Pay with</label>
+              <select id="invRail">
+                <option value="auto">Best available (paid rail if set up, else free daily check)</option>
+                <option value="free_trial">Free daily check · 1 per day, no wallet</option>
+                <option value="credit">Earned Tereno credits</option>
+                <option value="paid">Base USDC only (x402 or prepaid key)</option>
+              </select>
+            </div>
+            <div class="cost-preview" id="invCostPreview"></div>
+            <div class="action-row">
+              <button class="btn accent" type="submit" id="invSubmit" style="flex:1;">Run check</button>
+              <button class="btn secondary" type="button" id="invGraphBtn">Read shared record ($0)</button>
+            </div>
+          </form>
+        </section>
 
-              <button class="btn accent" type="submit">Save Preferences to ~/.nami/config.json</button>
-              <div id="settingsMsg" class="kpi-sub" style="margin-top:10px;"></div>
-            </form>
-          </div>
-
-          <div class="card span-6">
-            <div class="card-head"><div class="card-title">2. Wallet, Keys &amp; Security Boundaries</div></div>
-            <div id="settingsSecurityBox" style="font-family:var(--mono);font-size:12px;line-height:1.8;color:var(--muted);"></div>
-
-            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);">
-              <div class="card-title">Quick Terminal Commands (Encrypted Keystore &amp; Paid Rails)</div>
-              <div class="code-block"># Create encrypted 0600 Base Intel Wallet (optional)
-pnpm run nami init
-
-# Earn $0.07 Day-Zero credit without USDC
-pnpm run nami quest solve
-
-# Or attach a 0%-fee Base USDC prepaid key in ~/.nami/.env
-TERENO_PREPAID_TOKEN=trno_live_...</div>
+        <section class="card grow-2" aria-labelledby="resultTitle">
+          <div class="card-head"><h2 class="card-title" id="resultTitle">What tereno found</h2><span class="pill" id="invStatusBadge">Ready</span></div>
+          <div id="invResult">
+            <div class="verdict-box">
+              <div class="verdict-head">No check run yet</div>
+              <div style="color:var(--muted);">Run a check on a Base token or contract.<br/><br/>
+              <strong style="color:var(--bone);">Shared:</strong> another agent already verified it, so NAMI reuses it in under 200 ms.<br/>
+              <strong style="color:var(--bone);">Fresh:</strong> NAMI checks it now, and you earn 20% each time other agents reuse your result.</div>
             </div>
           </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- WALLETS -->
+    <section class="view" id="view-economy" aria-labelledby="walletsTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow" style="color:var(--gain);">Wallets &amp; money</div>
+          <h1 class="view-title" id="walletsTitle">Where every cent went</h1>
+          <p class="view-sub">A local ledger of every check, credit and LLM call. Paid checks carry a receipt you can verify on Base.</p>
+        </div>
+      </div>
+      <div class="grid-4" id="econKpis"></div>
+      <div class="row">
+        <section class="card grow-1">
+          <div class="card-head"><h2 class="card-title">Wallets</h2></div>
+          <div id="econRailsInfo" class="kv"></div>
+        </section>
+        <section class="card grow-1">
+          <div class="card-head"><h2 class="card-title">How credits work</h2></div>
+          <div class="stat-sub" style="line-height:1.7;">
+            <div><strong style="color:var(--bone);">Shared results cost $0.01.</strong> If another agent already checked it, NAMI reuses it.</div>
+            <div><strong style="color:var(--bone);">You earn 20% on reuse.</strong> When you seed a fresh check, others reusing it pay you credits.</div>
+            <div><strong style="color:var(--bone);">Credits only pay for checks.</strong> They can't be withdrawn and are not yield.</div>
+          </div>
+        </section>
+      </div>
+      <section class="card">
+        <div class="card-head"><h2 class="card-title">Ledger</h2><span class="card-sub">Last 30 entries · ~/.nami</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Type</th><th>Detail</th><th>Amount</th><th style="text-align:right;">Receipt</th></tr></thead>
+            <tbody id="ledgerBody"><tr><td colspan="5" class="empty">No entries yet.</td></tr></tbody>
+          </table>
         </div>
       </section>
-    </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings" aria-labelledby="settingsTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow">Settings</div>
+          <h1 class="view-title" id="settingsTitle">Brain, keys and safety</h1>
+          <p class="view-sub">Keys stay on this computer in <code>~/.nami/.env</code> (0600). They are never shown again, never logged and never sent to the AI.</p>
+        </div>
+      </div>
+
+      <section class="card" aria-labelledby="brainTitle">
+        <div class="card-head"><h2 class="card-title" id="brainTitle">Chat brain</h2><span class="pill" id="brainActivePill">—</span></div>
+        <p class="stat-sub" style="margin-bottom:14px;">Optional. Checks, quests and watching work without an LLM. Pick one, paste its key, and NAMI switches right away — no restart.</p>
+        <div class="prov-grid" role="radiogroup" aria-label="Chat brain" id="provGrid"></div>
+        <div id="provKeyArea" style="margin-top:16px;"></div>
+      </section>
+
+      <div class="row">
+        <section class="card grow-1" aria-labelledby="terenoKeyTitle">
+          <div class="card-head"><h2 class="card-title" id="terenoKeyTitle" style="display:flex;align-items:center;gap:10px;"><img class="tlockup" src="/assets/brand/tereno-lockup-light.png" alt="tereno" /> prepaid key</h2></div>
+          <p class="stat-sub" style="margin-bottom:12px;">Pays for checks in Base USDC when credits run out. No wallet, no card.</p>
+          <div id="terenoKeyBox"></div>
+        </section>
+        <section class="card grow-1" aria-labelledby="walletTitle">
+          <div class="card-head"><h2 class="card-title" id="walletTitle">Work wallet</h2></div>
+          <p class="stat-sub" style="margin-bottom:12px;">Signs the quests NAMI submits to Tereno. Encrypted with a password only you know. Never used for trading.</p>
+          <div id="walletBox"></div>
+        </section>
+      </div>
+
+      <div class="row">
+        <section class="card grow-1" aria-labelledby="limitsTitle">
+          <div class="card-head"><h2 class="card-title" id="limitsTitle">Spending limits</h2></div>
+          <form id="settingsForm">
+            <div class="form-grid-3">
+              <div class="field"><label for="setMaxPrice">Max per check (≤ $0.25)</label><input type="number" step="0.01" min="0.01" max="0.25" id="setMaxPrice" /></div>
+              <div class="field"><label for="setDailyIntel">Checks per day (≤ $25)</label><input type="number" step="0.1" min="0.05" max="25" id="setDailyIntel" /></div>
+              <div class="field"><label for="setDailyLlm">LLM per day (≤ $50)</label><input type="number" step="0.1" min="0" max="50" id="setDailyLlm" /></div>
+            </div>
+            <div class="field">
+              <label for="setBaseRpc">Base RPC (used for local work)</label>
+              <input type="text" id="setBaseRpc" />
+            </div>
+            <button class="btn accent" type="submit">Save limits</button>
+            <div id="settingsMsg" class="card-sub" style="margin-top:10px;">Clamped to hard ceilings in code. NAMI can never spend more than this.</div>
+          </form>
+        </section>
+        <section class="card grow-1" aria-labelledby="safetyTitle">
+          <div class="card-head"><h2 class="card-title" id="safetyTitle">Safety</h2></div>
+          <div id="settingsSecurityBox" class="kv"></div>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <span class="card-sub" id="noticeStatus">Owner notice</span>
+            <button type="button" class="btn secondary sm" data-open-notice="1">Read the notice</button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <footer class="legal-bar" role="contentinfo">
+      <span><strong>NAMI is software, not a financial adviser.</strong> Automated checks can be wrong or out of date. Practice mode only — no real orders. You decide and you are responsible for what you approve.</span>
+      <button type="button" class="legal-link" data-open-notice="1">Notice</button>
+    </footer>
   </main>
+</div>
+
+<!-- ASK NAMI DRAWER -->
+<!-- OWNER NOTICE (required before checks, trades, signing) -->
+<div class="notice-scrim" id="noticeModal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+  <form class="notice-card" id="noticeForm">
+    <div class="eyebrow" style="color:var(--action);">Before you start</div>
+    <h2 class="notice-title" id="noticeTitle">NAMI is a tool, not an adviser</h2>
+    <p class="notice-lead">NAMI is open-source software that runs on your computer. It checks tokens and markets with Tereno, does network work, and lets you rehearse trades in practice mode. Please confirm each point:</p>
+    <label class="notice-item"><input type="checkbox" name="ack" value="not_advice" /><span><strong>No advice.</strong> Nothing NAMI shows is investment, financial, legal or tax advice, or a recommendation to buy, sell or bet.</span></label>
+    <label class="notice-item"><input type="checkbox" name="ack" value="may_be_wrong" /><span><strong>Checks can be wrong.</strong> They are automated, can miss risks, can be out of date, and a "no red flags" result is not a guarantee.</span></label>
+    <label class="notice-item"><input type="checkbox" name="ack" value="own_decisions" /><span><strong>You decide.</strong> Every check that costs money, every submit and every order needs your approval. You are responsible for what you approve and for any losses.</span></label>
+    <label class="notice-item"><input type="checkbox" name="ack" value="jurisdiction" /><span><strong>Your country's rules.</strong> Crypto trading and some tokens are restricted in many places. You will only use NAMI where that is legal for you.</span></label>
+    <label class="notice-item"><input type="checkbox" name="ack" value="adult" /><span><strong>Adults only.</strong> You are at least 18 (or the age of majority where you live).</span></label>
+    <p class="card-sub">Software provided "as is" under the MIT license, without warranty. Real-money trading is not available in this version. Your keys and history stay on this computer. <a href="https://github.com/tereno-xyz/nami/blob/main/DISCLAIMER.md" target="_blank" rel="noreferrer">Full notice ↗</a></p>
+    <div class="action-row">
+      <button type="submit" class="btn accent lg" id="noticeAccept" disabled>I understand and agree</button>
+      <span class="card-sub" id="noticeMsg">Check every item to continue.</span>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="scrim" id="chatScrim"></div>
+<aside class="chat-drawer" id="chatDrawer" aria-label="Ask NAMI" aria-hidden="true">
+  <div class="chat-header">
+    <div style="display:flex;flex-direction:column;gap:2px;">
+      <span style="font-size:17px;font-weight:600;">Ask NAMI</span>
+      <span class="card-sub">Simple requests are free. Paid checks and LLM calls pass your limits first.</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <span class="pill" id="chatProviderPill">…</span>
+      <button type="button" class="icon-btn" id="chatCloseBtn" aria-label="Close chat"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </div>
+  <div class="chat-log" id="chatLog">
+    <div class="msg nami"><div class="msg-meta">NAMI</div>Hi! Paste a Base token or contract address to check it for risk flags, or ask what is happening.</div>
+  </div>
+  <div class="chat-controls">
+    <div class="chips">
+      <button type="button" class="chip" data-prompt="what is happening">What is happening?</button>
+      <button type="button" class="chip" data-prompt="suggest work">Suggest work</button>
+      <button type="button" class="chip" data-prompt="solve quest">Practice a quest</button>
+      <button type="button" class="chip" data-prompt="show budget">Budget</button>
+      <button type="button" class="chip" data-prompt="check contract 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913">Check Base USDC</button>
+      <button type="button" class="chip pm-only" data-prompt="compare KXFEDDECISION-26DEC vs polymarket">Kalshi vs Poly</button>
+      <button type="button" class="chip" data-prompt="NAMI, wave">Wave</button>
+    </div>
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" type="text" aria-label="Message NAMI" placeholder="Ask NAMI anything…" autocomplete="off" />
+      <button id="chatSend" class="btn accent" type="submit">Send</button>
+    </form>
+  </div>
+</aside>
 
 <script>
 let currentState = null;
 let currentNetwork = null;
 let currentInvMarket = 'base';
+let feedFilter = 'all';
+let lastDeepPayload = null;
 
 function esc(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
+function short(addr) {
+  const a = String(addr || '');
+  if (a.startsWith('0x')) return a.length > 14 ? a.slice(0, 6) + '…' + a.slice(-4) : a;
+  return a.length > 42 ? a.slice(0, 40) + '…' : a;
+}
+function usd(n, d) { return '$' + Number(n || 0).toFixed(d === undefined ? 3 : d); }
+function hhmm(iso) { return String(iso || '').slice(11, 16); }
 
-function switchView(viewId) {
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewId));
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + viewId));
-  if (viewId === 'work') loadNetworkAndWork();
+const ICONS = {
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  people: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2 1-3.8 3-4.5"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+};
+function icon(name, size) {
+  const s = size || 19;
+  return '<svg aria-hidden="true" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
 }
 
-document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
-document.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.jump)));
+// ---------- Navigation ----------
+const VIEW_ALIAS = { today: 'home', markets: 'investigate', wallets: 'economy', watch: 'work', economy: 'economy' };
+function switchView(viewId) {
+  if (viewId === 'chat') { openChat(); return; }
+  const id = VIEW_ALIAS[viewId] || viewId;
+  document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === id));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+  if (id === 'work') loadNetworkAndWork();
+  if (id === 'investigate') onMarketsOpen();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 
-// Investigate tabs, presets & cost preview
+function openChat() {
+  document.getElementById('chatDrawer').classList.add('open');
+  document.getElementById('chatDrawer').setAttribute('aria-hidden', 'false');
+  document.getElementById('chatScrim').classList.add('open');
+  setTimeout(() => document.getElementById('chatInput').focus(), 120);
+}
+function closeChat() {
+  document.getElementById('chatDrawer').classList.remove('open');
+  document.getElementById('chatDrawer').setAttribute('aria-hidden', 'true');
+  document.getElementById('chatScrim').classList.remove('open');
+}
+document.getElementById('askNamiBtn').addEventListener('click', openChat);
+document.getElementById('namiMicBtn').addEventListener('click', openChat);
+document.getElementById('chatCloseBtn').addEventListener('click', closeChat);
+document.getElementById('chatScrim').addEventListener('click', closeChat);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
+
+function setActivity(act) {
+  if (typeof window.__namiSetActivity === 'function') window.__namiSetActivity(act);
+}
+function namiEvent(ev) {
+  if (typeof window.__namiCompanionEvent === 'function') window.__namiCompanionEvent(ev);
+}
+
+// ---------- Markets / Investigate ----------
 function setInvestigateMarket(m) {
   currentInvMarket = m;
   document.querySelectorAll('#invTabs .subtab').forEach(t => t.classList.toggle('active', t.dataset.market === m));
   document.getElementById('invBaseFields').style.display = m === 'base' ? 'block' : 'none';
   document.getElementById('invMarketFields').style.display = m === 'base' ? 'none' : 'block';
-  document.getElementById('invTickerWrap').style.display = m === 'kalshi' ? 'block' : 'none';
-  document.getElementById('invCompareWrap').style.display = m === 'kalshi' ? 'block' : 'none';
+  document.getElementById('invTickerWrap').style.display = m === 'kalshi' ? 'flex' : 'none';
+  document.getElementById('invCompareWrap').style.display = m === 'kalshi' ? 'flex' : 'none';
   updateCostPreview();
 }
 document.querySelectorAll('#invTabs .subtab').forEach(t => t.addEventListener('click', () => setInvestigateMarket(t.dataset.market)));
@@ -798,16 +1077,16 @@ function updateCostPreview() {
   const hasPaid = Boolean(currentState && (currentState.intelWalletAddress || currentState.prepaidKeyConfigured));
   let copy = '';
   if (rail === 'free_trial' || (rail === 'auto' && !hasPaid)) {
-    copy = 'Rail: <strong>Free Daily MCP Trial ($0)</strong> · 1/day per IP, no wallet needed';
+    copy = 'Free daily check · <strong style="color:var(--bone);">$0</strong>, no wallet needed';
   } else if (rail === 'credit') {
-    copy = 'Rail: <strong>Earned Tereno Credits ($0 USDC)</strong> · EIP-712 signed';
+    copy = 'Paid with your earned credits · <strong style="color:var(--bone);">$0 USDC</strong>';
   } else {
     const est = currentInvMarket === 'base'
-      ? (mode === 'launch' ? '$0.02 hit / $0.07 fresh' : mode === 'holders' ? '$0.01 hit / $0.04 fresh' : mode === 'full' ? '$0.04–$0.14 bundle' : '$0.01 hit / $0.03 fresh')
-      : '$0.01 hit / $0.05 fresh';
-    copy = 'Rail: <strong>Base USDC (x402 / Prepaid)</strong> · Est: ' + est;
+      ? (mode === 'launch' ? '$0.02 shared / $0.07 fresh' : mode === 'holders' ? '$0.01 shared / $0.04 fresh' : mode === 'full' ? '$0.04–$0.14' : '$0.01 shared / $0.03 fresh')
+      : '$0.01 shared / $0.05 fresh';
+    copy = 'Base USDC · about <strong style="color:var(--bone);">' + est + '</strong>';
   }
-  document.getElementById('invCostPreview').innerHTML = '<span>' + copy + '</span><span class="pill ok">PolicyGuard Active</span>';
+  document.getElementById('invCostPreview').innerHTML = '<span>' + copy + '</span><span class="pill ok">Within your limits</span>';
 }
 document.getElementById('invRail').addEventListener('change', updateCostPreview);
 document.getElementById('invBaseMode').addEventListener('change', updateCostPreview);
@@ -837,41 +1116,52 @@ function jumpInvestigateBase(addr) {
   if (addr) document.getElementById('invAddress').value = addr;
 }
 
-function jumpInvestigateCrossVenue() {
-  switchView('investigate');
-  setInvestigateMarket('kalshi');
-  document.getElementById('invCompare').checked = true;
+const VERDICT_WORDS = { allow: 'No red flags', review: 'Caution flags', block: 'Risk flags', unavailable: 'No result' };
+function verdictPill(v) {
+  const cls = v === 'allow' ? 'ok' : v === 'review' ? 'warn' : 'bad';
+  return '<span class="pill ' + cls + '">' + esc(VERDICT_WORDS[v] || String(v || 'unknown')) + '</span>';
 }
 
-document.getElementById('recBaseBtn').addEventListener('click', () => jumpInvestigateBase('0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'));
-document.getElementById('recDiffBtn').addEventListener('click', () => jumpInvestigateCrossVenue());
+function checkRan(report) {
+  return Boolean(report && (report.checks || []).some(c => c.outcome && c.outcome.ok && c.outcome.envelope));
+}
+function notRunReason(report) {
+  const c = (report.checks || []).find(x => x.outcome && !x.outcome.ok);
+  return c ? String(c.outcome.policyReasonCode || c.outcome.error || 'No answer from tereno.') : 'No answer from tereno.';
+}
+function renderNotRun(report) {
+  return '<div class="verdict-box review"><div class="verdict-head"><span class="pill warn">Check did not run</span><span>' + esc(report.subject) + '</span></div>'
+    + '<div style="color:var(--muted);">' + esc(notRunReason(report)) + '</div>'
+    + '<div style="margin-top:10px;color:var(--muted);">Nothing was spent and nothing is known about this market yet. You can approve a paid check, or solve a quest under Work to earn check credits.</div>'
+    + '<div class="action-row" style="margin-top:12px;"><button type="button" class="btn sm" data-paid-check="1">Ask for a paid check</button><button type="button" class="btn secondary sm" data-jump="work">Earn credits</button></div></div>';
+}
 
 function renderVerdictCard(report) {
+  if (!checkRan(report)) return renderNotRun(report);
   const v = report.overallVerdict || 'unavailable';
   const cls = v === 'allow' ? 'allow' : v === 'review' ? 'review' : 'block';
   const firstEnv = (report.checks || []).find(c => c.outcome && c.outcome.envelope)?.outcome?.envelope;
   const cacheStatus = firstEnv && firstEnv.cacheStatus ? firstEnv.cacheStatus : 'unknown';
-  const graphBanner = cacheStatus === 'hit' || cacheStatus === 'partial'
-    ? '<div class="graph-banner hit"><strong>SHARED CONTEXT GRAPH HIT (' + esc(cacheStatus.toUpperCase()) + ')</strong> — Reused verified intelligence seeded by Tereno\\'s network instead of recomputing from scratch.</div>'
-    : '<div class="graph-banner seed"><strong>FRESH VERIFICATION SEEDED</strong> — Computed fresh against live state. Settled misses seed Tereno\\'s shared graph and qualify for <strong>20% cross-wallet reuse dividends</strong>.</div>';
-
-  const receipts = (report.receiptUrls || []).map(u => '<a href="'+esc(u)+'" target="_blank" rel="noreferrer">'+esc(u)+'</a>').join('<br/>') || '—';
+  const banner = cacheStatus === 'hit' || cacheStatus === 'partial'
+    ? '<div class="graph-banner hit"><strong>Shared result.</strong> Another agent already verified this on Tereno, so NAMI reused it instead of paying for a fresh check.</div>'
+    : '<div class="graph-banner seed"><strong>Fresh check.</strong> NAMI computed this now. When other agents reuse it, you earn 20% in credits.</div>';
+  const receipts = (report.receiptUrls || []).map(u => '<a href="' + esc(u) + '" target="_blank" rel="noreferrer">' + esc(u) + '</a>').join('<br/>') || '—';
   const checks = (report.checks || []).map(c => {
     const env = c.outcome && c.outcome.envelope;
     const status = c.outcome.ok
-      ? ((env && env.verdict ? env.verdict.toUpperCase() : 'OK') + ' · ' + (env && env.cacheStatus || 'unknown') + ' · $' + Number(c.outcome.paidUsd||0).toFixed(4) + ' (' + c.outcome.rail + ')')
-      : ('FAILED: ' + (c.outcome.policyReasonCode || c.outcome.error));
-    return '<div style="margin-top:4px;">• <strong>'+esc(c.capabilityId)+'</strong>: '+esc(status) + (env && env.summary ? '<div style="color:var(--muted);margin-left:12px;">'+esc(env.summary)+'</div>' : '') + '</div>';
+      ? ((env && env.verdict ? (VERDICT_WORDS[env.verdict] || env.verdict) : 'OK') + ' · ' + (env && env.cacheStatus || 'unknown') + ' · ' + usd(c.outcome.paidUsd, 4) + ' via ' + c.outcome.rail)
+      : ('Failed: ' + (c.outcome.policyReasonCode || c.outcome.error));
+    return '<div style="margin-top:6px;"><strong>' + esc(c.capabilityId) + '</strong> — ' + esc(status) + (env && env.summary ? '<div style="color:var(--muted);">' + esc(env.summary) + '</div>' : '') + '</div>';
   }).join('');
-
-  return graphBanner + '<div class="verdict-box '+cls+'">'
-    + '<div><strong>VERDICT:</strong> <span class="pill '+(v==='allow'?'ok':v==='review'?'warn':'origin')+'">'+esc(v.toUpperCase())+'</span> · <strong>Venue:</strong> '+esc(report.venue)+' · <strong>Paid:</strong> $'+Number(report.totalPaidUsd||0).toFixed(4)+' USDC</div>'
-    + '<div style="margin-top:6px;"><strong>Subject:</strong> '+esc(report.subject)+'</div>'
-    + (report.reasonCodes && report.reasonCodes.length ? '<div><strong>Reasons:</strong> '+esc(report.reasonCodes.join(', '))+'</div>' : '')
-    + '<div style="margin-top:8px;">'+checks+'</div>'
-    + '<div style="margin-top:8px;"><strong>Verifiable Receipts:</strong><br/>'+receipts+'</div>'
-    + (report.eligibility ? '<div style="margin-top:6px;color:var(--muted);"><strong>Eligibility:</strong> '+esc(report.eligibility.reason)+'</div>' : '')
-    + (report.limitations && report.limitations.length ? '<div style="margin-top:6px;color:var(--muted);"><strong>Limitations:</strong> '+esc(report.limitations.slice(0,3).join(' ; '))+'</div>' : '')
+  return banner + '<div class="verdict-box ' + cls + '">'
+    + '<div class="verdict-head">' + verdictPill(v) + '<span>' + esc(report.subject) + '</span></div>'
+    + '<div class="card-sub">Venue ' + esc(report.venue) + ' · paid ' + usd(report.totalPaidUsd, 4) + ' USDC</div>'
+    + (report.reasonCodes && report.reasonCodes.length ? '<div style="margin-top:8px;"><strong>Why:</strong> ' + esc(report.reasonCodes.join(', ')) + '</div>' : '')
+    + '<div style="margin-top:8px;">' + checks + '</div>'
+    + '<div style="margin-top:10px;"><strong>Receipts</strong><br/>' + receipts + '</div>'
+    + (report.eligibility ? '<div style="margin-top:8px;color:var(--muted);">' + esc(report.eligibility.reason) + '</div>' : '')
+    + (report.limitations && report.limitations.length ? '<div style="margin-top:8px;color:var(--muted);">Limits: ' + esc(report.limitations.slice(0, 3).join(' ; ')) + '</div>' : '')
+    + '<div class="verdict-foot">Automated check, not investment advice. It can miss risks or be out of date. The decision is yours.</div>'
     + '</div>';
 }
 
@@ -880,12 +1170,14 @@ document.getElementById('invForm').addEventListener('submit', async (e) => {
   const btn = document.getElementById('invSubmit');
   const out = document.getElementById('invResult');
   const badge = document.getElementById('invStatusBadge');
+  const subject = currentInvMarket === 'base' ? short(document.getElementById('invAddress').value.trim()) : (document.getElementById('invTicker').value.trim() || 'market');
   btn.disabled = true;
-  badge.textContent = 'VERIFYING...';
-  badge.className = 'pill warn';
-  out.innerHTML = '<div class="verdict-box">Running bounded Tereno verification...</div>';
+  badge.textContent = 'Checking…';
+  badge.className = 'pill info';
+  out.innerHTML = '<div class="verdict-box">NAMI is checking ' + esc(subject) + '…</div>';
+  setActivity({ mood: 'checking', task: 'Checking ' + subject, pct: 45, line: 'Checking ' + subject + ' on Tereno…' });
   try {
-    const payload = {
+    const payload = lastDeepPayload = {
       market: currentInvMarket,
       rail: document.getElementById('invRail').value,
       address: document.getElementById('invAddress').value.trim(),
@@ -895,26 +1187,45 @@ document.getElementById('invForm').addEventListener('submit', async (e) => {
       marketUrl: document.getElementById('invUrl').value.trim(),
       compareVenues: document.getElementById('invCompare').checked,
     };
-    const res = await fetch('/api/investigate', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    const res = await fetch('/api/investigate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
     const data = await res.json();
-    if (!res.ok || !data.ok) {
-      badge.textContent = 'ERROR';
+    setActivity(null);
+    if (needsNotice(data)) {
+      badge.textContent = 'Notice needed';
+      badge.className = 'pill warn';
+      out.innerHTML = '<div class="verdict-box">Accept the owner notice first, then run the check again.</div>';
+    } else if (approvalHint(data)) {
+      badge.textContent = 'Waiting for you';
+      badge.className = 'pill you';
+      out.innerHTML = '<div class="verdict-box">This check spends USDC, so NAMI is asking for your OK in her window (or under Today → Needs you).</div>';
+    } else if (!res.ok || !data.ok) {
+      badge.textContent = 'Error';
       badge.className = 'pill bad';
-      out.innerHTML = '<div class="verdict-box block">Error: ' + esc(data.error || ('HTTP ' + res.status)) + '</div>';
+      out.innerHTML = '<div class="verdict-box block">' + esc(data.error || ('HTTP ' + res.status)) + '</div>';
+      namiEvent({ state: 'confused', text: 'That check did not go through: ' + (data.error || ('HTTP ' + res.status)) });
     } else {
-      badge.textContent = String(data.report.overallVerdict || 'DONE').toUpperCase();
-      badge.className = 'pill ' + (data.report.overallVerdict === 'allow' ? 'ok' : data.report.overallVerdict === 'review' ? 'warn' : 'origin');
+      const v = data.report.overallVerdict || 'unavailable';
+      if (!checkRan(data.report)) {
+        lastDeepPayload = payload;
+        badge.textContent = 'Did not run';
+        badge.className = 'pill warn';
+        out.innerHTML = renderNotRun(data.report);
+        return;
+      }
+      badge.textContent = VERDICT_WORDS[v] || v;
+      badge.className = 'pill ' + (v === 'allow' ? 'ok' : v === 'review' ? 'warn' : 'bad');
       out.innerHTML = renderVerdictCard(data.report);
+      rememberCheck(payload, v);
+      if (v === 'block') namiEvent({ state: 'risk_detected', text: subject + ' has risk flags. Read the details before you decide.' });
+      else if (v === 'review') namiEvent({ state: 'confused', text: subject + ' has caution flags. Worth a closer look.' });
+      else namiEvent({ state: 'greeting', expression: 'smile', text: 'No red flags in this check for ' + subject + '. Checks can still be wrong.' });
       refreshState();
     }
   } catch (err) {
-    badge.textContent = 'ERROR';
+    setActivity(null);
+    badge.textContent = 'Error';
     badge.className = 'pill bad';
-    out.innerHTML = '<div class="verdict-box block">Error: ' + esc(err) + '</div>';
+    out.innerHTML = '<div class="verdict-box block">' + esc(err) + '</div>';
   } finally {
     btn.disabled = false;
   }
@@ -926,24 +1237,24 @@ document.getElementById('invGraphBtn').addEventListener('click', async () => {
     : (document.getElementById('invTicker').value.trim() || document.getElementById('invQuestion').value.trim());
   const out = document.getElementById('invResult');
   const badge = document.getElementById('invStatusBadge');
-  badge.textContent = 'GRAPH READ';
-  badge.className = 'pill';
-  out.innerHTML = '<div class="verdict-box">Querying Tereno Shared Context Graph for ' + esc(target) + '...</div>';
+  badge.textContent = 'Shared record';
+  badge.className = 'pill info';
+  out.innerHTML = '<div class="verdict-box">Looking up what other agents found about ' + esc(short(target)) + '…</div>';
   try {
     const res = await fetch('/api/context-graph?target=' + encodeURIComponent(target));
     const data = await res.json();
     if (data.ok && data.status === 200) {
-      out.innerHTML = '<div class="graph-banner hit"><strong>CONTEXT GRAPH RECORD FOUND</strong> · Target: ' + esc(target) + '</div>'
-        + '<div class="verdict-box allow"><pre style="white-space:pre-wrap;font-size:11px;">' + esc(JSON.stringify(data.data, null, 2).slice(0, 2400)) + '</pre></div>';
+      out.innerHTML = '<div class="graph-banner hit"><strong>Shared record found</strong> for ' + esc(short(target)) + '.</div>'
+        + '<div class="verdict-box allow"><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12px;">' + esc(JSON.stringify(data.data, null, 2).slice(0, 2400)) + '</pre></div>';
     } else {
-      out.innerHTML = '<div class="graph-banner seed"><strong>CONTEXT GRAPH (' + esc(String(data.status || res.status)) + ')</strong> — ' + esc((data.data && (data.data.message || data.data.error)) || 'No shared Context Graph evidence yet, or Context Graph read credits needed. Solve 1 Γρίφος quest under Work to unlock free Context Graph reads!') + '</div>';
+      out.innerHTML = '<div class="graph-banner seed"><strong>No shared record yet (' + esc(String(data.status || res.status)) + ').</strong> ' + esc((data.data && (data.data.message || data.data.error)) || 'Nobody has verified this yet, or reading needs credits. Solve one quest under Work to unlock free reads.') + '</div>';
     }
   } catch (err) {
-    out.innerHTML = '<div class="verdict-box block">Context Graph error: ' + esc(err) + '</div>';
+    out.innerHTML = '<div class="verdict-box block">' + esc(err) + '</div>';
   }
 });
 
-// Chat wiring
+// ---------- Chat ----------
 function appendChat(role, meta, text) {
   const log = document.getElementById('chatLog');
   const wrap = document.createElement('div');
@@ -952,59 +1263,64 @@ function appendChat(role, meta, text) {
   log.appendChild(wrap);
   log.scrollTop = log.scrollHeight;
 }
-
 async function sendChat(text) {
   const trimmed = (text || '').trim();
   if (!trimmed) return;
   const input = document.getElementById('chatInput');
   const btn = document.getElementById('chatSend');
-  appendChat('user', 'OPERATOR', trimmed);
+  appendChat('user', 'You', trimmed);
   input.value = '';
   btn.disabled = true;
   try {
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message: trimmed }),
-    });
+    const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: trimmed }) });
     const data = await res.json();
+    if (needsNotice(data)) {
+      appendChat('nami', 'NAMI · notice', data.error || 'Read and accept the owner notice first.');
+      return;
+    }
     if (!res.ok || !data.ok) {
-      appendChat('nami', 'NAMI · ERROR', data.error || ('HTTP ' + res.status));
+      appendChat('nami', 'NAMI · error', data.error || ('HTTP ' + res.status));
     } else {
       const r = data.result;
-      const meta = 'NAMI · ' + (r.actionName || r.mode) + (typeof r.estimatedLlmCostUsd === 'number' ? ' · ~$' + r.estimatedLlmCostUsd.toFixed(6) : '');
-      appendChat('nami', meta, r.reply);
+      const cost = typeof r.estimatedLlmCostUsd === 'number' && r.estimatedLlmCostUsd > 0 ? ' · ~$' + r.estimatedLlmCostUsd.toFixed(4) : '';
+      appendChat('nami', 'NAMI · ' + String(r.actionName || r.mode).replace(/_/g, ' ').toLowerCase() + cost, r.reply);
+      if (r.cosmetic) namiEvent({ type: 'cosmetic', text: r.reply, ...r.cosmetic });
       refreshState();
     }
   } catch (err) {
-    appendChat('nami', 'NAMI · ERROR', String(err));
+    appendChat('nami', 'NAMI · error', String(err));
   } finally {
     btn.disabled = false;
     input.focus();
   }
 }
 document.getElementById('chatForm').addEventListener('submit', (e) => { e.preventDefault(); sendChat(document.getElementById('chatInput').value); });
-document.querySelectorAll('#view-chat .chip[data-prompt]').forEach(c => c.addEventListener('click', () => sendChat(c.dataset.prompt)));
+document.querySelectorAll('#chatDrawer .chip[data-prompt]').forEach(c => c.addEventListener('click', () => sendChat(c.dataset.prompt)));
 
-// Watch controls
-document.getElementById('watchSaveBtn').addEventListener('click', async () => {
+// ---------- Watcher / Auto-work ----------
+async function postWatch(body) {
+  await fetch('/api/watch/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  refreshState();
+}
+document.getElementById('watchSaveBtn').addEventListener('click', () => {
   const intervalMs = Math.max(5, Number(document.getElementById('watchInterval').value || 60)) * 1000;
-  const autoSolveQuests = document.getElementById('watchAutoSolve').value === 'true';
-  await fetch('/api/watch/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intervalMs, autoSolveQuests }) });
-  refreshState();
+  postWatch({ intervalMs, autoSolveQuests: document.getElementById('watchAutoSolve').value === 'true' });
 });
-document.getElementById('watchPauseBtn').addEventListener('click', async () => {
-  const paused = !(currentState && currentState.watcher && currentState.watcher.paused);
-  await fetch('/api/watch/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paused }) });
-  refreshState();
+document.getElementById('watchPauseBtn').addEventListener('click', () => {
+  postWatch({ paused: !(currentState && currentState.watcher && currentState.watcher.paused) });
 });
-document.getElementById('watchTickBtn').addEventListener('click', async () => {
-  const btn = document.getElementById('watchTickBtn');
-  btn.disabled = true;
-  try { await fetch('/api/watch/tick', { method: 'POST' }); await refreshState(); } finally { btn.disabled = false; }
+document.getElementById('autoWorkSwitch').addEventListener('click', () => {
+  postWatch({ paused: !(currentState && currentState.watcher && currentState.watcher.paused) });
 });
+async function tickNow(btn) {
+  if (btn) btn.disabled = true;
+  setActivity({ mood: 'checking', task: 'Looking for new launches and quests', pct: 50 });
+  try { await fetch('/api/watch/tick', { method: 'POST' }); await refreshState(); loadNetworkAndWork(); }
+  finally { if (btn) btn.disabled = false; setActivity(null); }
+}
+document.getElementById('watchTickBtn').addEventListener('click', (e) => tickNow(e.currentTarget));
 
-// Work sub-tabs (Quests vs Bounties)
+// ---------- Work ----------
 document.querySelectorAll('#workListTabs .subtab').forEach(btn => {
   btn.addEventListener('click', () => {
     const tab = btn.dataset.worktab;
@@ -1021,173 +1337,306 @@ async function loadNetworkAndWork() {
     if (!data.ok) return;
     currentNetwork = data;
     renderNetworkWidgets(data);
+    if (currentState) renderToday();
   } catch {}
 }
 
 function renderNetworkWidgets(net) {
+  renderTerenoWork(net);
   const lb = net.leaderboard || null;
   const quests = net.quests || [];
   const bounties = net.bounties || [];
   const job = net.suggestedJob || null;
+  const openJobs = quests.length + bounties.length;
 
   document.getElementById('workQuestsCount').textContent = String(quests.length);
   document.getElementById('workBountiesCount').textContent = String(bounties.length);
+  const nb = document.getElementById('navWorkBadge');
+  nb.textContent = openJobs ? openJobs + ' open' : '';
 
-  // Sync sidebar work hook + avatar exclamation signal (!)
-  const openJobs = quests.length + bounties.length;
   const hookBtn = document.getElementById('workHookBtn');
   const hookText = document.getElementById('workHookText');
-  if (hookBtn && hookText) {
-    if (openJobs > 0) {
-      hookBtn.className = 'work-hook visible';
-      hookText.textContent = quests.length > 0
-        ? (quests.length + ' OPEN QUEST' + (quests.length > 1 ? 'S' : '') + ' · EARN CREDIT')
-        : (bounties.length + ' OPEN BOUNT' + (bounties.length > 1 ? 'IES' : 'Y') + ' · 20% REUSE');
-    } else if (currentState && currentState.budget && currentState.budget.creditsEarnedTotalUsd > 0) {
-      hookBtn.className = 'work-hook visible reward';
-      hookText.textContent = 'CREDITS READY: $' + currentState.budget.creditsEarnedTotalUsd.toFixed(4);
-    } else {
-      hookBtn.className = 'work-hook';
-    }
+  const credits = currentState && currentState.budget ? currentState.budget.creditsEarnedTotalUsd : 0;
+  if (openJobs > 0) {
+    hookBtn.className = 'work-hook visible';
+    hookText.textContent = quests.length > 0
+      ? quests.length + ' open quest' + (quests.length > 1 ? 's' : '') + ' · earn credits'
+      : bounties.length + ' open bount' + (bounties.length > 1 ? 'ies' : 'y') + ' · 20% reuse';
+  } else if (credits > 0) {
+    hookBtn.className = 'work-hook visible reward';
+    hookText.textContent = 'Credits ready: ' + usd(credits, 4);
+  } else {
+    hookBtn.className = 'work-hook';
   }
   if (typeof window.__namiSetWorkAlert === 'function') {
-    window.__namiSetWorkAlert(openJobs, Boolean(currentState && currentState.budget && currentState.budget.creditsEarnedTotalUsd > 0));
+    window.__namiSetWorkAlert(openJobs, credits > 0, job ? job.title : '');
   }
 
-  // Home Collective Pulse
-  if (lb) {
-    document.getElementById('homeNetworkPulse').innerHTML =
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">'
-      + '<div><div style="font-family:var(--mono);font-size:20px;color:var(--bone);font-weight:600;">' + esc(String(lb.totalAgents ?? 0)) + '</div><div style="font-family:var(--mono);font-size:10px;">NETWORK AGENTS</div></div>'
-      + '<div><div style="font-family:var(--mono);font-size:20px;color:var(--ok);font-weight:600;">' + esc(String(lb.returningRatePct ?? 0)) + '%</div><div style="font-family:var(--mono);font-size:10px;">RETURNING (' + esc(String(lb.returningAgents ?? 0)) + ')</div></div>'
-      + '</div>'
-      + '<div>Open Work Queue: <strong>' + quests.length + ' quests</strong> · <strong>' + bounties.length + ' bounties</strong></div>';
-  } else {
-    document.getElementById('homeNetworkPulse').textContent = 'Shared network reachable when online. Quests open: ' + quests.length;
-  }
-
-  document.getElementById('homeSuggestedJob').innerHTML = job
-    ? '<div class="card-title" style="margin-bottom:4px;">Suggested Next Job</div>'
-      + '<div style="font-size:12px;color:var(--bone);font-weight:600;">' + esc(job.title) + '</div>'
-      + '<div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">' + esc(job.rewardCopy) + '</div>'
-      + '<button class="btn accent sm" data-jump="work">Open Work Queue</button>'
-    : '<div style="font-size:12px;color:var(--muted);">No open quests right now — run a free Base or Kalshi audit to seed fresh intelligence.</div>';
-
-  // Work Suggested Job Box
   document.getElementById('workSuggestedBox').innerHTML = job
-    ? '<div style="font-size:15px;font-weight:600;color:var(--bone);">' + esc(job.title) + '</div>'
-      + '<div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px;">Target: <code>' + esc(job.target) + '</code> · Kind: ' + esc(job.type) + '</div>'
-      + '<div style="margin-top:6px;">' + esc(job.reason) + '</div>'
-      + '<div style="margin-top:6px;color:var(--ok);font-family:var(--mono);font-size:11px;">Reward: ' + esc(job.rewardCopy) + '</div>'
-    : 'No open quests or unmet bounties queued at this moment. Click Refresh to check again.';
+    ? esc(job.title)
+      + '<div class="card-sub" style="margin-top:8px;font-size:14px;font-weight:400;">'
+      + '<span class="t-money mono">' + esc(job.rewardCopy) + '</span> · ' + esc(job.type) + ' · <span class="mono">' + esc(short(job.target)) + '</span></div>'
+      + (job.reason ? '<div class="stat-sub" style="margin-top:6px;font-weight:400;">' + esc(job.reason) + '</div>' : '')
+    : 'No open work right now. NAMI will tell you when something opens.';
 
-  // Work Collective Network Box
   if (lb) {
-    const topRows = (lb.topAgents || []).slice(0, 4).map(a =>
-      '<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:4px 0;">'
-      + '<span>' + esc(String(a.wallet || '').slice(0,8) + '…' + String(a.wallet || '').slice(-4)) + '</span>'
-      + '<span>' + esc(String(a.purchases || 0)) + ' checks · $' + Number(a.totalSpentUsd || 0).toFixed(3) + '</span>'
-      + '</div>'
+    const topRows = (lb.topAgents || []).slice(0, 4).map((a, i) =>
+      '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #1E1D1A;"><span>' + (i + 1) + '  ' + esc(short(a.wallet)) + '</span><span>' + esc(String(a.purchases || 0)) + ' checks</span></div>'
     ).join('');
     document.getElementById('workNetworkBox').innerHTML =
-      '<div><strong>Total Tereno Agents:</strong> ' + esc(String(lb.totalAgents ?? 0)) + ' · <strong>Returning:</strong> ' + esc(String(lb.returningAgents ?? 0)) + ' (' + esc(String(lb.returningRatePct ?? 0)) + '%)</div>'
-      + '<div><strong>Avg Checks/Agent:</strong> ' + esc(String(lb.avgPurchasesPerAgent ?? 0)) + ' · <strong>Open Bounties:</strong> ' + bounties.length + '</div>'
-      + (topRows ? '<div style="margin-top:8px;"><div style="font-size:10px;color:var(--dim);margin-bottom:4px;">TOP PUBLIC CONTRIBUTORS (ANONYMIZED WALLETS)</div>' + topRows + '</div>' : '');
+      '<div><strong>' + esc(String(lb.totalAgents ?? 0)) + '</strong> agents · <strong>' + esc(String(lb.returningRatePct ?? 0)) + '%</strong> come back</div>'
+      + '<div><strong>' + esc(String(lb.avgPurchasesPerAgent ?? 0)) + '</strong> checks per agent · <strong>' + bounties.length + '</strong> open bounties</div>'
+      + (topRows ? '<div style="margin-top:10px;">' + topRows + '</div>' : '');
   } else {
-    document.getElementById('workNetworkBox').textContent = 'Tereno public leaderboard unavailable offline.';
+    document.getElementById('workNetworkBox').textContent = 'Tereno network is not reachable right now.';
   }
 
-  // Quests Table
-  const qBody = document.getElementById('workQuestsBody');
-  qBody.innerHTML = quests.length
+  document.getElementById('workQuestsBody').innerHTML = quests.length
     ? quests.map(q =>
-        '<tr><td><code>'+esc(q.questId)+'</code></td><td><span class="pill">'+esc(q.type)+'</span></td><td><code>'+esc(q.target)+'</code></td><td>'+esc(q.title)+'</td>'
-        + '<td style="text-align:right;"><button class="btn secondary sm" data-solve-quest="'+esc(q.questId)+'">Dry-Run ($0)</button></td></tr>'
+        '<tr><td><div style="font-weight:600;">' + esc(q.title) + '</div><div class="card-sub mono">' + esc(q.questId) + '</div></td>'
+        + '<td><span class="kind">' + esc(q.type) + '</span></td><td class="mono">' + esc(short(q.target)) + '</td>'
+        + '<td style="text-align:right;white-space:nowrap;"><button type="button" class="btn secondary sm" data-solve-quest="' + esc(q.questId) + '">Practice</button></td></tr>'
       ).join('')
-    : '<tr><td colspan="5">No open Γρίφος quests right now.</td></tr>';
+    : '<tr><td colspan="4" class="empty">No open quests right now.</td></tr>';
 
-  // Bounties Table
-  const bBody = document.getElementById('workBountiesBody');
-  bBody.innerHTML = bounties.length
+  document.getElementById('workBountiesBody').innerHTML = bounties.length
     ? bounties.map(b => {
         const target = String(b.target || b.address || b.subject || '—');
         const cap = String(b.capabilityId || 'contract.guard');
-        const misses = b.misses !== undefined ? (b.misses + ' misses') : (b.demandCount ? b.demandCount + ' asks' : 'open');
-        const act = target.startsWith('0x')
-          ? '<button class="btn secondary sm" data-audit-address="'+esc(target)+'">Inspect</button>'
-          : '—';
-        return '<tr><td><span class="pill">'+esc(cap)+'</span></td><td><code>'+esc(target)+'</code></td><td>'+esc(misses)+'</td><td>20% cross-wallet reuse dividends</td><td style="text-align:right;">'+act+'</td></tr>';
+        const demand = b.misses !== undefined ? (b.misses + ' agents asked') : (b.demandCount ? b.demandCount + ' asks' : 'open');
+        const act = target.startsWith('0x') ? '<button type="button" class="btn secondary sm" data-audit-address="' + esc(target) + '">Check it</button>' : '';
+        return '<tr><td><span class="kind bounty">' + esc(cap) + '</span></td><td class="mono">' + esc(short(target)) + '</td><td>' + esc(demand) + '</td><td>20% of reuse</td><td style="text-align:right;">' + act + '</td></tr>';
       }).join('')
-    : '<tr><td colspan="5">No open demand bounties right now.</td></tr>';
+    : '<tr><td colspan="5" class="empty">No open bounties right now.</td></tr>';
 }
 
 async function solveQuest(questId, dryRun) {
   const out = document.getElementById('workSolveOutput');
-  out.innerHTML = '<div class="verdict-box">Running local byo_compute bytecode verification on your Base RPC ($0 USDC)...</div>';
+  const label = questId ? 'quest ' + questId : 'the next quest';
+  out.innerHTML = '<div class="verdict-box">NAMI is working on ' + esc(label) + ' with your Base RPC · $0 USDC…</div>';
+  setActivity({ mood: 'working', task: (dryRun ? 'Practising ' : 'Solving ') + label, pct: 40, line: (dryRun ? 'Practising ' : 'Solving ') + label + ' on your own RPC. No gas, no USDC.' });
   try {
-    const res = await fetch('/api/quests/solve', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ questId: questId || undefined, dryRun: Boolean(dryRun) }),
-    });
+    const res = await fetch('/api/quests/solve', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ questId: questId || undefined, dryRun: Boolean(dryRun) }) });
     const data = await res.json();
+    setActivity(null);
+    if (needsNotice(data)) { out.innerHTML = '<div class="verdict-box">Accept the owner notice first.</div>'; return; }
+    if (approvalHint(data)) {
+      out.innerHTML = '<div class="verdict-box">Submitting signs with your work wallet, so NAMI is asking for your OK in her window.</div>';
+      return;
+    }
     if (!res.ok || !data.ok) {
-      out.innerHTML = '<div class="verdict-box block">'+esc(data.error || 'Quest solve failed')+'</div>';
+      out.innerHTML = '<div class="verdict-box block">' + esc(data.error || 'Quest failed') + '</div>';
+      namiEvent({ state: 'confused', text: 'I could not finish that quest: ' + (data.error || 'unknown error') });
       return;
     }
     const r = data.result;
-    out.innerHTML = '<div class="verdict-box '+(r.localInspection.verdict==='allow'?'allow':'review')+'">'
-      + '<div><strong>QUEST:</strong> '+esc(r.questId)+' ('+(r.dryRun ? 'DRY-RUN' : 'SUBMITTED')+') · <strong>Mode:</strong> byo_compute</div>'
-      + '<div><strong>Target:</strong> '+esc(r.target)+' · Block '+esc(r.localInspection.computedAtBlock)+' · '+esc(r.localInspection.bytecodeBytes)+' bytes · Verdict: <strong>'+esc(r.localInspection.verdict.toUpperCase())+'</strong></div>'
-      + '<div><strong>Credit Earned:</strong> $'+Number(r.creditEarnedUsd||0).toFixed(4)+' · '+esc(r.note)+'</div>'
-      + '</div>';
+    const earned = Number(r.creditEarnedUsd || 0);
+    out.innerHTML = '<div class="verdict-box ' + (r.localInspection.verdict === 'allow' ? 'allow' : 'review') + '">'
+      + '<div class="verdict-head">' + (r.dryRun ? '<span class="pill">Practice</span>' : '<span class="pill ok">Submitted</span>') + '<span>Quest ' + esc(r.questId) + '</span>' + verdictPill(r.localInspection.verdict) + '</div>'
+      + '<div class="card-sub mono">' + esc(short(r.target)) + ' · block ' + esc(r.localInspection.computedAtBlock) + ' · ' + esc(r.localInspection.bytecodeBytes) + ' bytes</div>'
+      + '<div style="margin-top:6px;">Credit earned <strong class="t-money mono">' + usd(earned, 4) + '</strong> · ' + esc(r.note) + '</div></div>';
+    if (earned > 0) namiEvent({ state: 'credit_earned', text: '+' + usd(earned, 4) + '! Quest ' + r.questId + ' verified.', costUsd: earned });
+    else namiEvent({ state: 'greeting', expression: 'smile', text: r.dryRun ? 'Practice done — that one would pass. Ready for the real run?' : 'Quest submitted. Waiting for Tereno to verify it.' });
     refreshState();
     loadNetworkAndWork();
   } catch (err) {
-    out.innerHTML = '<div class="verdict-box block">'+esc(err)+'</div>';
+    setActivity(null);
+    out.innerHTML = '<div class="verdict-box block">' + esc(err) + '</div>';
   }
 }
 
 document.addEventListener('click', (e) => {
-  const target = e.target;
-  if (!(target instanceof HTMLElement)) return;
-  const jump = target.getAttribute('data-jump');
+  const el = e.target instanceof Element ? e.target.closest('[data-jump],[data-audit-address],[data-solve-quest],[data-action]') : null;
+  if (!el) return;
+  const jump = el.getAttribute('data-jump');
   if (jump) { switchView(jump); return; }
-  const auditAddr = target.getAttribute('data-audit-address');
+  const auditAddr = el.getAttribute('data-audit-address');
   if (auditAddr) { jumpInvestigateBase(auditAddr); return; }
-  const questId = target.getAttribute('data-solve-quest');
-  if (questId) { solveQuest(questId, true); }
+  const questId = el.getAttribute('data-solve-quest');
+  if (questId) { solveQuest(questId, true); return; }
+  const action = el.getAttribute('data-action');
+  if (action === 'tick') tickNow(el);
+  if (action === 'release-kill') document.getElementById('killBtn').click();
+  if (action === 'start-job') solveQuest(null, false);
 });
 
 document.getElementById('workRefreshBtn').addEventListener('click', loadNetworkAndWork);
 document.getElementById('workDryRunBtn').addEventListener('click', () => solveQuest(null, true));
 document.getElementById('workSubmitBtn').addEventListener('click', () => solveQuest(null, false));
 
-// Settings provider setup helper
-const PROVIDER_GUIDES = {
-  none: '<strong>Zero-LLM Mode ($0):</strong> Audits, quests, watcher &amp; cosmetic companion commands work immediately with zero API keys.',
-  ollama: '<strong>Ollama Local ($0):</strong> Start Ollama locally and add <code>OLLAMA_MODEL=llama3.1:8b</code> in <code>~/.nami/.env</code>.',
-  'gaib-kiosk': '<strong>GAIB Token Kiosk (Base USDC):</strong> Add <code>GAIB_TOKEN_KIOSK_API_KEY=...</code> in <code>~/.nami/.env</code> — pay per token with Base USDC, zero credit card.',
-  openai: '<strong>OpenAI BYOK:</strong> Add <code>OPENAI_API_KEY=sk-...</code> in <code>~/.nami/.env</code> and restart <code>nami companion</code>.',
-  anthropic: '<strong>Anthropic BYOK:</strong> Add <code>ANTHROPIC_API_KEY=sk-ant-...</code> in <code>~/.nami/.env</code> and restart <code>nami companion</code>.',
-  gemini: '<strong>Gemini BYOK:</strong> Add <code>GEMINI_API_KEY=...</code> in <code>~/.nami/.env</code> and restart <code>nami companion</code>.',
-};
-function updateProviderGuide() {
-  const val = document.getElementById('setProvider').value;
-  document.getElementById('providerGuideBox').innerHTML = PROVIDER_GUIDES[val] || PROVIDER_GUIDES.none;
+document.getElementById('feedFilter').addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-feed]') : null;
+  if (!b) return;
+  feedFilter = b.getAttribute('data-feed');
+  document.querySelectorAll('#feedFilter .subtab').forEach(x => x.classList.toggle('active', x === b));
+  if (currentState) renderToday();
+});
+
+// ---------- Owner notice ----------
+function noticeVersion() { return currentState && currentState.consent ? currentState.consent.version : ''; }
+function openNotice(force) {
+  const m = document.getElementById('noticeModal');
+  if (!force && currentState && currentState.consent && currentState.consent.accepted) return;
+  m.classList.add('open');
 }
-document.getElementById('setProvider').addEventListener('change', updateProviderGuide);
+function noticeSync() {
+  const boxes = [...document.querySelectorAll('#noticeForm input[name="ack"]')];
+  const all = boxes.every(b => b.checked);
+  document.getElementById('noticeAccept').disabled = !all;
+  document.getElementById('noticeMsg').textContent = all ? 'Thanks. You can re-read this any time in Settings.' : 'Check every item to continue.';
+}
+document.getElementById('noticeForm').addEventListener('change', noticeSync);
+document.getElementById('noticeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const acks = [...document.querySelectorAll('#noticeForm input[name="ack"]:checked')].map(b => b.value);
+  const res = await fetch('/api/consent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: noticeVersion(), acks }) });
+  const data = await res.json();
+  if (!data.ok) { document.getElementById('noticeMsg').textContent = data.error || 'Could not save.'; return; }
+  document.getElementById('noticeModal').classList.remove('open');
+  refreshState();
+});
+document.addEventListener('click', (e) => {
+  const el = e.target instanceof Element ? e.target.closest('[data-open-notice]') : null;
+  if (el) openNotice(true);
+});
+/** Any 428 from the server means the notice must be accepted first. */
+function needsNotice(data) {
+  if (data && data.consentRequired) { openNotice(true); toast('Please read and accept the notice first.'); return true; }
+  return false;
+}
+
+// ---------- Brain, keys, wallet ----------
+const BRAINS = [
+  { id: 'none', name: 'No LLM', note: 'Free · works today' },
+  { id: 'ollama', name: 'Ollama', note: 'Free · runs on your machine', kind: 'ollama' },
+  { id: 'anthropic', name: 'Claude', note: 'Your Anthropic key', kind: 'anthropic', ph: 'sk-ant-…' },
+  { id: 'openai', name: 'OpenAI', note: 'Your OpenAI key', kind: 'openai', ph: 'sk-…' },
+  { id: 'gemini', name: 'Gemini', note: 'Your Google AI key', kind: 'gemini', ph: 'AIza…' },
+  { id: 'gaib-kiosk', name: 'GAIB', note: 'Pay per use in Base USDC', kind: 'gaib', ph: 'GAIB key' },
+];
+let brainPick = null;
+function renderBrainSettings(s) {
+  const brain = s.brain || { active: { provider: 'none', model: '' }, keys: {}, wallet: {} };
+  const active = brain.active.provider;
+  if (!brainPick) brainPick = active;
+  const keys = brain.keys || {};
+  document.getElementById('brainActivePill').textContent = active === 'none' ? 'No LLM' : 'Active: ' + active + ' · ' + brain.active.model;
+  setHtml(document.getElementById('provGrid'), BRAINS.map(b => {
+    const k = b.kind && keys[b.kind];
+    const tag = b.id === active ? '<span class="pill ok" style="padding:2px 8px;">active</span>' : (k && k.configured ? '<span class="pill" style="padding:2px 8px;">saved</span>' : '');
+    return '<button type="button" role="radio" aria-checked="' + (b.id === brainPick) + '" class="prov' + (b.id === brainPick ? ' on' : '') + '" data-brain="' + b.id + '"><span class="prov-n"><span>' + b.name + '</span>' + tag + '</span><span class="prov-o">' + b.note + '</span></button>';
+  }).join(''));
+  const b = BRAINS.find(x => x.id === brainPick) || BRAINS[0];
+  const k = keys[b.kind] || {};
+  const isUrl = b.kind === 'ollama';
+  let html;
+  if (b.id === 'none') {
+    html = active === 'none' ? '<div class="status-line ok">Active. NAMI checks, works and chats without an LLM.</div>' : '<button type="button" class="btn" data-use-brain="none">Switch to no LLM</button>';
+  } else {
+    html = (k.configured
+        ? '<div class="saved-key"><span class="mono">' + (isUrl ? esc(k.last4) : esc(b.name) + ' ••••' + esc(k.last4 || '')) + '</span><span class="action-row">' + (active === b.id ? '<span class="pill ok">active</span>' : '<button type="button" class="btn sm" data-use-brain="' + b.id + '">Use now</button>') + '<button type="button" class="btn secondary sm" data-remove-key="' + b.kind + '">Remove</button></span></div>'
+        : '')
+      + '<form class="key-row" data-key-form="' + b.kind + '" style="margin-top:10px;"><label class="sr-only" for="brainKeyInput">' + (isUrl ? 'Ollama address' : b.name + ' key') + '</label><input id="brainKeyInput" type="' + (isUrl ? 'text' : 'password') + '" autocomplete="off" placeholder="' + (isUrl ? 'http://127.0.0.1:11434' : esc(b.ph || '')) + '" ' + (isUrl && !k.configured ? 'value="http://127.0.0.1:11434"' : '') + ' /><button type="submit" class="btn accent">' + (k.configured ? 'Replace' : 'Test & save') + '</button></form>'
+      + '<div class="status-line" data-key-status="brain"></div>';
+  }
+  setHtml(document.getElementById('provKeyArea'), html);
+
+  const tk = keys.tereno || {};
+  setHtml(document.getElementById('terenoKeyBox'), (tk.configured
+      ? '<div class="saved-key"><span class="mono">trno_live_••••' + esc(tk.last4 || '') + '</span><span class="action-row"><span class="pill ok">saved</span><button type="button" class="btn secondary sm" data-remove-key="tereno">Remove</button></span></div>'
+      : '')
+    + '<form class="key-row" data-key-form="tereno" style="margin-top:10px;"><label class="sr-only" for="terenoKeyInput">Tereno prepaid key</label><input id="terenoKeyInput" type="password" autocomplete="off" placeholder="trno_live_…" /><button type="submit" class="btn secondary">' + (tk.configured ? 'Replace' : 'Test & save') + '</button></form>'
+    + '<div class="status-line" data-key-status="tereno"></div>'
+    + '<a class="docs-link" href="https://www.tereno.xyz/pricing" target="_blank" rel="noreferrer">Get prepaid credits on tereno.xyz ↗</a>');
+
+  const w = brain.wallet || {};
+  let wh;
+  if (w.unlocked) wh = '<div class="saved-key"><span class="mono">' + esc(short(w.address || '')) + '</span><span class="pill ok">unlocked</span></div><div class="card-sub" style="margin-top:8px;">Locks again when NAMI restarts.</div>';
+  else if (w.exists) wh = '<div class="saved-key"><span class="mono">' + esc(short(w.address || '')) + '</span><span class="pill warn">locked</span></div>'
+    + '<form class="key-row" data-wallet-form="unlock" style="margin-top:10px;"><label class="sr-only" for="walletUnlockInput">Wallet password</label><input id="walletUnlockInput" type="password" autocomplete="current-password" placeholder="Wallet password" /><button type="submit" class="btn">Unlock</button></form><div class="status-line" data-wallet-status="1"></div>';
+  else wh = '<form data-wallet-form="create" style="display:flex;flex-direction:column;gap:10px;"><label for="walletP1">Choose a password (12+ characters)</label><input id="walletP1" type="password" autocomplete="new-password" /><label for="walletP2">Repeat it</label><input id="walletP2" type="password" autocomplete="new-password" /><button type="submit" class="btn">Create work wallet</button></form><div class="status-line" data-wallet-status="1">The password is not stored anywhere. Without it nobody can use this wallet — not even NAMI.</div>';
+  setHtml(document.getElementById('walletBox'), wh);
+
+  const c = s.consent || {};
+  document.getElementById('noticeStatus').textContent = c.accepted ? 'Owner notice accepted ' + String(c.acceptedAt || '').slice(0, 10) + ' (v' + c.version + ')' : 'Owner notice not accepted yet';
+}
+
+document.getElementById('view-settings').addEventListener('click', async (e) => {
+  const el = e.target instanceof Element ? e.target.closest('[data-brain],[data-use-brain],[data-remove-key]') : null;
+  if (!el) return;
+  if (el.hasAttribute('data-brain')) { brainPick = el.getAttribute('data-brain'); if (currentState) renderBrainSettings(currentState); return; }
+  if (el.hasAttribute('data-use-brain')) {
+    el.disabled = true;
+    const res = await fetch('/api/brain', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: el.getAttribute('data-use-brain') }) });
+    const data = await res.json();
+    toast(data.ok ? 'Brain switched.' : (data.error || 'Could not switch.'));
+    refreshState();
+    return;
+  }
+  if (el.hasAttribute('data-remove-key')) {
+    if (!window.confirm('Remove this key from this computer?')) return;
+    await fetch('/api/keys/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: el.getAttribute('data-remove-key') }) });
+    toast('Key removed.');
+    refreshState();
+  }
+});
+document.getElementById('view-settings').addEventListener('submit', async (e) => {
+  const form = e.target;
+  if (!(form instanceof HTMLFormElement) || form.id === 'settingsForm') return;
+  e.preventDefault();
+  const btn = form.querySelector('button[type="submit"]');
+  if (form.hasAttribute('data-key-form')) {
+    const kind = form.getAttribute('data-key-form');
+    const input = form.querySelector('input');
+    const st = document.querySelector('[data-key-status="' + (kind === 'tereno' ? 'tereno' : 'brain') + '"]');
+    if (!input.value.trim()) { input.focus(); return; }
+    btn.disabled = true;
+    st.className = 'status-line info'; st.textContent = 'Testing the key with its provider…';
+    setActivity({ mood: 'checking', task: 'Testing a key', pct: 50, line: 'Let me see if this key works…' });
+    try {
+      const res = await fetch('/api/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, value: input.value }) });
+      const data = await res.json();
+      input.value = '';
+      setActivity(null);
+      if (!data.ok) { st.className = 'status-line bad'; st.textContent = data.error || 'Could not save.'; return; }
+      st.className = 'status-line ' + (data.warning ? 'warn' : 'ok');
+      st.textContent = data.warning || (kind === 'tereno' ? 'Saved and active.' : 'Connected and active now — no restart needed.');
+      if (kind !== 'tereno') brainPick = (BRAINS.find(x => x.kind === kind) || {}).id || brainPick;
+      setTimeout(refreshState, 300);
+    } catch (err) {
+      setActivity(null);
+      st.className = 'status-line bad'; st.textContent = String(err);
+    } finally { btn.disabled = false; }
+    return;
+  }
+  if (form.hasAttribute('data-wallet-form')) {
+    const mode = form.getAttribute('data-wallet-form');
+    const st = document.querySelector('[data-wallet-status]');
+    const inputs = form.querySelectorAll('input');
+    if (mode === 'create' && inputs[0].value !== inputs[1].value) { st.className = 'status-line bad'; st.textContent = 'Passwords do not match.'; return; }
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/wallet/' + mode, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passphrase: inputs[0].value }) });
+      const data = await res.json();
+      inputs.forEach(i => { i.value = ''; });
+      if (!data.ok) { st.className = 'status-line bad'; st.textContent = data.error || 'Could not finish.'; return; }
+      toast(mode === 'create' ? 'Work wallet created.' : 'Wallet unlocked.');
+      refreshState();
+    } finally { btn.disabled = false; }
+  }
+});
+function setHtml(el, html) { if (el.__html !== html) { el.__html = html; el.innerHTML = html; } }
 
 let settingsHydrated = false;
 document.getElementById('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = document.getElementById('settingsMsg');
-  msg.textContent = 'Saving...';
+  msg.textContent = 'Saving…';
   const res = await fetch('/api/settings', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      llmProvider: document.getElementById('setProvider').value,
+      llmProvider: currentState && currentState.brain ? currentState.brain.active.provider : 'none',
       baseRpcUrl: document.getElementById('setBaseRpc').value.trim(),
       maxPriceUsd: Number(document.getElementById('setMaxPrice').value),
       dailyIntelBudgetUsd: Number(document.getElementById('setDailyIntel').value),
@@ -1195,9 +1644,153 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     }),
   });
   const data = await res.json();
-  msg.textContent = data.ok ? ('Saved to ' + data.path + '. Restart daemon if you added new env keys.') : ('Error: ' + data.error);
+  msg.textContent = data.ok ? 'Saved. NAMI can never spend more than this.' : ('Error: ' + data.error);
   if (data.ok) refreshState();
 });
+
+// ---------- Today ----------
+function needsYouItems(s) {
+  const b = s.budget;
+  const items = [];
+  const job = currentNetwork && currentNetwork.suggestedJob;
+  if (b.killSwitchActive) {
+    items.push({ title: 'NAMI is stopped', desc: 'Nothing is paid or signed until you release her.', btn: 'Release', attrs: 'data-action="release-kill"', primary: true });
+  }
+  if (job && !b.killSwitchActive) {
+    items.push({ title: job.title, desc: job.rewardCopy + (job.reason ? ' · ' + job.reason : ''), btn: 'Start', attrs: 'data-action="start-job"', primary: true, amount: '' });
+  }
+  if (!s.intelWalletAddress && !s.prepaidKeyConfigured && b.creditsEarnedTotalUsd <= 0) {
+    items.push({ title: 'Earn your first credit', desc: 'Solve one quest with no wallet and no USDC. Tereno pays you in check credits.', btn: 'Open Work', attrs: 'data-jump="work"' });
+  }
+  if (s.watcher && s.watcher.paused && !b.killSwitchActive) {
+    items.push({ title: 'Watching is paused', desc: 'NAMI is not looking for new launches or quests.', btn: 'Resume', attrs: 'data-jump="work"' });
+  }
+  if (b.intelDailyCapUsd > 0 && b.intelRemainingTodayUsd <= b.intelDailyCapUsd * 0.1) {
+    items.push({ title: 'Daily check budget almost used', desc: usd(b.intelRemainingTodayUsd, 3) + ' left of ' + usd(b.intelDailyCapUsd, 2) + ' today.', btn: 'Limits', attrs: 'data-jump="settings"' });
+  }
+  const optional = s.chat.provider === 'none'
+    ? { title: 'Give NAMI a smarter brain', desc: 'Optional. Ollama is free and runs on your machine.', btn: 'Set up', attrs: 'data-jump="settings"', optional: true }
+    : null;
+  return { items, optional };
+}
+
+function renderToday() {
+  const s = currentState;
+  if (!s) return;
+  const b = s.budget;
+  const net = currentNetwork || {};
+  const launches = (s.discoveries && s.discoveries.launches) || [];
+  const quests = net.quests || (s.discoveries && s.discoveries.openQuests) || [];
+  const bounties = net.bounties || [];
+  const ledger = s.recentLedger || [];
+  const creditsRows = ledger.filter(r => r.type === 'credit_earned');
+  const blocked = launches.filter(l => l.verdict === 'block').length;
+  const job = net.suggestedJob || null;
+
+  // Hero
+  const head = document.getElementById('heroHeadline');
+  const eyebrow = document.getElementById('heroEyebrow');
+  if (b.killSwitchActive) {
+    eyebrow.textContent = 'Stopped';
+    head.innerHTML = 'NAMI is <span class="t-risk">stopped</span>. Nothing will be paid or signed.';
+  } else if (b.creditsEarnedTotalUsd > 0 || blocked > 0) {
+    eyebrow.textContent = 'So far';
+    head.innerHTML = 'NAMI earned <span class="t-money">' + usd(b.creditsEarnedTotalUsd, 3) + '</span> in credits and flagged <span class="t-risk">' + blocked + ' risky launch' + (blocked === 1 ? '' : 'es') + '</span>.';
+  } else {
+    eyebrow.textContent = 'Getting started';
+    head.innerHTML = 'NAMI is watching <span class="t-info">' + launches.length + ' launches</span>' + (quests.length ? ' and found <span class="t-money">' + quests.length + ' open quest' + (quests.length === 1 ? '' : 's') + '</span>' : '') + '.';
+  }
+  document.getElementById('heroMeta').textContent = job
+    ? 'Next up: ' + job.title + ' · ' + job.rewardCopy + '.'
+    : (s.intelWalletAddress ? 'Work wallet ' + short(s.intelWalletAddress) + ' · RPC ' + String(s.baseRpcUrl || '').replace(/^https?:[/][/]/, '') : 'No wallet yet — free daily checks and quests still work.');
+
+  // Loop
+  const hitPct = b.totalCalls > 0 ? Math.round(((b.cacheHitsTotal + b.partialHitsTotal) / b.totalCalls) * 100) : 0;
+  const arrow = '<div class="loop-arrow" aria-hidden="true">' + icon('arrow', 18) + '</div>';
+  document.getElementById('homeLoop').innerHTML =
+    '<div class="card stat"><div class="stat-top"><span class="eyebrow">01 · Work</span><span class="t-money">' + (quests.length + bounties.length) + ' open</span></div>'
+    + '<div class="stat-val">' + creditsRows.length + ' <small>jobs paid</small></div>'
+    + '<div class="stat-sub">Solved on your own RPC. $0 gas. ' + quests.length + ' quests · ' + bounties.length + ' bounties waiting.</div></div>'
+    + arrow
+    + '<div class="card stat"><div class="stat-top"><span class="eyebrow">02 · Earn</span><span class="t-dim">' + hitPct + '% reused</span></div>'
+    + '<div class="stat-val">' + usd(b.creditsEarnedTotalUsd, 3) + ' <small>credits</small></div>'
+    + '<div class="meter"><div class="meter-fill money" style="width:' + (b.creditsEarnedTotalUsd > 0 ? Math.min(100, (b.creditsRedeemedTotalUsd / Math.max(b.creditsEarnedTotalUsd, 0.0001)) * 100) : 0) + '%;"></div></div>'
+    + '<div class="stat-sub">' + usd(b.creditsRedeemedTotalUsd, 3) + ' already spent on checks. Credits only pay for checks.</div></div>'
+    + arrow
+    + '<div class="card stat"><div class="stat-top"><span class="eyebrow">03 · Deploy</span><span class="' + (s.safety.dryRun ? 't-gain' : 't-risk') + '">' + (s.safety.dryRun ? 'Practice' : 'Live') + '</span></div>'
+    + '<div class="stat-val">' + b.totalCalls + ' <small>checks run</small></div>'
+    + '<div class="stat-sub">' + (s.safety.executionEnabled ? 'Trade wallet can sign. ' : 'Trades are simulated. ') + 'The trade wallet is always separate from the work wallet.</div></div>';
+
+  // Needs you
+  const ny = needsYouItems(s);
+  const appr = (s.approvals && s.approvals.pending) || [];
+  const all = ny.items.concat(ny.optional ? [ny.optional] : []);
+  const waiting = ny.items.length + appr.length;
+  document.getElementById('needsCount').textContent = waiting + ' waiting';
+  const hb = document.getElementById('navHomeBadge');
+  hb.textContent = waiting ? String(waiting) : '';
+  hb.className = 'nav-badge' + (waiting ? ' hot' : '');
+  const apprHtml = appr.map(a =>
+    '<div class="need approval">'
+    + '<div class="need-top"><span class="need-title">' + esc(a.title) + '</span><span class="mono ' + (a.amountUsd > 0 ? 't-money' : 't-dim') + '">' + (a.amountUsd > 0 ? '≤ ' + usd(a.amountUsd, 2) : a.practiceUsd ? 'practice ' + usd(a.practiceUsd, 2) : '$0') + '</span></div>'
+    + '<div class="need-desc">' + esc(a.detail) + '</div>'
+    + '<div class="action-row"><button type="button" class="btn sm" data-approve="' + esc(a.id) + '">Approve</button><button type="button" class="btn secondary sm" data-reject="' + esc(a.id) + '">Not now</button><span class="card-sub">' + esc(APPROVAL_WORDS[a.kind] || a.kind) + ' · expires ' + esc(hhmm(a.expiresAt)) + ' UTC</span></div>'
+    + '</div>').join('');
+  document.getElementById('needsYouList').innerHTML = apprHtml + (all.length
+    ? all.map(it =>
+        '<div class="need' + (it.optional ? ' optional' : '') + '">'
+        + '<div class="need-top"><span class="need-title">' + esc(it.title) + '</span></div>'
+        + '<div class="need-desc">' + esc(it.desc) + '</div>'
+        + '<div class="action-row"><button type="button" class="btn sm' + (it.primary ? '' : ' secondary') + '" ' + it.attrs + '>' + esc(it.btn) + '</button></div>'
+        + '</div>'
+      ).join('')
+    : (appr.length ? '' : '<div class="empty">Nothing needs you. NAMI will call you when something does.</div>'));
+
+  // Feed
+  const rows = [];
+  (s.watchEvents || []).forEach(e => {
+    const risk = e.severity === 'alert' || e.severity === 'warn';
+    rows.push({
+      at: e.at, cat: risk ? 'risk' : 'info', icon: risk ? 'shield' : 'trend', cls: risk ? 'risk' : 'info',
+      title: e.summary, meta: String(e.kind || '').replace(/_/g, ' '), amt: risk ? '<span class="t-risk">' + (e.severity === 'alert' ? 'alert' : 'watch') + '</span>' : '',
+      subject: e.subject && String(e.subject).startsWith('0x') ? e.subject : '',
+    });
+  });
+  ledger.forEach(r => {
+    if (r.type === 'credit_earned') rows.push({ at: r.at, cat: 'money', icon: 'check', cls: 'money', title: 'Earned credit · ' + String(r.source || '').replace(/_/g, ' '), meta: 'Verified by Tereno', amt: '<span class="t-money">+' + usd(r.amountUsd, 4) + '</span>' });
+    else if (r.type === 'capability_spend') rows.push({ at: r.at, cat: 'money', icon: 'people', cls: r.cacheStatus === 'hit' ? 'gain' : 'info', title: 'Checked with ' + r.capabilityId, meta: (r.cacheStatus === 'hit' ? 'Shared result' : 'Fresh check') + ' · ' + r.rail, amt: '<span class="t-dim">−' + usd(r.netPaidUsd, 4) + '</span>' });
+  });
+  rows.sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  const shown = rows.filter(r => feedFilter === 'all' || r.cat === feedFilter).slice(0, 8);
+  document.getElementById('homeFeed').innerHTML = shown.length
+    ? shown.map(r =>
+        '<div class="feed-row"><div class="feed-icon ' + r.cls + '">' + icon(r.icon) + '</div>'
+        + '<div class="feed-main"><div class="feed-title">' + esc(r.title) + '</div><div class="feed-meta">' + esc(r.meta)
+        + (r.subject ? ' · <button type="button" class="btn secondary sm" style="min-height:28px;margin-left:4px;" data-audit-address="' + esc(r.subject) + '">Check</button>' : '') + '</div></div>'
+        + '<div class="feed-side"><div class="feed-amt">' + r.amt + '</div><div class="feed-time">' + esc(hhmm(r.at)) + '</div></div></div>'
+      ).join('')
+    : '<div class="empty">Nothing here yet. NAMI only reports new launches, verdict changes, new quests and money moves.</div>';
+}
+
+function renderMarketsStrip(s) {
+  const launches = (s.discoveries && s.discoveries.launches) || [];
+  document.getElementById('navMarketsBadge').textContent = launches.length ? launches.length + ' new' : '';
+  const V = { allow: ['Safe', 'var(--gain)'], review: ['Review', 'var(--money)'], block: ['Trap', 'var(--risk)'] };
+  document.getElementById('marketStrip').innerHTML = launches.length
+    ? launches.slice(0, 12).map(l => {
+        const v = V[l.verdict] || ['Unchecked', 'var(--dim)'];
+        return '<button type="button" class="mchip" role="listitem" data-audit-address="' + esc(l.subject) + '">'
+          + '<span class="mchip-top"><span>BASE</span><span class="vdot" style="color:' + v[1] + ';">' + v[0] + '</span></span>'
+          + '<span class="mchip-name">' + esc(l.title) + '</span>'
+          + '<span class="mchip-top"><span>' + esc(short(l.subject)) + '</span><span>Check →</span></span></button>';
+      }).join('')
+    : '<div class="empty">No launches yet. Press Refresh to look now.</div>';
+}
+
+function statTile(label, value, sub, pct, cls) {
+  return '<div class="card stat stat-sm"><div class="stat-top"><span class="card-sub">' + label + '</span></div><div class="stat-val">' + value + '</div><div class="stat-sub">' + sub + '</div>'
+    + (pct === null ? '' : '<div class="meter"><div class="meter-fill ' + (cls || '') + '" style="width:' + pct + '%;"></div></div>') + '</div>';
+}
 
 async function refreshState() {
   const res = await fetch('/api/state');
@@ -1205,163 +1798,719 @@ async function refreshState() {
   currentState = s;
   const b = s.budget;
 
-  const dot = document.getElementById('presenceDot');
-  const lbl = document.getElementById('presenceLabel');
-  if (b.killSwitchActive) {
-    dot.className = 'dot halted';
-    lbl.textContent = 'HALTED';
-  } else if (s.watcher && s.watcher.running && !s.watcher.paused) {
-    dot.className = 'dot watching';
-    lbl.textContent = 'WATCHING';
-  } else {
-    dot.className = 'dot';
-    lbl.textContent = 'READY';
-  }
-
   document.getElementById('verTag').textContent = 'v' + s.version;
-  document.getElementById('navWatchBadge').textContent = s.watcher ? (s.watcher.paused ? 'paused' : (s.watcher.seenLaunches + ' seen')) : 'off';
-  document.getElementById('navWorkBadge').textContent = (s.discoveries && s.discoveries.openQuests ? s.discoveries.openQuests.length : 0) + ' open';
-  document.getElementById('navEconBadge').textContent = '$' + b.intelSpentTodayUsd.toFixed(2);
-  document.getElementById('navChatBadge').textContent = s.chat && s.chat.provider !== 'none' ? s.chat.provider : '0-llm';
+  document.getElementById('navEconBadge').textContent = usd(b.intelSpentTodayUsd, 2);
+  document.getElementById('navChatBadge').textContent = s.chat && s.chat.provider !== 'none' ? s.chat.provider : '';
 
   const killBtn = document.getElementById('killBtn');
-  killBtn.textContent = b.killSwitchActive ? 'KILL SWITCH ACTIVE — RELEASE' : 'ENGAGE KILL SWITCH';
-  killBtn.className = 'kill-btn' + (b.killSwitchActive ? ' active' : '');
+  document.getElementById('killBtnLabel').textContent = b.killSwitchActive ? 'Stopped — release' : 'Stop everything';
+  killBtn.className = 'nav-btn kill-btn' + (b.killSwitchActive ? ' active' : '');
   killBtn.onclick = async () => {
-    await fetch('/api/kill-switch', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ active: !b.killSwitchActive, reason: 'dashboard_toggle' }),
-    });
+    await fetch('/api/kill-switch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ active: !b.killSwitchActive, reason: 'dashboard_toggle' }) });
     refreshState();
   };
 
   document.getElementById('topbarPills').innerHTML = [
-    '<span class="pill">' + esc(s.network) + '</span>',
-    '<span class="pill ' + (s.safety.dryRun ? 'ok' : 'origin') + '">' + (s.safety.dryRun ? 'DRY_RUN SAFE' : 'LIVE_EXEC') + '</span>',
-    '<span class="pill">Intel: $' + b.intelSpentTodayUsd.toFixed(3) + ' / $' + b.intelDailyCapUsd.toFixed(2) + '</span>',
-    '<span class="pill">Credits: $' + b.creditsEarnedTotalUsd.toFixed(4) + '</span>',
-    '<span class="pill">Brain: ' + esc(s.chat.provider === 'none' ? 'Zero-LLM' : s.chat.provider) + '</span>',
+    '<span class="pill">' + esc(s.network === 'eip155:8453' ? 'Base mainnet' : s.network === 'eip155:84532' ? 'Base Sepolia' : s.network) + '</span>',
+    s.safety.dryRun ? '<span class="pill ok">Practice mode · no real trades</span>' : '<span class="pill bad">Live trading on</span>',
+    '<span class="pill">Spent today ' + usd(b.intelSpentTodayUsd, 3) + ' / ' + usd(b.intelDailyCapUsd, 2) + '</span>',
+    '<span class="pill warn">Credits ' + usd(b.creditsEarnedTotalUsd, 4) + '</span>',
+    '<span class="pill">' + esc(s.chat.provider === 'none' ? 'No LLM' : 'Brain: ' + s.chat.provider) + '</span>',
   ].join('');
 
-  const nLaunches = (s.discoveries && s.discoveries.launches ? s.discoveries.launches.length : 0);
-  const nQuests = (s.discoveries && s.discoveries.openQuests ? s.discoveries.openQuests.length : 0);
-  document.getElementById('heroHeadline').textContent = b.killSwitchActive
-    ? 'Kill Switch Active — All paid calls and execution adapters are paused.'
-    : ('NAMI is active · ' + nLaunches + ' Base launches tracked · ' + nQuests + ' open quests available');
-  document.getElementById('heroMeta').textContent =
-    'Wallet: ' + (s.intelWalletAddress ? (s.intelWalletAddress.slice(0,8)+'…'+s.intelWalletAddress.slice(-4)) : 'Zero-USDC Mode')
-    + ' · RPC: ' + s.baseRpcUrl;
+  renderToday();
+  renderMarketsStrip(s);
 
-  // Guided 4-Step Setup Checklist on Home
-  const hasBrain = s.chat.provider !== 'none';
-  const hasWallet = Boolean(s.intelWalletAddress || s.prepaidKeyConfigured);
-  const hasAudits = b.totalCalls > 0;
-  document.getElementById('setupStepsGrid').innerHTML = [
-    {
-      n: 'STEP 1', ok: true, badge: 'ACTIVE', title: 'Local Companion & PolicyGuard',
-      desc: 'Running safely on 127.0.0.1 with DRY_RUN=true and instant Kill Switch.',
-      btn: '<button class="btn secondary sm" data-jump="watch">Open Watcher</button>',
-    },
-    {
-      n: 'STEP 2', ok: hasBrain, badge: hasBrain ? s.chat.provider.toUpperCase() : 'ZERO-LLM ($0)', title: 'AI Brain (Optional)',
-      desc: hasBrain ? ('Connected to ' + esc(s.chat.provider) + ' (' + esc(s.chat.model) + ').') : 'Audits & quests work without an LLM. Add Ollama ($0), GAIB, or BYOK anytime.',
-      btn: '<button class="btn secondary sm" data-jump="settings">Configure Brain</button>',
-    },
-    {
-      n: 'STEP 3', ok: hasWallet, badge: hasWallet ? 'FUNDABLE RAIL' : 'ZERO-USDC MODE', title: 'Wallet or Cooperative Work',
-      desc: hasWallet ? 'Intel Wallet or Prepaid Key detected. Ready for x402 & quests.' : 'No wallet needed yet — use 1 free daily MCP check or solve 1 quest (+$0.07 credit).',
-      btn: '<button class="btn secondary sm" data-jump="work">Earn $0.07 Credit</button>',
-    },
-    {
-      n: 'STEP 4', ok: hasAudits, badge: hasAudits ? (b.totalCalls + ' CHECKS') : 'TRY NOW', title: 'First Shared Graph Audit',
-      desc: hasAudits ? 'Checks recorded in local JSONL ledger with verifiable Tereno receipts.' : 'Run a $0 Base or Kalshi vs Polymarket rule audit right now.',
-      btn: '<button class="btn accent sm" data-jump="investigate">Open Investigate</button>',
-    },
-  ].map(st =>
-    '<div class="step-card span-3 ' + (st.ok ? 'done' : '') + '">'
-    + '<div><div class="step-num"><span>' + st.n + '</span><span class="pill ' + (st.ok ? 'ok' : '') + '">' + esc(st.badge) + '</span></div>'
-    + '<div class="step-title" style="margin-top:6px;">' + esc(st.title) + '</div>'
-    + '<div class="step-desc" style="margin-top:4px;">' + st.desc + '</div></div>'
-    + '<div style="margin-top:6px;">' + st.btn + '</div>'
-    + '</div>'
-  ).join('');
+  // Work KPIs + auto-work
+  const lb = currentNetwork && currentNetwork.leaderboard;
+  const nQuests = currentNetwork ? (currentNetwork.quests || []).length : ((s.discoveries && s.discoveries.openQuests) || []).length;
+  document.getElementById('workKpis').innerHTML = [
+    statTile('Credits earned', usd(b.creditsEarnedTotalUsd, 3), usd(b.creditsRedeemedTotalUsd, 3) + ' spent on checks', null),
+    statTile('Open quests', String(nQuests), 'Γρίφος contract quests', null),
+    statTile('Open bounties', String(currentNetwork ? (currentNetwork.bounties || []).length : 0), 'Checks other agents asked for', null),
+    statTile('Network', lb ? String(lb.totalAgents ?? 0) : '—', lb ? (lb.returningRatePct ?? 0) + '% of agents come back' : 'Offline', null),
+  ].join('');
+  const sw = document.getElementById('autoWorkSwitch');
+  if (!s.watcher) {
+    document.getElementById('watchStatusNote').textContent = 'Off · start NAMI with: nami companion';
+    sw.disabled = true;
+    sw.setAttribute('aria-checked', 'false');
+    ['watchSaveBtn', 'watchPauseBtn', 'watchTickBtn'].forEach(id => { document.getElementById(id).disabled = true; });
+  } else {
+    sw.disabled = false;
+    ['watchSaveBtn', 'watchPauseBtn', 'watchTickBtn'].forEach(id => { document.getElementById(id).disabled = false; });
+  }
+  if (s.watcher) {
+    document.getElementById('watchStatusNote').textContent = s.watcher.paused
+      ? 'Paused'
+      : 'Looked ' + s.watcher.tickCount + ' times · ' + s.watcher.seenLaunches + ' launches · last ' + (s.watcher.lastTickAt ? hhmm(s.watcher.lastTickAt) + ' UTC' : 'pending');
+    document.getElementById('watchPauseBtn').textContent = s.watcher.paused ? 'Resume' : 'Pause';
+    document.getElementById('autoWorkSwitch').setAttribute('aria-checked', s.watcher.paused ? 'false' : 'true');
+  }
 
-  // KPI cards with progress meters
+  // Wallets
   const intelPct = b.intelDailyCapUsd > 0 ? Math.min(100, (b.intelSpentTodayUsd / b.intelDailyCapUsd) * 100) : 0;
   const llmPct = b.llmDailyCapUsd > 0 ? Math.min(100, (b.llmSpentTodayUsd / b.llmDailyCapUsd) * 100) : 0;
   const hitPct = b.totalCalls > 0 ? Math.round(((b.cacheHitsTotal + b.partialHitsTotal) / b.totalCalls) * 100) : 0;
-  const kpiCardsHtml = [
-    ['Daily Intel Budget', '$' + b.intelSpentTodayUsd.toFixed(4), 'Remaining $' + b.intelRemainingTodayUsd.toFixed(4) + ' of $' + b.intelDailyCapUsd.toFixed(2), intelPct, ''],
-    ['Daily LLM Spend', '$' + b.llmSpentTodayUsd.toFixed(4), 'Cap $' + b.llmDailyCapUsd.toFixed(2) + ' · ' + s.chat.provider, llmPct, ''],
-    ['Earned Tereno Credits', '$' + b.creditsEarnedTotalUsd.toFixed(4), 'Redeemed $' + b.creditsRedeemedTotalUsd.toFixed(4) + ' (non-transferable)', b.creditsEarnedTotalUsd > 0 ? 100 : 0, 'ok'],
-    ['Shared Graph Reuse', hitPct + '%', b.cacheHitsTotal + ' hits · ' + b.partialHitsTotal + ' partial · ' + b.coldMissesTotal + ' seeds', hitPct, 'ok'],
-  ].map(([l,v,sub,pct,cls]) =>
-    '<div class="card span-3"><div class="card-title">'+l+'</div><div class="kpi-val">'+v+'</div><div class="kpi-sub">'+sub+'</div>'
-    + '<div class="meter"><div class="meter-fill '+cls+'" style="width:'+pct+'%;"></div></div></div>'
-  ).join('');
-  document.getElementById('homeKpis').innerHTML = kpiCardsHtml;
-  document.getElementById('econKpis').innerHTML = kpiCardsHtml;
-
-  const evHtml = (s.watchEvents || []).slice(0, 12).map(e => {
-    const act = e.subject && e.subject.startsWith('0x')
-      ? '<button class="btn secondary sm" data-audit-address="'+esc(e.subject)+'">Audit</button>'
-      : '—';
-    return '<tr><td>'+esc(e.at.slice(11,19))+'</td><td><span class="pill '+(e.severity==='alert'?'origin':e.severity==='warn'?'warn':'ok')+'">'+esc(e.kind)+'</span></td><td>'+esc(e.summary)+'</td><td style="text-align:right;">'+act+'</td></tr>';
-  }).join('') || '<tr><td colspan="4">No new state changes yet — watcher only reports novel launches, verdict transitions, and new quests.</td></tr>';
-  document.getElementById('homeDiscoveriesBody').innerHTML = evHtml;
-  document.getElementById('watchEventsBody').innerHTML = evHtml;
-
-  document.getElementById('chatProviderPill').textContent =
-    s.chat.provider === 'none' ? 'ZERO-LLM DETERMINISTIC' : (s.chat.provider + ' · ' + s.chat.model);
-
-  if (s.watcher) {
-    document.getElementById('watchStatusNote').textContent =
-      'Ticks: ' + s.watcher.tickCount + ' · Seen launches: ' + s.watcher.seenLaunches + ' · Seen quests: ' + s.watcher.seenQuests + ' · Last tick: ' + (s.watcher.lastTickAt ? s.watcher.lastTickAt.slice(11,19) + ' UTC' : 'pending');
-    document.getElementById('watchPauseBtn').textContent = s.watcher.paused ? 'Resume' : 'Pause';
-  }
-  const launches = (s.discoveries && s.discoveries.launches) || [];
-  document.getElementById('watchLaunchesBody').innerHTML = launches.slice(0, 10).map(l =>
-    '<tr><td>'+esc(l.title)+'</td><td><span class="pill '+(l.verdict==='allow'?'ok':l.verdict==='block'?'origin':'warn')+'">'+esc((l.verdict||'unknown').toUpperCase())+'</span></td>'
-    + '<td style="text-align:right;"><button class="btn secondary sm" data-audit-address="'+esc(l.subject)+'">Audit</button></td></tr>'
-  ).join('') || '<tr><td colspan="3">Click "Tick Now" to pull checked Base launches.</td></tr>';
-
+  document.getElementById('econKpis').innerHTML = [
+    statTile('Checks today', usd(b.intelSpentTodayUsd, 3), usd(b.intelRemainingTodayUsd, 3) + ' left of ' + usd(b.intelDailyCapUsd, 2), intelPct, ''),
+    statTile('LLM today', usd(b.llmSpentTodayUsd, 3), 'Limit ' + usd(b.llmDailyCapUsd, 2) + ' · ' + (s.chat.provider === 'none' ? 'no LLM' : s.chat.provider), llmPct, ''),
+    statTile('Credits earned', usd(b.creditsEarnedTotalUsd, 4), usd(b.creditsRedeemedTotalUsd, 4) + ' spent · not withdrawable', b.creditsEarnedTotalUsd > 0 ? 100 : 0, 'money'),
+    statTile('Shared results', hitPct + '%', b.cacheHitsTotal + ' shared · ' + b.partialHitsTotal + ' partial · ' + b.coldMissesTotal + ' fresh', hitPct, 'ok'),
+  ].join('');
   document.getElementById('econRailsInfo').innerHTML =
-    '<div><strong>Primary Settlement:</strong> Base USDC (x402 v2 EIP-3009 or 0%-fee Prepaid Key <code>trno_live_...</code>)</div>'
-    + '<div><strong>Intel Wallet:</strong> ' + esc(s.intelWalletAddress || 'Not configured (Zero-USDC Trial / Prepaid mode)') + '</div>'
-    + '<div><strong>$TERENO Tier:</strong> ' + esc(s.tokenTier ? (s.tokenTier.effectiveTier.toUpperCase() + (s.tokenTier.shadowMode ? ' (shadow-safe)' : '')) : 'Standard (optional — no token required)') + '</div>';
-
+    '<div><strong>Work wallet</strong> · ' + esc(s.intelWalletAddress || 'not set up — free checks and quests still work') + '</div>'
+    + '<div><strong>Prepaid key</strong> · ' + (s.prepaidKeyConfigured ? 'connected' : 'none') + '</div>'
+    + '<div><strong>Trade wallet</strong> · ' + (s.safety.executionEnabled ? 'enabled (separate keys)' : 'off — trades are simulated') + '</div>'
+    + '<div><strong>Pays in</strong> · Base USDC (x402) or prepaid key</div>'
+    + '<div><strong>$TERENO tier</strong> · ' + esc(s.tokenTier ? (s.tokenTier.effectiveTier + (s.tokenTier.shadowMode ? ' (shadow)' : '')) : 'standard — no token needed') + '</div>';
   const ledRows = (s.recentLedger || []).slice(0, 30).map(r => {
     if (r.type === 'capability_spend') {
-      const link = r.receiptUrl ? '<a href="'+esc(r.receiptUrl)+'" target="_blank" rel="noreferrer">receipt</a>' : '—';
-      return '<tr><td>'+esc(r.at.slice(11,19))+'</td><td><span class="pill">'+esc(r.rail)+'</span></td><td>'+esc(r.capabilityId)+' ('+esc(r.cacheStatus)+')</td><td>-$'+Number(r.netPaidUsd).toFixed(4)+'</td><td style="text-align:right;">'+link+'</td></tr>';
+      const link = r.receiptUrl ? '<a href="' + esc(r.receiptUrl) + '" target="_blank" rel="noreferrer">receipt</a>' : '—';
+      return '<tr><td class="mono">' + esc(hhmm(r.at)) + '</td><td><span class="pill">' + esc(r.rail) + '</span></td><td>' + esc(r.capabilityId) + ' · ' + esc(r.cacheStatus === 'hit' ? 'shared' : r.cacheStatus) + '</td><td class="mono">−' + usd(r.netPaidUsd, 4) + '</td><td style="text-align:right;">' + link + '</td></tr>';
     }
     if (r.type === 'credit_earned') {
-      return '<tr><td>'+esc(r.at.slice(11,19))+'</td><td><span class="pill ok">credit</span></td><td>'+esc(r.source)+'</td><td style="color:var(--ok);">+$'+Number(r.amountUsd).toFixed(4)+'</td><td style="text-align:right;">—</td></tr>';
+      return '<tr><td class="mono">' + esc(hhmm(r.at)) + '</td><td><span class="pill warn">credit</span></td><td>' + esc(r.source) + '</td><td class="mono t-money">+' + usd(r.amountUsd, 4) + '</td><td style="text-align:right;">—</td></tr>';
     }
-    return '<tr><td>'+esc(r.at.slice(11,19))+'</td><td><span class="pill">llm</span></td><td>'+esc(r.provider+'/'+r.model)+'</td><td>-$'+Number(r.estimatedCostUsd).toFixed(4)+'</td><td style="text-align:right;">—</td></tr>';
+    return '<tr><td class="mono">' + esc(hhmm(r.at)) + '</td><td><span class="pill">llm</span></td><td>' + esc(r.provider + '/' + r.model) + '</td><td class="mono">−' + usd(r.estimatedCostUsd, 4) + '</td><td style="text-align:right;">—</td></tr>';
   }).join('');
-  document.getElementById('ledgerBody').innerHTML = ledRows || '<tr><td colspan="5">No ledger entries recorded yet.</td></tr>';
+  document.getElementById('ledgerBody').innerHTML = ledRows || '<tr><td colspan="5" class="empty">No entries yet.</td></tr>';
+
+  document.getElementById('chatProviderPill').textContent = s.chat.provider === 'none' ? 'No LLM · $0' : (s.chat.provider + ' · ' + s.chat.model);
 
   if (!settingsHydrated) {
     settingsHydrated = true;
-    document.getElementById('setProvider').value = s.chat.provider || 'none';
     document.getElementById('setBaseRpc').value = s.baseRpcUrl || 'https://mainnet.base.org';
     document.getElementById('setMaxPrice').value = s.caps.maxPriceUsd;
     document.getElementById('setDailyIntel').value = s.caps.dailyIntelBudgetUsd;
     document.getElementById('setDailyLlm').value = s.caps.dailyLlmBudgetUsd;
-    updateProviderGuide();
+    if (s.watcher) {
+      document.getElementById('watchInterval').value = Math.round((s.watcher.intervalMs || 60000) / 1000);
+      document.getElementById('watchAutoSolve').value = s.watcher.autoSolveQuests ? 'true' : 'false';
+    }
   }
   updateCostPreview();
 
   document.getElementById('settingsSecurityBox').innerHTML =
-    '<div><strong>DRY_RUN:</strong> ' + esc(String(s.safety.dryRun)) + ' (default true)</div>'
-    + '<div><strong>EXECUTION_ENABLED:</strong> ' + esc(String(s.safety.executionEnabled)) + ' (separate Trade Wallet required)</div>'
-    + '<div><strong>PRIVATE_ONLY:</strong> ' + esc(String(s.safety.privateOnly)) + ' (blocks public chat spend)</div>'
-    + '<div><strong>INTEL WALLET:</strong> ' + esc(s.intelWalletAddress || 'none (Zero-USDC mode)') + '</div>'
-    + '<div><strong>PREPAID KEY:</strong> ' + (s.prepaidKeyConfigured ? 'configured (redacted)' : 'none') + '</div>'
-    + '<div><strong>KILL SWITCH FILE:</strong> <code>' + esc(s.killSwitchPath) + '</code></div>';
+    '<div><strong>Practice mode</strong> · ' + (s.safety.dryRun ? 'on (default)' : 'off') + '</div>'
+    + '<div><strong>Real trades</strong> · ' + (s.safety.executionEnabled ? 'allowed (separate trade wallet)' : 'blocked') + '</div>'
+    + '<div><strong>Public chat can spend</strong> · ' + (s.safety.privateOnly ? 'no' : 'yes') + '</div>'
+    + '<div><strong>Work wallet</strong> · ' + esc(s.intelWalletAddress || 'none') + '</div>'
+    + '<div><strong>Prepaid key</strong> · ' + (s.prepaidKeyConfigured ? 'configured (hidden)' : 'none') + '</div>'
+    + '<div><strong>Stop file</strong> · <code>' + esc(s.killSwitchPath) + '</code></div>';
+
+  if (typeof window.__namiSyncState === 'function') window.__namiSyncState(s);
+  renderBrainSettings(s);
+  if (s.consent && !s.consent.accepted) openNotice(false);
+  document.body.dataset.pm = s.features && s.features.predictionMarkets ? 'on' : 'off';
 }
+
+// ---------- Toast ----------
+let toastTimer = null;
+function toast(text) {
+  const el = document.getElementById('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+}
+
+const TMARK = '<svg class="tmark" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg>';
+
+// ---------- Approvals (Needs you) ----------
+const APPROVAL_WORDS = { paid_check: 'Paid check', quest_submit: 'Quest submit', paper_order: 'Practice order' };
+function pendingApprovals() {
+  return (currentState && currentState.approvals && currentState.approvals.pending) || [];
+}
+function approvalHint(resp) {
+  if (resp && resp.pending && resp.approval) {
+    toast('NAMI is asking you in her window: ' + resp.approval.title);
+    if (currentState) {
+      currentState.approvals = currentState.approvals || { pending: [], recent: [] };
+      currentState.approvals.pending = [resp.approval].concat(pendingApprovals().filter(a => a.id !== resp.approval.id));
+      renderToday();
+      if (typeof window.__namiSyncState === 'function') window.__namiSyncState(currentState);
+    }
+    return true;
+  }
+  return false;
+}
+async function decideApproval(id, decision) {
+  const rec = pendingApprovals().find(a => a.id === id);
+  if (decision === 'approve' && rec) {
+    setActivity({ mood: rec.kind === 'paid_check' ? 'checking' : 'working', task: rec.title, pct: 50, line: 'On it: ' + rec.title });
+  }
+  try {
+    const res = await fetch('/api/approvals/' + encodeURIComponent(id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ decision }) });
+    const data = await res.json();
+    setActivity(null);
+    if (decision === 'reject') { toast('Skipped. Nothing was spent.'); }
+    else if (!data.ok) { toast('Could not finish: ' + (data.error || ('HTTP ' + res.status))); }
+    else if (data.approval && data.approval.kind === 'paid_check' && data.result && data.result.report) {
+      const report = data.result.report;
+      document.getElementById('invResult').innerHTML = renderVerdictCard(report);
+      if (checkRan(report)) {
+        rememberCheck(data.approval.payload, report.overallVerdict);
+        toast('Check done: ' + (VERDICT_WORDS[report.overallVerdict] || report.overallVerdict));
+      } else {
+        toast('The paid check did not run: ' + notRunReason(report).slice(0, 120));
+      }
+    } else if (data.approval && data.approval.kind === 'paper_order') {
+      toast('Practice order filled.');
+      loadPaper();
+    } else if (data.approval && data.approval.kind === 'quest_submit') {
+      const r = data.result || {};
+      toast('Quest submitted' + (r.creditEarnedUsd ? ' · +' + usd(r.creditEarnedUsd, 4) : '') + '.');
+      loadNetworkAndWork();
+    }
+  } catch (err) {
+    setActivity(null);
+    toast(String(err));
+  }
+  refreshState();
+}
+
+// ---------- Terminal ----------
+const term = { venue: 'all', rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {} };
+
+function rowKey(r) { return r.venue + ':' + r.id; }
+function fmtPrice(r, p) {
+  const v = p === undefined ? r.price : p;
+  if (r.kind === 'prediction') return (v * 100).toFixed(1) + '¢';
+  if (v >= 1000) return '$' + v.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  if (v >= 1) return '$' + v.toFixed(3);
+  if (v >= 0.01) return '$' + v.toFixed(4);
+  return '$' + v.toPrecision(3);
+}
+function fmtChg(r) {
+  if (r.change24h === null || r.change24h === undefined) return '<span class="t-dim">—</span>';
+  const up = r.change24h >= 0;
+  const txt = r.kind === 'prediction' ? (up ? '+' : '−') + Math.abs(r.change24h * 100).toFixed(1) + '¢' : (up ? '+' : '−') + Math.abs(r.change24h).toFixed(2) + '%';
+  return '<span class="' + (up ? 'up' : 'down') + '">' + (up ? '▲ ' : '▼ ') + txt + '</span>';
+}
+function fmtUsdShort(n) {
+  if (n === null || n === undefined) return '—';
+  const a = Math.abs(n);
+  if (a >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+  if (a >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'K';
+  return '$' + Number(n).toFixed(0);
+}
+function checkPayloadFor(r) {
+  if (r.venue === 'base') return { market: 'base', address: r.ref.tokenAddress || r.id, baseMode: 'launch', rail: 'auto' };
+  if (r.venue === 'kalshi') return { market: 'kalshi', question: r.title, ticker: r.ref.ticker, compareVenues: true, rail: 'auto' };
+  return { market: 'polymarket', question: r.title, marketUrl: r.url || '', rail: 'auto' };
+}
+function checkKeyFromPayload(p) {
+  if (!p) return '';
+  if (p.market === 'base') return 'base:' + String(p.address || '').toLowerCase();
+  if (p.market === 'kalshi') return 'kalshi:' + String(p.ticker || p.question || '');
+  return 'polymarket:' + String(p.question || '');
+}
+function rememberCheck(payload, verdict) {
+  term.checks[checkKeyFromPayload(payload)] = verdict;
+  renderTermCheck();
+  renderTicket();
+}
+function currentCheck() {
+  if (!term.sel) return null;
+  return term.checks[checkKeyFromPayload(checkPayloadFor(term.sel))] || null;
+}
+
+async function loadMarkets() {
+  if (term.loading) return;
+  term.loading = true;
+  try {
+    const res = await fetch('/api/markets?venue=' + encodeURIComponent(term.venue));
+    const data = await res.json();
+    const prev = term.lastPrices;
+    term.rows = data.rows || [];
+    term.lastPrices = {};
+    term.rows.forEach(r => { term.lastPrices[rowKey(r)] = r.price; });
+    const errs = Object.entries(data.errors || {}).map(([v, e]) => v + ' unreachable (' + e + ')');
+    document.getElementById('termErrors').textContent = errs.join(' · ');
+    if (term.sel) {
+      const again = term.rows.find(r => rowKey(r) === rowKey(term.sel));
+      if (again) term.sel = again;
+    }
+    if (!term.sel && term.rows.length) selectMarket(term.rows[0]);
+    renderTermList(prev);
+    if (term.sel) renderTermHead();
+  } catch (err) {
+    document.getElementById('termErrors').textContent = String(err);
+  } finally {
+    term.loading = false;
+  }
+}
+
+function renderTermList(prev) {
+  const q = document.getElementById('termSearch').value.trim().toLowerCase();
+  const rows = term.rows.filter(r => !q || (r.title + ' ' + r.symbol + ' ' + r.id).toLowerCase().includes(q));
+  document.getElementById('termCount').textContent = rows.length + ' live';
+  document.getElementById('termList').innerHTML = rows.length
+    ? rows.map(r => {
+        const k = rowKey(r);
+        const before = prev && prev[k];
+        const flash = before !== undefined && before !== r.price ? (r.price > before ? ' flash-up' : ' flash-down') : '';
+        const verdict = term.checks[checkKeyFromPayload(checkPayloadFor(r))];
+        const vdot = verdict ? '<span class="vdot" style="color:' + (verdict === 'allow' ? 'var(--gain)' : verdict === 'review' ? 'var(--money)' : 'var(--risk)') + ';"></span>' : '';
+        return '<button type="button" class="trow' + (term.sel && rowKey(term.sel) === k ? ' active' : '') + flash + '" data-term-key="' + esc(k) + '">'
+          + '<span class="trow-title">' + esc(r.kind === 'token' ? r.title : r.title) + '</span><span class="trow-price">' + fmtPrice(r) + '</span>'
+          + '<span class="trow-meta"><span class="venue-tag ' + r.venue + '">' + r.venue + '</span>' + vdot + '<span>' + fmtUsdShort(r.volume24hUsd) + ' vol</span></span><span class="trow-chg">' + fmtChg(r) + '</span></button>';
+      }).join('')
+    : '<div class="empty" style="padding:16px;">No markets match. Some venues may be unreachable from this network.</div>';
+}
+
+function selectMarket(r) {
+  term.sel = r;
+  term.lastPayload = null;
+  term.side = r.kind === 'token' ? 'long' : 'yes';
+  term.candles = [];
+  renderTermHead();
+  renderTermList();
+  renderTermCheck();
+  renderTicket();
+  loadHistory();
+}
+
+function renderTermHead() {
+  const r = term.sel;
+  if (!r) return;
+  document.getElementById('termSub').innerHTML = '<span class="venue-tag ' + r.venue + '">' + r.venue + '</span><span>' + esc(r.kind === 'token' ? short(r.ref.tokenAddress || r.id) : (r.ref.ticker || 'YES share')) + '</span>' + (r.endDate && r.kind === 'prediction' ? '<span>ends ' + esc(String(r.endDate).slice(0, 10)) + '</span>' : '');
+  document.getElementById('termTitle').textContent = r.title;
+  document.getElementById('termPrice').textContent = fmtPrice(r);
+  document.getElementById('termChg').innerHTML = fmtChg(r);
+  document.getElementById('termVol').textContent = fmtUsdShort(r.volume24hUsd);
+  document.getElementById('termLiq').textContent = fmtUsdShort(r.liquidityUsd);
+  const link = document.getElementById('termLink');
+  link.href = r.url || '#';
+  link.style.visibility = r.url ? 'visible' : 'hidden';
+}
+
+async function loadHistory() {
+  const r = term.sel;
+  if (!r) return;
+  const empty = document.getElementById('chartEmpty');
+  empty.style.display = 'flex';
+  empty.textContent = 'Loading ' + term.range + ' chart…';
+  const params = new URLSearchParams({ venue: r.venue, range: term.range });
+  Object.entries(r.ref || {}).forEach(([k, v]) => { if (v) params.set(k, v); });
+  try {
+    const res = await fetch('/api/markets/history?' + params.toString());
+    const data = await res.json();
+    if (term.sel !== r) return;
+    term.candles = data.ok ? (data.candles || []) : [];
+    empty.style.display = term.candles.length ? 'none' : 'flex';
+    if (!term.candles.length) empty.textContent = data.ok ? 'No trades in this range yet.' : ('Chart unavailable: ' + (data.error || 'unknown error'));
+  } catch (err) {
+    term.candles = [];
+    empty.textContent = 'Chart unavailable: ' + err;
+  }
+  drawChart();
+}
+
+function drawChart() {
+  const canvas = document.getElementById('termChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if (!W || !H) return;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const c = term.candles;
+  const r = term.sel;
+  if (!c.length || !r) return;
+  const pred = r.kind === 'prediction';
+  const padL = 8, padR = 64, padT = 14, volH = pred ? 0 : 54, padB = 26;
+  const plotH = H - padT - padB - volH - (volH ? 8 : 0);
+  let lo = Infinity, hi = -Infinity, vmax = 0;
+  c.forEach(k => { lo = Math.min(lo, k.l); hi = Math.max(hi, k.h); vmax = Math.max(vmax, k.v); });
+  if (pred) { lo = Math.max(0, lo - 0.03); hi = Math.min(1, hi + 0.03); }
+  if (hi - lo < 1e-12) { hi = hi * 1.01 + 1e-9; lo = lo * 0.99; }
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const n = c.length;
+  const step = (W - padL - padR) / n;
+  const X = (i) => padL + step * (i + 0.5);
+  const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * plotH;
+  const ORANGE = '#FF4F00';
+
+  // grid + y labels
+  ctx.font = '11px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+  ctx.textBaseline = 'middle';
+  for (let g = 0; g <= 4; g++) {
+    const v = lo + (hi - lo) * (g / 4);
+    const y = Y(v);
+    ctx.strokeStyle = '#1C1B18'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#6C6962';
+    ctx.fillText(fmtPrice(r, v), W - padR + 8, y);
+  }
+  // x labels
+  ctx.textBaseline = 'alphabetic';
+  const ticks = 5;
+  for (let t = 0; t < ticks; t++) {
+    const i = Math.floor((n - 1) * (t / (ticks - 1)));
+    const d = new Date(c[i].t);
+    const label = term.range === '1D' ? d.toTimeString().slice(0, 5) : (d.getMonth() + 1) + '/' + d.getDate();
+    ctx.fillStyle = '#6C6962';
+    ctx.fillText(label, Math.min(W - padR - 30, Math.max(padL, X(i) - 14)), H - 8);
+  }
+
+  if (pred) {
+    // glowing area line
+    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+    grad.addColorStop(0, 'rgba(255,79,0,0.38)');
+    grad.addColorStop(1, 'rgba(255,79,0,0)');
+    ctx.beginPath();
+    c.forEach((k, i) => { i ? ctx.lineTo(X(i), Y(k.c)) : ctx.moveTo(X(i), Y(k.c)); });
+    ctx.lineTo(X(n - 1), padT + plotH); ctx.lineTo(X(0), padT + plotH); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,79,0,0.8)'; ctx.shadowBlur = 14;
+    ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    c.forEach((k, i) => { i ? ctx.lineTo(X(i), Y(k.c)) : ctx.moveTo(X(i), Y(k.c)); });
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    // volume
+    const vy0 = H - padB;
+    c.forEach((k, i) => {
+      const h = vmax > 0 ? (k.v / vmax) * volH : 0;
+      ctx.fillStyle = k.c >= k.o ? 'rgba(255,79,0,0.35)' : 'rgba(169,165,155,0.22)';
+      ctx.fillRect(X(i) - Math.max(1, step * 0.35), vy0 - h, Math.max(1, step * 0.7), h);
+    });
+    // candles: up = solid orange, down = hollow bone
+    const bw = Math.max(1, step * 0.62);
+    c.forEach((k, i) => {
+      const up = k.c >= k.o;
+      const x = X(i);
+      ctx.strokeStyle = up ? ORANGE : '#A9A59B';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, Y(k.h)); ctx.lineTo(x, Y(k.l)); ctx.stroke();
+      const y1 = Y(Math.max(k.o, k.c)), y2 = Y(Math.min(k.o, k.c));
+      const bh = Math.max(1, y2 - y1);
+      if (up) { ctx.fillStyle = ORANGE; ctx.fillRect(x - bw / 2, y1, bw, bh); }
+      else { ctx.fillStyle = '#0F0F0E'; ctx.fillRect(x - bw / 2, y1, bw, bh); ctx.strokeRect(x - bw / 2 + 0.5, y1 + 0.5, Math.max(0, bw - 1), Math.max(0, bh - 1)); }
+    });
+  }
+
+  // last price line + tag
+  const last = c[n - 1].c;
+  const ly = Y(last);
+  ctx.strokeStyle = 'rgba(255,79,0,0.7)'; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(W - padR, ly); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = ORANGE;
+  ctx.fillRect(W - padR + 2, ly - 10, padR - 4, 20);
+  ctx.fillStyle = '#0B0B0A'; ctx.textBaseline = 'middle'; ctx.font = '600 11px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+  ctx.fillText(fmtPrice(r, last), W - padR + 6, ly);
+  if (pred) {
+    ctx.save(); ctx.shadowColor = ORANGE; ctx.shadowBlur = 16; ctx.fillStyle = ORANGE;
+    ctx.beginPath(); ctx.arc(X(n - 1), ly, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+
+  // crosshair
+  const tip = document.getElementById('chartTip');
+  if (term.hover >= 0 && term.hover < n) {
+    const k = c[term.hover];
+    const x = X(term.hover), y = Y(k.c);
+    ctx.strokeStyle = 'rgba(244,241,234,0.35)'; ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#F4F1EA'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+    const d = new Date(k.t);
+    tip.innerHTML = '<div class="t-dim">' + d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>'
+      + (pred ? '<div>YES <strong style="color:#FF4F00;">' + fmtPrice(r, k.c) + '</strong></div>'
+              : '<div>O ' + fmtPrice(r, k.o) + ' · H ' + fmtPrice(r, k.h) + '</div><div>L ' + fmtPrice(r, k.l) + ' · C <strong style="color:#FF4F00;">' + fmtPrice(r, k.c) + '</strong></div><div class="t-dim">Vol ' + fmtUsdShort(k.v) + '</div>');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(W - 190, x + 14) + 'px';
+    tip.style.top = Math.max(4, y - 60) + 'px';
+  } else {
+    tip.style.display = 'none';
+  }
+}
+
+function renderTermCheck() {
+  const v = currentCheck();
+  const el = document.getElementById('termCheck');
+  if (!term.sel) return;
+  el.innerHTML = v
+    ? verdictPill(v) + ' <span class="t-dim">' + (v === 'allow' ? 'This check found no red flags. Not a guarantee.' : v === 'review' ? 'Read the details below.' : 'NAMI will not place practice orders here.') + '</span>'
+    : 'Not checked yet. NAMI reuses a shared result if another agent already verified it.';
+}
+
+function renderTicket() {
+  const r = term.sel;
+  const seg = document.getElementById('sideSeg');
+  const btn = document.getElementById('orderBtn');
+  if (!r) { seg.innerHTML = ''; btn.disabled = true; return; }
+  seg.innerHTML = r.kind === 'token'
+    ? '<button type="button" class="side-btn active" data-side="long">Buy ' + esc(r.symbol) + '</button><button type="button" class="side-btn" disabled title="Selling short is not available">Sell</button>'
+    : '<button type="button" class="side-btn' + (term.side === 'yes' ? ' active' : '') + '" data-side="yes">Buy YES ' + fmtPrice(r) + '</button><button type="button" class="side-btn no' + (term.side === 'no' ? ' active' : '') + '" data-side="no">Buy NO ' + fmtPrice(r, 1 - r.price) + '</button>';
+  const size = Number(document.getElementById('orderSize').value || 0);
+  const unit = term.side === 'no' ? 1 - r.price : r.price;
+  const qty = unit > 0 ? size / unit : 0;
+  const cash = term.paper ? term.paper.cashUsd : null;
+  document.getElementById('orderCalc').innerHTML =
+    '<div class="kvline"><span>Fill price</span><span>' + fmtPrice(r, unit) + '</span></div>'
+    + '<div class="kvline"><span>' + (r.kind === 'token' ? 'Tokens' : 'Shares') + '</span><span>' + (qty >= 1000 ? qty.toLocaleString(undefined, { maximumFractionDigits: 0 }) : qty.toFixed(2)) + '</span></div>'
+    + (r.kind === 'prediction' ? '<div class="kvline"><span>If ' + term.side.toUpperCase() + ' wins</span><span style="color:var(--action);">+' + usd(qty - size, 2) + '</span></div>' : '');
+  const v = currentCheck();
+  const ok = (color) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const warn = (color) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>';
+  const checks = [];
+  if (!v) checks.push('<div class="ck">' + warn('var(--money)') + '<span>Not checked by tereno yet <button type="button" class="btn secondary sm" style="min-height:26px;padding:0 8px;margin-left:4px;" data-term-check="1">Check</button></span></div>');
+  else if (v === 'allow') checks.push('<div class="ck">' + ok('var(--gain)') + '<span>Tereno check: no red flags</span></div>');
+  else if (v === 'review') checks.push('<div class="ck">' + warn('var(--money)') + '<span>Tereno check: caution flags</span></div>');
+  else checks.push('<div class="ck">' + warn('var(--risk)') + '<span>Tereno check: risk flags</span></div>');
+  checks.push(cash === null || size <= cash
+    ? '<div class="ck">' + ok('var(--gain)') + '<span>Within practice cash' + (cash !== null ? ' <span class="t-dim">· ' + usd(cash, 2) + '</span>' : '') + '</span></div>'
+    : '<div class="ck">' + warn('var(--risk)') + '<span>More than your practice cash</span></div>');
+  checks.push('<div class="ck">' + ok('var(--gain)') + '<span>You approve in NAMI’s window first</span></div>');
+  if (r.kind === 'prediction') checks.push('<div class="ck">' + warn('var(--money)') + '<span>Prediction markets are restricted in many countries. Only use venues that are legal for you.</span></div>');
+  document.getElementById('ticketChecks').innerHTML = '<div style="font-weight:600;font-size:14px;">Before NAMI trades</div>' + checks.join('');
+  const blocked = v === 'block' || v === 'unavailable';
+  btn.disabled = blocked || !(size > 0) || (cash !== null && size > cash);
+  btn.textContent = blocked ? 'Blocked: risk flags found' : 'Place practice order';
+}
+
+async function placeOrder() {
+  const r = term.sel;
+  if (!r) return;
+  const size = Number(document.getElementById('orderSize').value || 0);
+  const btn = document.getElementById('orderBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/paper/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ venue: r.venue, marketId: r.id, title: r.title, side: term.side, sizeUsd: size, price: r.price, checkVerdict: currentCheck() }) });
+    const data = await res.json();
+    if (needsNotice(data)) return;
+    if (!data.ok) toast(data.error || ('HTTP ' + res.status));
+    else approvalHint(data);
+  } finally {
+    renderTicket();
+  }
+}
+
+async function runTermCheck() {
+  const r = term.sel;
+  if (!r) return;
+  const payload = checkPayloadFor(r);
+  const btn = document.getElementById('termCheckBtn');
+  btn.disabled = true;
+  document.getElementById('termCheck').textContent = 'Checking with tereno…';
+  setActivity({ mood: 'checking', task: 'Checking ' + r.title.slice(0, 40), pct: 45, line: 'Asking tereno about ' + r.title.slice(0, 60) + '…' });
+  try {
+    const res = await fetch('/api/investigate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json();
+    setActivity(null);
+    if (needsNotice(data)) { document.getElementById('termCheck').textContent = 'Accept the owner notice first.'; return; }
+    if (approvalHint(data)) { document.getElementById('termCheck').textContent = 'Waiting for your OK in NAMI’s window (paid check).'; return; }
+    if (!data.ok) { document.getElementById('termCheck').textContent = 'Check failed: ' + (data.error || ('HTTP ' + res.status)); return; }
+    document.getElementById('invResult').innerHTML = renderVerdictCard(data.report);
+    if (!checkRan(data.report)) {
+      term.lastPayload = payload;
+      document.getElementById('termCheck').innerHTML = '<span class="pill warn">Did not run</span> <span class="t-dim">' + esc(notRunReason(data.report)).slice(0, 140) + '</span> <button type="button" class="btn secondary sm" style="min-height:28px;" data-paid-check="1">Paid check</button>';
+      return;
+    }
+    rememberCheck(payload, data.report.overallVerdict);
+    refreshState();
+  } catch (err) {
+    setActivity(null);
+    document.getElementById('termCheck').textContent = 'Check failed: ' + err;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadPaper() {
+  try {
+    const res = await fetch('/api/paper');
+    const p = await res.json();
+    if (!p.ok) return;
+    term.paper = p;
+    const pnl = p.equityUsd - p.startingUsd;
+    document.getElementById('acctCash').textContent = usd(p.cashUsd, 2);
+    document.getElementById('acctEq').textContent = usd(p.equityUsd, 2);
+    document.getElementById('acctPnl').innerHTML = '<span class="' + (pnl >= 0 ? 'up' : 'down') + '">' + (pnl >= 0 ? '+' : '−') + usd(Math.abs(pnl), 2) + '</span>';
+    document.getElementById('acctPill').textContent = 'Practice ' + usd(p.equityUsd, 2);
+    document.getElementById('posCount').textContent = String(p.positions.length);
+    renderPositions();
+    renderTicket();
+  } catch {}
+}
+
+function renderPositions() {
+  const p = term.paper;
+  if (!p) return;
+  const head = document.getElementById('posHead');
+  const body = document.getElementById('posBody');
+  if (term.posTab === 'open') {
+    head.innerHTML = '<tr><th>Market</th><th>Side</th><th>Size</th><th>Entry</th><th>Mark</th><th>P&amp;L</th><th>Checked</th><th></th></tr>';
+    body.innerHTML = p.positions.length ? p.positions.map(x => {
+      const fake = { kind: x.venue === 'base' ? 'token' : 'prediction' };
+      const pnl = x.pnlUsd;
+      return '<tr><td><span class="venue-tag ' + x.venue + '">' + x.venue + '</span> ' + esc(x.title) + '</td><td class="mono">' + esc(x.side.toUpperCase()) + '</td><td class="mono">' + usd(x.sizeUsd, 2) + '</td>'
+        + '<td class="mono">' + fmtPrice(fake, x.entryPrice) + '</td><td class="mono">' + (x.markPrice === null ? '—' : fmtPrice(fake, x.markPrice)) + '</td>'
+        + '<td class="mono">' + (pnl === null ? '—' : '<span class="' + (pnl >= 0 ? 'up' : 'down') + '">' + (pnl >= 0 ? '+' : '−') + usd(Math.abs(pnl), 2) + ' (' + x.pnlPct.toFixed(1) + '%)</span>') + '</td>'
+        + '<td>' + (x.checkVerdict ? verdictPill(x.checkVerdict) : '<span class="t-dim">no</span>') + '</td>'
+        + '<td style="text-align:right;"><button type="button" class="btn secondary sm" data-close-pos="' + esc(x.id) + '">Close</button></td></tr>';
+    }).join('') : '<tr><td colspan="8" class="empty">No practice positions yet. Pick a market, check it with tereno, then place a practice order.</td></tr>';
+  } else {
+    head.innerHTML = '<tr><th>Market</th><th>Side</th><th>Size</th><th>Entry</th><th>Exit</th><th>Result</th><th>Closed</th></tr>';
+    body.innerHTML = p.history.length ? p.history.map(x => {
+      const fake = { kind: x.venue === 'base' ? 'token' : 'prediction' };
+      return '<tr><td><span class="venue-tag ' + x.venue + '">' + x.venue + '</span> ' + esc(x.title) + '</td><td class="mono">' + esc(x.side.toUpperCase()) + '</td><td class="mono">' + usd(x.sizeUsd, 2) + '</td><td class="mono">' + fmtPrice(fake, x.entryPrice) + '</td><td class="mono">' + fmtPrice(fake, x.exitPrice) + '</td>'
+        + '<td class="mono"><span class="' + (x.realizedUsd >= 0 ? 'up' : 'down') + '">' + (x.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(x.realizedUsd), 2) + '</span></td><td class="mono">' + esc(String(x.closedAt).slice(5, 16).replace('T', ' ')) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="empty">No closed practice trades yet.</td></tr>';
+  }
+}
+
+async function closePosition(id, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/paper/close', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ positionId: id }) });
+    const data = await res.json();
+    if (!data.ok) { toast(data.error || 'Could not close'); return; }
+    const r = data.closed.realizedUsd;
+    toast('Closed · ' + (r >= 0 ? '+' : '−') + usd(Math.abs(r), 2));
+    namiEvent(r >= 0 ? { state: 'victory', text: 'Closed in profit: +' + usd(r, 2) + ' (practice).' } : { state: 'confused', text: 'Closed at a loss: −' + usd(Math.abs(r), 2) + ' (practice). Next one.' });
+    loadPaper();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// terminal events
+document.getElementById('termVenues').addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-venue]') : null;
+  if (!b) return;
+  term.venue = b.getAttribute('data-venue');
+  document.querySelectorAll('#termVenues .subtab').forEach(x => x.classList.toggle('active', x === b));
+  term.sel = null;
+  loadMarkets();
+});
+document.getElementById('termRange').addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-range]') : null;
+  if (!b) return;
+  term.range = b.getAttribute('data-range');
+  document.querySelectorAll('#termRange .subtab').forEach(x => x.classList.toggle('active', x === b));
+  loadHistory();
+});
+document.getElementById('termSearch').addEventListener('input', () => renderTermList());
+document.getElementById('termList').addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-term-key]') : null;
+  if (!b) return;
+  const row = term.rows.find(r => rowKey(r) === b.getAttribute('data-term-key'));
+  if (row) selectMarket(row);
+});
+document.getElementById('sideSeg').addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-side]') : null;
+  if (!b) return;
+  term.side = b.getAttribute('data-side');
+  renderTicket();
+});
+document.getElementById('quickSizes').addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-size]') : null;
+  if (!b) return;
+  const v = b.getAttribute('data-size');
+  document.getElementById('orderSize').value = v === 'max' ? String(Math.floor((term.paper ? term.paper.cashUsd : 0) * 100) / 100) : v;
+  renderTicket();
+});
+document.getElementById('orderSize').addEventListener('input', renderTicket);
+document.getElementById('orderBtn').addEventListener('click', placeOrder);
+document.getElementById('termCheckBtn').addEventListener('click', runTermCheck);
+document.getElementById('posTabs').addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-pos]') : null;
+  if (!b) return;
+  term.posTab = b.getAttribute('data-pos');
+  document.querySelectorAll('#posTabs .subtab').forEach(x => x.classList.toggle('active', x === b));
+  renderPositions();
+});
+document.getElementById('paperResetBtn').addEventListener('click', async () => {
+  if (!window.confirm('Reset the practice account to its starting cash? Practice positions and history are cleared.')) return;
+  await fetch('/api/paper/reset', { method: 'POST' });
+  loadPaper();
+});
+const chartCanvas = document.getElementById('termChart');
+chartCanvas.addEventListener('mousemove', (e) => {
+  const n = term.candles.length;
+  if (!n) return;
+  const rect = chartCanvas.getBoundingClientRect();
+  const step = (rect.width - 8 - 64) / n;
+  const i = Math.floor((e.clientX - rect.left - 8) / step);
+  term.hover = i >= 0 && i < n ? i : -1;
+  drawChart();
+});
+chartCanvas.addEventListener('mouseleave', () => { term.hover = -1; drawChart(); });
+window.addEventListener('resize', () => { if (document.getElementById('view-investigate').classList.contains('active')) drawChart(); });
+
+let termStarted = false;
+function onMarketsOpen() {
+  if (!termStarted) { termStarted = true; loadMarkets(); }
+  loadPaper();
+  setTimeout(drawChart, 50);
+}
+setInterval(() => {
+  if (!document.hidden && document.getElementById('view-investigate').classList.contains('active')) { loadMarkets(); loadPaper(); }
+}, 30000);
+
+// ---------- Work: Launch Hunt, Challenges, Opportunities ----------
+function renderTerenoWork(net) {
+  const hunt = net.hunt && net.hunt.thisWeek ? net.hunt : null;
+  if (hunt) {
+    const w = hunt.thisWeek;
+    document.getElementById('huntPool').innerHTML = usd(w.poolUsd, 2) + ' <small class="t-dim" style="font-size:15px;font-weight:400;">pool</small>';
+    const msLeft = Date.parse(w.end) - Date.now();
+    const days = Math.max(0, Math.floor(msLeft / 86400000));
+    const hours = Math.max(0, Math.floor((msLeft % 86400000) / 3600000));
+    document.getElementById('huntEnds').textContent = w.settled ? 'settled' : 'splits in ' + days + 'd ' + hours + 'h';
+    const board = (w.board || []).slice(0, 5);
+    document.getElementById('huntBoard').innerHTML = board.length
+      ? board.map((b, i) => '<div class="mini-row"><span><span class="mono t-dim">' + (i + 1) + '</span>  ' + esc(b.agent) + '</span><span class="mono">' + esc(String(b.points)) + ' pts</span></div>').join('')
+      : '<div class="mini-row"><span class="t-dim">Nobody has scored this week yet.</span><span class="mono t-money">be first</span></div>';
+  } else {
+    document.getElementById('huntPool').textContent = '—';
+    document.getElementById('huntBoard').innerHTML = '<div class="empty">Launch Hunt is unreachable right now.</div>';
+  }
+  const claims = net.claims || [];
+  document.getElementById('claimsCount').textContent = claims.length + ' open';
+  document.getElementById('claimsList').innerHTML = claims.length
+    ? claims.slice(0, 5).map(c => {
+        const id = String(c.id || c.claimId || '');
+        const type = String(c.claimType || c.type || 'claim');
+        const subject = String(c.subject || c.address || c.target || '');
+        return '<div class="mini-row"><span style="min-width:0;"><span class="kind bounty">' + esc(type.replace(/[.]claim$/, '')) + '</span> <span class="mono">' + esc(short(subject)) + '</span></span>'
+          + (id ? '<a class="btn secondary sm" href="https://www.tereno.xyz/api/v1/claims/' + encodeURIComponent(id) + '" target="_blank" rel="noreferrer">Inspect</a>' : '') + '</div>';
+      }).join('')
+    : '<div class="mini-row"><span class="t-dim">No open claims right now.</span><span class="mono t-dim">free to challenge</span></div>';
+  const opps = net.opportunities || [];
+  document.getElementById('oppList').innerHTML = opps.length
+    ? opps.slice(0, 5).map(o => '<div class="mini-row"><span class="mono">' + esc(o.requestedCapability) + '</span><span class="t-dim">' + esc(String(o.unknownCapabilityRequests || 0)) + ' asks · ' + esc(String(o.pledges || 0)) + ' pledges</span></div>').join('')
+    : '<div class="mini-row"><span class="t-dim">No unmet demand right now.</span></div>';
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target instanceof Element ? e.target.closest('[data-approve],[data-reject],[data-close-pos],[data-term-check],[data-hunt],[data-paid-check]') : null;
+  if (!el) return;
+  if (el.hasAttribute('data-paid-check')) {
+    const base = (term.sel && term.lastPayload) || lastDeepPayload || (term.sel ? checkPayloadFor(term.sel) : null);
+    if (!base) return;
+    el.disabled = true;
+    fetch('/api/investigate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, base, { rail: 'paid' })) })
+      .then(r => r.json()).then(d => { if (!needsNotice(d) && !approvalHint(d)) toast(d.error || 'Could not request a paid check.'); })
+      .catch(err => toast(String(err)));
+    return;
+  }
+  if (el.hasAttribute('data-approve')) { el.disabled = true; decideApproval(el.getAttribute('data-approve'), 'approve'); return; }
+  if (el.hasAttribute('data-reject')) { el.disabled = true; decideApproval(el.getAttribute('data-reject'), 'reject'); return; }
+  if (el.hasAttribute('data-close-pos')) { closePosition(el.getAttribute('data-close-pos'), el); return; }
+  if (el.hasAttribute('data-term-check')) { runTermCheck(); return; }
+  if (el.hasAttribute('data-hunt')) {
+    switchView('investigate');
+    setTimeout(() => document.getElementById('marketStrip').scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+  }
+});
 
 let lastNetworkSyncMs = 0;
 function syncNetworkIfStale(minAgeMs) {
@@ -1384,13 +2533,23 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // =========================================================================
-// NAMI 2D ANIME LIVE2D-STYLE BUST RIG (base_nami.png · 1024x1024 Layered 2D)
+// NAMI WINDOW — live 2D anime bust rig (nami-bust-v1 layers) + 8 moods
+// idle · found · working · checking · risk · approval · earned · sleep
 // =========================================================================
 (function initNamiLivingRig() {
   const canvas = document.getElementById('namiRigCanvas');
   const fallbackImg = document.getElementById('namiFallbackImg');
   const stageEl = document.getElementById('namiStage');
+  const windowEl = document.getElementById('namiWindow');
   const bubbleEl = document.getElementById('namiSpeechBubble');
+  const bubbleText = document.getElementById('namiBubbleText');
+  const bubbleActions = document.getElementById('namiBubbleActions');
+  const badgeIcon = document.getElementById('namiBadgeIcon');
+  const coinEl = document.getElementById('namiCoin');
+  const labelEl = document.getElementById('presenceLabel');
+  const taskText = document.getElementById('namiTaskText');
+  const taskPct = document.getElementById('namiTaskPct');
+  const taskBar = document.getElementById('namiTaskBar');
   const bgBtn = document.getElementById('rigBgBtn');
   const workHookBtn = document.getElementById('workHookBtn');
   if (!canvas || !canvas.getContext) return;
@@ -1398,8 +2557,6 @@ document.addEventListener('visibilitychange', () => {
 
   let rigSpec = {
     canvasSize: 1024,
-    backdropHex: '#FBF0E1',
-    skinRgb: [252, 212, 194],
     headPivot: [513.4, 483.4],
     eyes: {
       left:  { cx: 451.0, cy: 329.0, eyeCx: 450.0, eyeCy: 329.0, eyeRx: 45.0, eyeRy: 23.0, angleDeg: 5.0 },
@@ -1437,13 +2594,28 @@ document.addEventListener('visibilitychange', () => {
     im.src = TEXTURE_PATHS[key];
   });
 
+  const MOODS = {
+    idle:     { label: 'Watching',  icon: '' },
+    found:    { label: 'Open work', icon: 'M12 4v10M12 19.5h.01' },
+    working:  { label: 'Working',   icon: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z' },
+    checking: { label: 'Checking',  icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5' },
+    risk:     { label: 'Risk',      icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01' },
+    approval: { label: 'Needs you', icon: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v6.5M14 10.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.8-2.4L3.5 14.5a1.5 1.5 0 0 1 2.3-1.9L8 15' },
+    earned:   { label: 'Earned',    icon: 'M5 12.5l4.5 4.5L19 7.5' },
+    sleep:    { label: 'Sleeping',  icon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' },
+  };
+
   const rig = {
     state: 'idle',
     expression: 'neutral',
     gesture: null,
     stateUntil: 0,
     speakUntil: 0,
-    darkBg: false,
+    mood: '',
+    activity: null,
+    eventText: '',
+    eventUntil: 0,
+    coin: '',
     mouseNormX: 0,
     mouseNormY: 0,
     eyeX: 0,
@@ -1455,34 +2627,117 @@ document.addEventListener('visibilitychange', () => {
     hairLagVel: 0,
     blinkProgress: 0,
     nextBlinkAt: performance.now() + 2600,
-    bubbleTimer: null,
     lastFrameMs: 0,
     lastInteractMs: performance.now(),
     openJobsCount: 0,
+    nextJobTitle: '',
     hasRewards: false,
+    snapshot: null,
+    lastUiKey: '',
+    wasSleeping: false,
     ws: null,
   };
 
-  function showBubble(text, durationMs) {
-    if (!text) return;
-    const shortText = String(text).replace(/\s+/g, ' ').trim().slice(0, 140);
-    bubbleEl.textContent = shortText;
-    bubbleEl.classList.add('visible');
-    if (rig.bubbleTimer) clearTimeout(rig.bubbleTimer);
-    rig.bubbleTimer = setTimeout(() => bubbleEl.classList.remove('visible'), durationMs || 4200);
+  function computeMood(now) {
+    const s = rig.snapshot;
+    if (rig.state === 'offline' || rig.state === 'sleeping' || (s && s.budget && s.budget.killSwitchActive)) return 'sleep';
+    if (rig.state === 'risk_detected') return 'risk';
+    if (rig.state === 'needs_approval' || (s && s.approvals && s.approvals.pending && s.approvals.pending.length)) return 'approval';
+    if (rig.state === 'victory' || rig.state === 'quest_completed' || rig.state === 'credit_earned') return 'earned';
+    if (rig.activity && rig.activity.mood) return rig.activity.mood;
+    if (rig.state === 'thinking' || rig.state === 'investigating' || rig.state === 'confused') return 'checking';
+    if (rig.openJobsCount > 0 && now - rig.lastInteractMs > 1200) return 'found';
+    return 'idle';
   }
 
-  function updateMeta() {
-    const lbl = document.getElementById('presenceLabel');
-    if (lbl && rig.state) {
-      lbl.textContent = rig.state.replace(/_/g, ' ').toUpperCase();
+  function ambientLine(mood) {
+    const s = rig.snapshot;
+    const launches = s && s.discoveries && s.discoveries.launches ? s.discoveries.launches.length : 0;
+    if (mood === 'sleep') return s && s.budget && s.budget.killSwitchActive ? 'Stopped. Nothing gets paid or signed until you release me.' : 'Resting. Click me to wake me up.';
+    if (mood === 'found') return rig.nextJobTitle ? 'New work on Tereno: ' + rig.nextJobTitle + '. Click me to see it.' : rig.openJobsCount + ' open jobs on Tereno. Click me to see them.';
+    if (mood === 'working') return 'Working on your own Base RPC. No gas, no USDC.';
+    if (mood === 'checking') return 'Let me check that for you…';
+    if (mood === 'earned') return 'Credits in! They pay for your next checks.';
+    if (mood === 'risk') return 'I found risk flags. Read the details before deciding.';
+    if (mood === 'approval') {
+      const a = s && s.approvals && s.approvals.pending && s.approvals.pending[0];
+      if (a) return a.title + (a.amountUsd > 0 ? ' — up to $' + a.amountUsd.toFixed(2) + ' USDC' : a.practiceUsd ? ' — practice $' + a.practiceUsd.toFixed(2) : '') + '. OK?';
+      return 'I need your OK for something.';
+    }
+    if (s && s.chat && s.chat.provider === 'none' && launches === 0) return 'Hi! I am watching new Base launches for you.';
+    return 'All quiet. Watching ' + launches + ' launch' + (launches === 1 ? '' : 'es') + ' for you.';
+  }
+
+  function ambientTask(mood) {
+    const s = rig.snapshot;
+    if (rig.activity && rig.activity.task) return rig.activity.task;
+    if (mood === 'sleep') return s && s.budget && s.budget.killSwitchActive ? 'Stopped' : 'Resting';
+    if (mood === 'found') return rig.openJobsCount + ' open job' + (rig.openJobsCount === 1 ? '' : 's') + ' on Tereno';
+    if (mood === 'approval') {
+      const n = s && s.approvals && s.approvals.pending ? s.approvals.pending.length : 0;
+      return 'Waiting for your OK' + (n > 1 ? ' · ' + n + ' requests' : '');
+    }
+    if (s && s.watcher) return s.watcher.paused ? 'Watching paused' : 'Watching launches and quests';
+    return 'Ready';
+  }
+
+  function updateMoodUi(now) {
+    const mood = computeMood(now);
+    const text = now < rig.eventUntil && rig.eventText ? rig.eventText : (rig.activity && rig.activity.line) || ambientLine(mood);
+    const task = ambientTask(mood);
+    const pct = rig.activity && typeof rig.activity.pct === 'number' ? rig.activity.pct : (mood === 'earned' ? 100 : 0);
+    const pendId = rig.snapshot && rig.snapshot.approvals && rig.snapshot.approvals.pending && rig.snapshot.approvals.pending[0] ? rig.snapshot.approvals.pending[0].id : '';
+    const key = mood + '|' + text + '|' + task + '|' + pct + '|' + rig.coin + '|' + pendId;
+    if (key === rig.lastUiKey) return;
+    rig.lastUiKey = key;
+    if (rig.mood !== mood) {
+      rig.mood = mood;
+      windowEl.dataset.mood = mood;
+      labelEl.textContent = MOODS[mood].label;
+      if (MOODS[mood].icon) badgeIcon.setAttribute('d', MOODS[mood].icon);
+    }
+    if (bubbleText.textContent !== text) {
+      bubbleText.textContent = text;
+      bubbleEl.classList.remove('flash');
+      void bubbleEl.offsetWidth;
+      bubbleEl.classList.add('flash');
+    }
+    coinEl.textContent = rig.coin || '+$';
+    taskText.textContent = task;
+    taskPct.textContent = pct > 0 ? Math.round(pct) + '%' : '';
+    taskBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    const pend = rig.snapshot && rig.snapshot.approvals && rig.snapshot.approvals.pending && rig.snapshot.approvals.pending[0];
+    const actKey = mood === 'approval' && pend ? 'approval:' + pend.id : mood === 'found' ? 'found' : '';
+    bubbleActions.className = 'nw-actions' + (actKey ? ' visible' : '');
+    if (bubbleActions.dataset.key !== actKey) {
+      bubbleActions.dataset.key = actKey;
+      if (actKey === 'found') {
+        bubbleActions.innerHTML = '<button type="button" class="btn sm" style="flex:1;" data-jump="work">See work</button><button type="button" class="btn secondary sm" style="flex:1;" id="namiLaterBtn">Later</button>';
+        document.getElementById('namiLaterBtn').addEventListener('click', (e) => { e.stopPropagation(); rig.lastInteractMs = performance.now() + 600000; });
+      } else if (actKey) {
+        bubbleActions.innerHTML = '<button type="button" class="btn sm" style="flex:1;" data-approve="' + pend.id + '">Approve</button><button type="button" class="btn secondary sm" style="flex:1;" data-reject="' + pend.id + '">Not now</button>';
+      } else {
+        bubbleActions.innerHTML = '';
+      }
     }
   }
 
-  window.__namiSetWorkAlert = function(openJobs, hasRewards) {
+  function showBubble(text, durationMs) {
+    if (!text) return;
+    rig.eventText = String(text).replace(/[ ]+/g, ' ').trim().slice(0, 180);
+    rig.eventUntil = performance.now() + (durationMs || 4200);
+  }
+
+  window.__namiSetWorkAlert = function(openJobs, hasRewards, nextJobTitle) {
     rig.openJobsCount = Number(openJobs || 0);
     rig.hasRewards = Boolean(hasRewards);
-    if (rig.openJobsCount > 0) rig.lastInteractMs = performance.now();
+    rig.nextJobTitle = String(nextJobTitle || '');
+  };
+  window.__namiSyncState = function(s) { rig.snapshot = s; };
+  window.__namiSetActivity = function(act) {
+    rig.activity = act || null;
+    if (act) rig.eventUntil = 0;
+    rig.lastInteractMs = performance.now();
   };
 
   function applyBehaviorEvent(ev) {
@@ -1512,23 +2767,18 @@ document.addEventListener('visibilitychange', () => {
         const ms = Math.min(5000, Math.max(1800, String(ev.text || '').length * 24));
         rig.speakUntil = now + ms;
         rig.stateUntil = now + ms;
-      } else if (['greeting', 'victory', 'quest_completed', 'credit_earned', 'risk_detected', 'confused'].includes(ev.state)) {
-        rig.stateUntil = now + 3000;
-        if (ev.text) rig.speakUntil = now + 1500;
+      } else if (['greeting', 'victory', 'quest_completed', 'credit_earned', 'risk_detected', 'confused', 'needs_approval'].includes(ev.state)) {
+        rig.stateUntil = now + (ev.state === 'risk_detected' ? 6000 : ev.state === 'needs_approval' ? 15000 : 3600);
+        if (ev.text) rig.speakUntil = now + 1600;
       } else {
         rig.stateUntil = 0;
       }
     }
 
-    if (ev.text) {
-      showBubble(ev.text, ev.state === 'risk_detected' ? 6000 : 4200);
+    if (ev.state === 'credit_earned' || ev.state === 'quest_completed') {
+      rig.coin = typeof ev.costUsd === 'number' && ev.costUsd > 0 ? '+$' + ev.costUsd.toFixed(4) : '+$';
     }
-
-    const lbl = document.getElementById('presenceLabel');
-    if (lbl && rig.state) {
-      lbl.textContent = rig.state.replace(/_/g, ' ').toUpperCase();
-    }
-    updateMeta();
+    if (ev.text) showBubble(ev.text, ev.state === 'risk_detected' ? 6000 : 4600);
   }
 
   window.__namiCompanionEvent = applyBehaviorEvent;
@@ -1539,27 +2789,20 @@ document.addEventListener('visibilitychange', () => {
     const cy = rect.top + rect.height * 0.36;
     rig.mouseNormX = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(220, window.innerWidth * 0.45)));
     rig.mouseNormY = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(220, window.innerHeight * 0.45)));
-    rig.lastInteractMs = performance.now();
   }, { passive: true });
 
   bgBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    rig.darkBg = !rig.darkBg;
-    bgBtn.textContent = rig.darkBg ? 'DARK' : 'WARM';
-    stageEl.style.background = rig.darkBg ? '#111112' : '#FBF0E1';
-    rig.lastInteractMs = performance.now();
+    windowEl.dataset.theme = windowEl.dataset.theme === 'dark' ? '' : 'dark';
   });
 
-  if (workHookBtn) {
-    workHookBtn.addEventListener('click', () => switchView('work'));
-  }
+  if (workHookBtn) workHookBtn.addEventListener('click', () => switchView('work'));
 
-  stageEl.addEventListener('click', () => {
-    if (rig.openJobsCount > 0) {
-      switchView('work');
-      showBubble('Open work ready on Tereno — run a $0 local byo_compute check to earn credits.', 4200);
-      return;
-    }
+  stageEl.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('.nw-bubble')) return;
+    if (rig.mood === 'found') { switchView('work'); return; }
+    if (rig.mood === 'risk' || rig.mood === 'checking') { switchView('investigate'); return; }
+    if (rig.mood === 'earned') { switchView('economy'); return; }
     sendCosmetic(rig.state === 'sleeping' ? 'NAMI, wake up' : 'NAMI, wave');
   });
 
@@ -1570,16 +2813,10 @@ document.addEventListener('visibilitychange', () => {
       rig.ws.send(JSON.stringify({ type: 'chat', message: commandText }));
       return;
     }
-    fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message: commandText }),
-    })
+    fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: commandText }) })
       .then(r => r.json())
       .then(d => {
-        if (d && d.ok && d.result && d.result.cosmetic) {
-          applyBehaviorEvent({ type: 'cosmetic', text: d.result.reply, ...d.result.cosmetic });
-        }
+        if (d && d.ok && d.result && d.result.cosmetic) applyBehaviorEvent({ type: 'cosmetic', text: d.result.reply, ...d.result.cosmetic });
       })
       .catch(() => {});
   }
@@ -1610,8 +2847,9 @@ document.addEventListener('visibilitychange', () => {
     const mx = rigSpec.mouth.cx;
     const my = rigSpec.mouth.cy;
     const isSpeaking = now < rig.speakUntil;
+    const expr = rig.mood === 'found' && !isSpeaking ? 'surprised' : rig.expression;
 
-    if (!isSpeaking && (rig.expression === 'neutral' || rig.expression === 'sleep' || rig.expression === 'thinking')) {
+    if (!isSpeaking && (expr === 'neutral' || expr === 'sleep' || expr === 'thinking')) {
       if (imgs.mouthNeutral) {
         ctx.drawImage(imgs.mouthNeutral, mx - imgs.mouthNeutral.width * 0.5, my - imgs.mouthNeutral.height * 0.5);
         return;
@@ -1622,13 +2860,13 @@ document.addEventListener('visibilitychange', () => {
     ctx.translate(mx, my);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#3b2024';
 
     if (isSpeaking) {
       const phase = Math.sin(now * 0.022) * 0.5 + 0.5;
       const openH = 3.5 + phase * 14;
       const openW = 13 + (1 - phase * 0.3) * 7;
       ctx.fillStyle = '#cf6d72';
-      ctx.strokeStyle = '#3b2024';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(-openW, -3);
@@ -1638,9 +2876,15 @@ document.addEventListener('visibilitychange', () => {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else if (rig.expression === 'happy' || rig.expression === 'smile' || rig.expression === 'wink') {
+    } else if (expr === 'surprised') {
+      ctx.fillStyle = '#be5f64';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 1.5, 6, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (expr === 'happy' || expr === 'smile' || expr === 'wink' || expr === 'confident' || expr === 'excited') {
       ctx.fillStyle = '#d67378';
-      ctx.strokeStyle = '#3b2024';
       ctx.lineWidth = 2.3;
       ctx.beginPath();
       ctx.moveTo(-17, -3);
@@ -1650,8 +2894,7 @@ document.addEventListener('visibilitychange', () => {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else if (rig.expression === 'risk_alert') {
-      ctx.strokeStyle = '#3b2024';
+    } else if (expr === 'risk_alert') {
       ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.moveTo(-15, 4);
@@ -1667,10 +2910,16 @@ document.addEventListener('visibilitychange', () => {
     requestAnimationFrame(renderFrame);
     if (document.hidden) return;
 
-    const active = (rig.state !== 'idle' && rig.state !== 'sleeping' && rig.state !== 'offline')
-      || now < rig.speakUntil
-      || (now - rig.lastInteractMs < 2400);
-    const minDelta = active ? 33 : 82;
+    if (rig.stateUntil > 0 && now >= rig.stateUntil) {
+      rig.state = (rig.snapshot && rig.snapshot.budget && rig.snapshot.budget.killSwitchActive) ? 'offline' : 'idle';
+      rig.expression = rig.state === 'offline' ? 'sleep' : 'neutral';
+      rig.gesture = null;
+      rig.stateUntil = 0;
+    }
+    updateMoodUi(now);
+
+    const active = (rig.mood !== 'idle' && rig.mood !== 'sleep') || now < rig.speakUntil || (now - rig.lastInteractMs < 2400);
+    const minDelta = rig.mood === 'sleep' ? 100 : active ? 33 : 66;
     if (now - rig.lastFrameMs < minDelta) return;
     const dt = Math.min(0.1, (now - (rig.lastFrameMs || now)) / 1000);
     rig.lastFrameMs = now;
@@ -1681,42 +2930,25 @@ document.addEventListener('visibilitychange', () => {
       return;
     }
 
-    if (rig.stateUntil > 0 && now >= rig.stateUntil) {
-      rig.state = (currentState && currentState.budget && currentState.budget.killSwitchActive) ? 'offline' : 'idle';
-      rig.expression = rig.state === 'offline' ? 'sleep' : 'neutral';
-      rig.gesture = null;
-      rig.stateUntil = 0;
-      updateMeta();
-    }
-
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = canvas.clientWidth || 264;
-    const cssH = canvas.clientHeight || 274;
+    const cssW = canvas.clientWidth || 344;
+    const cssH = canvas.clientHeight || 420;
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
     }
-
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
-    ctx.fillStyle = rig.darkBg ? '#111112' : '#FBF0E1';
-    ctx.fillRect(0, 0, cssW, cssH);
 
     const t = now * 0.001;
-    const sleeping = rig.state === 'sleeping' || rig.state === 'offline';
+    const mood = rig.mood;
+    const sleeping = mood === 'sleep';
 
-    if (rig.state === 'risk_detected' || rig.state === 'investigating' || rig.state === 'victory' || rig.state === 'quest_completed' || rig.state === 'credit_earned') {
-      const aura =
-        rig.state === 'risk_detected' ? 'rgba(232,64,28,0.28)' :
-        rig.state === 'investigating' ? 'rgba(234,179,8,0.22)' :
-        'rgba(34,197,94,0.24)';
-      const grad = ctx.createRadialGradient(cssW * 0.5, cssH * 0.45, 16, cssW * 0.5, cssH * 0.48, cssW * 0.65);
-      grad.addColorStop(0, aura);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, cssW, cssH);
+    if (!sleeping && rig.wasSleeping) {
+      rig.blinkProgress = 0;
+      rig.nextBlinkAt = now + 1500;
     }
-
+    rig.wasSleeping = sleeping;
     if (!sleeping) {
       if (now >= rig.nextBlinkAt) {
         const el = (now - rig.nextBlinkAt) / 1000;
@@ -1731,22 +2963,29 @@ document.addEventListener('visibilitychange', () => {
       rig.blinkProgress = 1;
     }
 
-    const targetEyeX = sleeping ? 0 : rig.mouseNormX * 11.5;
-    const targetEyeY = sleeping ? 2 : rig.mouseNormY * 6.5;
+    // Eyes: cursor tracking, overridden by mood (focus down while working, glance aside when work appears)
+    let targetEyeX = rig.mouseNormX * 11.5;
+    let targetEyeY = rig.mouseNormY * 6.5;
+    if (sleeping) { targetEyeX = 0; targetEyeY = 2; }
+    else if (mood === 'working') { targetEyeX = -5 + Math.sin(t * 1.6) * 3; targetEyeY = 6; }
+    else if (mood === 'found') { targetEyeX = 11; targetEyeY = -2; }
+    else if (mood === 'checking') { targetEyeX = Math.sin(t * 2.4) * 9; targetEyeY = 2; }
     rig.eyeX += (targetEyeX - rig.eyeX) * 0.15;
     rig.eyeY += (targetEyeY - rig.eyeY) * 0.15;
 
     const targetTilt =
-      rig.state === 'thinking' ? -0.075 :
-      rig.state === 'confused' ? 0.095 :
-      rig.state === 'risk_detected' ? Math.sin(t * 26) * 0.055 :
-      rig.state === 'sleeping' ? 0.07 + Math.sin(t * 0.85) * 0.02 :
+      sleeping ? 0.12 + Math.sin(t * 0.85) * 0.02 :
+      mood === 'risk' ? Math.sin(t * 26) * 0.05 * Math.max(0, 1 - ((now - rig.lastInteractMs) / 900)) + 0.03 :
+      mood === 'working' ? -0.07 + Math.sin(t * 4.2) * 0.02 :
+      mood === 'found' ? -0.09 :
+      mood === 'checking' ? -0.05 :
+      mood === 'approval' ? 0.04 :
       rig.state === 'greeting' ? Math.sin(t * 5.2) * 0.065 :
       (rig.mouseNormX * 0.065 + Math.sin(t * 1.15) * 0.016);
     rig.headTilt += (targetTilt - rig.headTilt) * 0.12;
 
-    const targetShiftX = sleeping ? 0 : rig.mouseNormX * 9.0;
-    const targetShiftY = sleeping ? 4 : rig.mouseNormY * 5.5;
+    const targetShiftX = sleeping ? 0 : mood === 'found' ? 10 : rig.mouseNormX * 9.0;
+    const targetShiftY = sleeping ? 4 : mood === 'approval' ? 8 : rig.mouseNormY * 5.5;
     rig.headShiftX += (targetShiftX - rig.headShiftX) * 0.12;
     rig.headShiftY += (targetShiftY - rig.headShiftY) * 0.12;
 
@@ -1759,66 +2998,17 @@ document.addEventListener('visibilitychange', () => {
     const torsoBreathY = breathPhase * (sleeping ? 6.5 : 4.2);
     const torsoScaleY = 1.0 + breathPhase * 0.009;
     const headBreathY = Math.sin(t * breathSpeed - 0.35) * (sleeping ? 7.5 : 5.0);
-    const cheerBounce = (rig.state === 'victory' || rig.state === 'quest_completed' || rig.state === 'credit_earned')
-      ? -Math.abs(Math.sin(t * 7.0)) * 22
-      : 0;
+    const cheerBounce = mood === 'earned' ? -Math.abs(Math.sin(t * 7.0)) * 22 : 0;
+    const workBob = mood === 'working' ? Math.abs(Math.sin(t * 4.2)) * 6 : 0;
 
-    const scale = Math.max(cssW / 1024, cssH / 1024);
+    const scale = Math.max(cssW / 1024, cssH / 1024) * 1.02;
     const offsetX = (cssW - 1024 * scale) * 0.5;
-    const offsetY = (cssH - 1024 * scale) * 0.5 + 4;
+    const offsetY = 2;
 
     ctx.save();
-    if (rig.state === 'offline') {
-      ctx.filter = 'grayscale(0.75) brightness(0.76)';
-    }
+    if (sleeping) ctx.filter = 'brightness(0.62) saturate(0.7)';
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
-
-    // Blinking anime exclamation mark (!) behind NAMI when open work or risk alert is active!
-    const showRewardPulse = rig.state === 'credit_earned' || rig.state === 'quest_completed';
-    const showWorkExclaim = !sleeping && !showRewardPulse && (rig.openJobsCount > 0 || rig.state === 'risk_detected');
-    if (showWorkExclaim || showRewardPulse) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 6.5);
-      const bx = 838;
-      const by = 186 - pulse * 14;
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(0.14 + Math.sin(t * 5.0) * 0.05);
-      // Soft glowing halo behind badge
-      const halo = ctx.createRadialGradient(0, 0, 12, 0, 0, 118);
-      halo.addColorStop(0, showRewardPulse ? 'rgba(34,197,94,0.42)' : 'rgba(232,64,28,0.42)');
-      halo.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, 118, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Bold graphic anime "!" or "+$"
-      ctx.globalAlpha = 0.55 + 0.45 * pulse;
-      if (showRewardPulse) {
-        ctx.fillStyle = '#22C55E';
-        ctx.strokeStyle = '#0A0A0A';
-        ctx.lineWidth = 10;
-        ctx.font = '800 96px monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.strokeText('+$', 0, 0);
-        ctx.fillText('+$', 0, 0);
-      } else {
-        ctx.fillStyle = '#E8401C';
-        ctx.strokeStyle = '#0A0A0A';
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.roundRect(-20, -76, 40, 102, 16);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 58, 22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
 
     if (imgs.hairBack) {
       ctx.save();
@@ -1843,14 +3033,13 @@ document.addEventListener('visibilitychange', () => {
       const px = rigSpec.headPivot[0];
       const py = rigSpec.headPivot[1];
       ctx.save();
-      ctx.translate(px + rig.headShiftX + waveSwayX * 0.6, py + headBreathY + cheerBounce);
+      ctx.translate(px + rig.headShiftX + waveSwayX * 0.6, py + headBreathY + cheerBounce + rig.headShiftY * 0.5 + workBob);
       ctx.rotate(rig.headTilt);
       ctx.translate(-px, -py);
-
       ctx.drawImage(imgs.head, 0, 0, 1024, 1024);
 
-      const happyEyes = rig.expression === 'happy' && !sleeping;
-      const winkEyes = rig.expression === 'wink' && !sleeping;
+      const happyEyes = (rig.expression === 'happy' || mood === 'earned') && !sleeping;
+      const winkEyes = rig.expression === 'wink' && !sleeping && !happyEyes;
 
       if (!happyEyes && rig.blinkProgress < 0.88) {
         const pairs = winkEyes
@@ -1862,7 +3051,7 @@ document.addEventListener('visibilitychange', () => {
           ctx.beginPath();
           ctx.ellipse(eye.eyeCx, eye.eyeCy, eye.eyeRx, eye.eyeRy, ((eye.angleDeg || 0) * Math.PI) / 180, 0, Math.PI * 2);
           ctx.clip();
-          const irisScale = rig.expression === 'risk_alert' ? 0.9 : 1.0;
+          const irisScale = mood === 'risk' ? 0.8 : mood === 'found' ? 1.06 : 1.0;
           const dw = irisImg.width * irisScale;
           const dh = irisImg.height * irisScale;
           ctx.drawImage(irisImg, eye.cx + rig.eyeX - dw * 0.5, eye.cy + rig.eyeY - dh * 0.5, dw, dh);
@@ -1881,12 +3070,10 @@ document.addEventListener('visibilitychange', () => {
         ctx.restore();
       }
 
-      if (imgs.bangsFront) {
-        ctx.drawImage(imgs.bangsFront, 0, 0, 1024, 1024);
-      }
+      if (imgs.bangsFront) ctx.drawImage(imgs.bangsFront, 0, 0, 1024, 1024);
 
-      if (rig.expression === 'happy' || rig.expression === 'smile' || rig.expression === 'wink') {
-        ctx.fillStyle = 'rgba(244, 114, 128, 0.14)';
+      if (happyEyes || rig.expression === 'smile' || rig.expression === 'wink' || mood === 'approval') {
+        ctx.fillStyle = 'rgba(244, 114, 128, 0.16)';
         ctx.beginPath();
         ctx.ellipse(438, 378, 36, 18, 0.08, 0, Math.PI * 2);
         ctx.ellipse(602, 386, 36, 18, -0.08, 0, Math.PI * 2);
@@ -1894,46 +3081,12 @@ document.addEventListener('visibilitychange', () => {
       }
 
       drawAnimeMouth(now);
-
-      if (rig.state === 'victory' || rig.state === 'quest_completed' || rig.state === 'credit_earned') {
-        const sparks = [[210, 220, 0], [820, 200, 1.4], [240, 410, 2.7], [800, 390, 0.8]];
-        sparks.forEach(([sx, sy, ph]) => {
-          const pulse = 0.5 + 0.5 * Math.sin(t * 9 + ph);
-          const sz = 10 + pulse * 14;
-          ctx.save();
-          ctx.translate(sx, sy - pulse * 14);
-          ctx.fillStyle = ph > 1.5 ? 'rgba(232,64,28,' + (0.45 + pulse * 0.5).toFixed(2) + ')' : 'rgba(255,255,255,' + (0.55 + pulse * 0.4).toFixed(2) + ')';
-          ctx.beginPath();
-          ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.28, -sz * 0.28);
-          ctx.lineTo(sz, 0); ctx.lineTo(sz * 0.28, sz * 0.28);
-          ctx.lineTo(0, sz); ctx.lineTo(-sz * 0.28, sz * 0.28);
-          ctx.lineTo(-sz, 0); ctx.lineTo(-sz * 0.28, -sz * 0.28);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        });
-      }
-
-      if (rig.state === 'sleeping') {
-        const zOff = (t * 28) % 52;
-        ctx.fillStyle = 'rgba(232,64,28,' + (0.85 - zOff / 62).toFixed(2) + ')';
-        ctx.font = '700 44px monospace';
-        ctx.fillText('Z', 740 + zOff * 0.5, 220 - zOff);
-      }
-
       ctx.restore();
     }
 
     ctx.restore();
-
-    if (rig.state === 'investigating') {
-      const scanY = (t * 95) % cssH;
-      ctx.fillStyle = 'rgba(232,64,28,0.22)';
-      ctx.fillRect(0, scanY, cssW, 2);
-    }
   }
 
-  updateMeta();
   requestAnimationFrame(renderFrame);
 })();
 </script>

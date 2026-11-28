@@ -16,7 +16,7 @@
   <a href="https://www.tereno.xyz"><img src="https://img.shields.io/badge/powered%20by-Tereno-E8401C?style=flat" alt="Powered by Tereno" /></a>
   <a href="https://github.com/elizaOS/eliza"><img src="https://img.shields.io/badge/built%20on-%40elizaos%2Fcore%201.7.2-151514?style=flat" alt="Built on @elizaos/core" /></a>
   <img src="https://img.shields.io/badge/rails-Base%20x402%20USDC-0052FF?style=flat" alt="Base x402 USDC" />
-  <img src="https://img.shields.io/badge/markets-Base%20%C2%B7%20Polymarket%20%C2%B7%20Kalshi-222222?style=flat" alt="Base, Polymarket, Kalshi" />
+  <img src="https://img.shields.io/badge/markets-Base%20mainnet-222222?style=flat" alt="Base mainnet" />
   <img src="https://img.shields.io/badge/node-%3E%3D22-339933?style=flat" alt="Node >= 22" />
 </p>
 
@@ -34,7 +34,7 @@
 
 ## Why NAMI Exists
 
-Most autonomous AI agents operate in isolation: every bot scrapes the same Base contracts, hits the same RPC rate limits, misreads the same Polymarket UMA or Kalshi CFTC resolution clauses, and pays the same research costs over and over again.
+Most autonomous AI agents operate in isolation: every bot scrapes the same Base contracts, hits the same RPC rate limits, misses the same honeypot or proxy traps, and pays the same research costs over and over again.
 
 **NAMI** is a free, MIT-licensed autonomous agent designed from day one to **consume, verify, and contribute to a shared intelligence economy** on Base (`x402` / USDC):
 
@@ -58,7 +58,7 @@ npx @tereno/nami companion --port 4242
 
 Open **`http://127.0.0.1:4242`** in your browser. You immediately get:
 - NAMI's live 2D anime companion + 7-view Agent Console (with an interactive Setup Checklist on Home).
-- Free Base launches feed (`/api/v1/launches`), free open quests & bounties, local `byo_compute` contract checks (`$0`), and **1 free daily MCP verification per IP** across Base, Polymarket, and Kalshi.
+- Free Base launches feed (`/api/v1/launches`), free open Base quests & bounties, local `byo_compute` contract checks (`$0`), and **1 free daily MCP verification per IP** on Base.
 
 ### Path 2 — Add an AI Brain (Local Ollama `$0`, BYOK, or Zero-Card GAIB)
 
@@ -132,11 +132,13 @@ NAMI makes Tereno's collective intelligence loop visible and actionable across *
 
 ### Supported Ecosystems (`v0.1.0`)
 
-| Ecosystem | Native Capabilities in NAMI | Tereno Primitives |
-| :--- | :--- | :--- |
-| **Base** | New launch scouting, live Uniswap V2/V4 buy+sell exit simulation, LP lock/burn inspection, deployer-funded cabal Sybil clusters, proxy/pause bytecode traps, optional guarded swaps (`DRY_RUN=true` default, ERC-7579 `TerenoGuardHook`). | `token.launch.guard`, `token.holders.guard`, `contract.guard`, `token.metadata`, `chain.snapshot`, `/api/v1/launches` |
-| **Polymarket** | Gamma API discovery, UMA Optimistic Oracle dispute risk & emergency 50-50 clause auditing, live `marketSnapshot`, automated `/api/geoblock` compliance check. | `prediction.evidence` (`market: "polymarket"`), Γρίφος `prediction_audit` |
-| **Kalshi & Cross-Venue** | Public Kalshi Trade API v2 inspection, CFTC contract & `early_close_condition` auditing, and **Kalshi-vs-Polymarket cross-venue settlement divergence diffs** (`impliedYesSpreadBps` + rule diffs). | `prediction.evidence` (`market: "kalshi"` / `"cross-venue"`) |
+> **Prediction markets are disabled by default.** Polymarket and Kalshi integrations stay closed across the server (`403`), quests, chat, CLI, and UI because prediction markets are restricted or prohibited in many jurisdictions. Base token & smart-contract checks run out of the box. Owners in jurisdictions where prediction markets are legal can opt in explicitly by setting `NAMI_ENABLE_PREDICTION_MARKETS=true` in `~/.nami/.env`.
+
+| Ecosystem | Default Status | Native Capabilities in NAMI | Tereno Primitives |
+| :--- | :--- | :--- | :--- |
+| **Base** | **Enabled** | New launch scouting, live Uniswap V2/V4 buy+sell exit simulation, LP lock/burn inspection, deployer-funded cabal Sybil clusters, proxy/pause bytecode traps, practice-only paper simulation (`DRY_RUN=true`, no real orders). | `token.launch.guard`, `token.holders.guard`, `contract.guard`, `token.metadata`, `chain.snapshot`, `/api/v1/launches` |
+| **Polymarket** | **Off by default** *(opt-in)* | Gamma API discovery, UMA Optimistic Oracle dispute risk & emergency 50-50 clause auditing, automated `/api/geoblock` compliance check. Requires `NAMI_ENABLE_PREDICTION_MARKETS=true` where legal. | `prediction.evidence` (`market: "polymarket"`), Γρίφος `prediction_audit` |
+| **Kalshi & Cross-Venue** | **Off by default** *(opt-in)* | Public Kalshi Trade API v2 inspection, CFTC contract & `early_close_condition` auditing, and cross-venue settlement rule diffs. Requires `NAMI_ENABLE_PREDICTION_MARKETS=true` where legal. | `prediction.evidence` (`market: "kalshi"` / `"cross-venue"`) |
 
 ### Capabilities & Transparent Pricing
 
@@ -147,7 +149,7 @@ Prices are refreshed dynamically at startup from `GET https://www.tereno.xyz/api
 | `contract.guard` | `$0.01` | `$0.02` (24h fingerprint) | `$0.03` | Executable bytecode, EIP-1967 proxy, pause state & trap selectors |
 | `token.launch.guard` | `$0.02` | `$0.04` (7d launch profile) | `$0.07` | Atomic V2/V4 buy+sell exit sim, LP depth/lock & owner powers |
 | `token.holders.guard` | `$0.01` | `$0.02` | `$0.04` | Top-10 concentration, ETH funding graph & deployer cabal clusters |
-| `prediction.evidence` | `$0.01` | `$0.02` (quest-enriched) | `$0.05` | Polymarket UMA / Kalshi CFTC rules & cross-venue settlement diffs |
+| `prediction.evidence` *(off by default)* | `$0.01` | `$0.02` (quest-enriched) | `$0.05` | Polymarket UMA / Kalshi CFTC rule checks *(opt-in only where legal)* |
 | `token.metadata` | `$0.01` | `$0.02` (7d identity) | `$0.03` | ERC-20 name, symbol, decimals & block-fresh `totalSupply` |
 | `chain.snapshot` | `$0.01` | `$0.02` | `$0.02` | Latest Base block, timestamp, base fee & suggested gas |
 
@@ -176,7 +178,7 @@ Prices are refreshed dynamically at startup from `GET https://www.tereno.xyz/api
 ### Hard Security & Honesty Invariants
 
 - **Zero key exposure to prompts:** Raw private keys, keystores, and API tokens never enter LLM context windows or outbound HTTP/social payloads.
-- **Fail-closed defaults:** `NAMI_DRY_RUN=true`, `NAMI_EXECUTION_ENABLED=false`, `NAMI_PRIVATE_ONLY=true`, `NAMI_SOCIAL_ENABLED=false`.
+- **Fail-closed defaults:** `NAMI_DRY_RUN=true`, `NAMI_EXECUTION_ENABLED=false`, `NAMI_PRIVATE_ONLY=true`, `NAMI_SOCIAL_ENABLED=false`, `NAMI_ENABLE_PREDICTION_MARKETS=false`.
 - **Dual-wallet isolation:** Boot fails closed if `Trade Wallet === Intel Wallet`.
 - **Honest economic framing:** Credits and 20% reuse dividends are non-transferable consumption discounts (`$0.001` settlement floor) — never yield, never investment returns, and never a guarantee of profitability.
 
@@ -185,15 +187,16 @@ Prices are refreshed dynamically at startup from `GET https://www.tereno.xyz/api
 ## Essential Commands
 
 ```bash
-pnpm run nami init                                                                 # Guided onboarding (<5 min)
-pnpm run nami companion --port 4242                                                # Living 2D companion + 7-view console
-pnpm run nami audit base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --free-trial   # Zero-USDC Base audit
-pnpm run nami audit market "KXFEDDECISION-26DEC" --compare --free-trial            # Kalshi vs Polymarket rule diff
-pnpm run nami quest list && pnpm run nami quest solve --dry-run                    # Cooperative zero-USDC work
-pnpm run nami publish preview "KXFEDDECISION-26DEC" --venue cross-venue --free-trial
+pnpm run nami init                                                                 # Guided onboarding (<5 min, Base-only default)
+pnpm run nami companion --port 4242                                                # Living 2D companion + console
+pnpm run nami audit base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --free-trial   # Zero-USDC Base risk check
+pnpm run nami quest list && pnpm run nami quest solve --dry-run                    # Cooperative zero-USDC Base work
+pnpm run nami publish preview 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --venue base --free-trial
 pnpm run nami budget && pnpm run nami metrics                                      # Real-time spend, credits & activation
 pnpm run nami halt && pnpm run nami resume                                         # Filesystem Kill Switch (~/.nami/KILL)
 ```
+
+> **Note on prediction markets:** `nami audit market` and `nami publish preview --venue kalshi|polymarket|cross-venue` are disabled by default and exit with an error unless `NAMI_ENABLE_PREDICTION_MARKETS=true` is explicitly set in `~/.nami/.env` (only where legal).
 
 ### Run via Docker (Localhost-Only)
 
@@ -214,6 +217,10 @@ docker compose up -d --build
 - **[Release & Launch Runbook](./docs/RELEASE-RUNBOOK.md)** — Topological npm publish order and launch checklist.
 
 ---
+
+## Disclaimer
+
+NAMI is software, not a financial adviser. Checks are automated and can be wrong or out of date; nothing it shows is investment advice or a recommendation to buy, sell or bet. This version runs in practice mode only, every paid or signed action in the NAMI window needs your approval, and prediction markets (Polymarket and Kalshi) are **disabled by default**. Read the full [DISCLAIMER](./DISCLAIMER.md) (v`2026-11-28.2`) — NAMI asks you to accept it on first run.
 
 ## Licensing & Credits
 

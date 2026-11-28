@@ -178,7 +178,7 @@ export class TerenoBridge {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
   private readonly prices: Record<CanonicalCapabilityId, CapabilityPriceTier>;
-  private readonly x402Client: ReturnType<typeof createTerenoClient> | null;
+  private x402Client: ReturnType<typeof createTerenoClient> | null;
   private readonly wal: PaymentWal;
   private readonly distribution: DistributionManifest;
 
@@ -199,6 +199,31 @@ export class TerenoBridge {
           maxPriceUsd: options.config.maxPriceUsd,
         })
       : null;
+  }
+
+  /** Hot-swaps the Tereno prepaid key (set from the local dashboard). Pass undefined to remove it. */
+  setPrepaidToken(token: string | undefined): void {
+    this.options.prepaidToken = token?.trim() || undefined;
+  }
+
+  hasPrepaidToken(): boolean {
+    return Boolean(this.options.prepaidToken?.trim().startsWith("trno_live_"));
+  }
+
+  /** Attaches an unlocked work-wallet signer at runtime (after the owner unlocks it in the dashboard). */
+  attachIntelSigner(signer: SignerHandle): void {
+    this.options.intelSigner = signer;
+    this.x402Client = createTerenoClient({
+      baseUrl: this.baseUrl,
+      account: signer.getAccountForTransport(),
+      network: this.options.config.network,
+      rpcUrl: this.options.config.baseRpcUrl,
+      maxPriceUsd: this.options.config.maxPriceUsd,
+    });
+  }
+
+  hasIntelSigner(): boolean {
+    return Boolean(this.options.intelSigner);
   }
 
   getDistribution(): DistributionManifest {
@@ -327,6 +352,30 @@ export class TerenoBridge {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`Tereno /api/v1/leaderboard failed (${response.status})`);
+    return (await response.json()) as Record<string, unknown>;
+  }
+
+  /** Launch Hunt open data (`GET /api/v1/hunt`): rules, this week's board, pool and confirmed traps. */
+  async fetchHunt(): Promise<Record<string, unknown>> {
+    return this.getPublicJson("/api/v1/hunt");
+  }
+
+  /** Open claims feed (`GET /api/v1/claims`): published claims anyone can challenge for free. */
+  async fetchClaims(limit = 20): Promise<Record<string, unknown>> {
+    return this.getPublicJson(`/api/v1/claims?limit=${Math.max(1, Math.min(50, Math.floor(limit)))}`);
+  }
+
+  /** Aggregate unmet demand (`GET /api/v1/opportunities`): capabilities other agents asked for. */
+  async fetchOpportunities(limit = 12): Promise<Record<string, unknown>> {
+    return this.getPublicJson(`/api/v1/opportunities?limit=${Math.max(1, Math.min(50, Math.floor(limit)))}`);
+  }
+
+  private async getPublicJson(path: string): Promise<Record<string, unknown>> {
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}${path}`), {
+      headers: this.defaultHeaders(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Tereno ${path.split("?")[0]} failed (${response.status})`);
     return (await response.json()) as Record<string, unknown>;
   }
 

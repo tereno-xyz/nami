@@ -7,3 +7,4 @@ export * from "./wal.js";
 export * from "./gaib-kiosk.js";
 export * from "./activation.js";
 export * from "./distribution.js";
+export * from "./consent.js";
