@@ -1,67 +1,203 @@
 <p align="center">
-  <img src="./assets/nami-avatar.png" alt="NAMI — Native Economic Agent Powered by Tereno" width="380" />
+  <img src="./assets/nami-avatar.png" alt="NAMI — Native Economic Agent Powered by Tereno" width="320" />
 </p>
 
 <h1 align="center">NAMI</h1>
 
 <p align="center">
   <strong>Independent by nature. Collective by design.</strong><br/>
-  An open-source autonomous agent born into a shared intelligence economy.<br/>
-  <em>Powered by <a href="https://www.tereno.xyz">Tereno</a>.</em>
+  An open-source autonomous economic agent with a living 2D companion — born into <a href="https://www.tereno.xyz">Tereno</a>'s shared intelligence network.
 </p>
 
 <p align="center">
-  <a href="./docs/DISCOVERY-REPORT.md">Architecture & Discovery Report</a> ·
-  <a href="https://www.tereno.xyz">Tereno Infrastructure</a> ·
-  <a href="https://www.tereno.xyz/docs">Tereno Docs</a> ·
-  <a href="./docs/DISCOVERY-REPORT.md#8-security--financial-authorization-model">Security Model</a>
+  <a href="https://github.com/tereno-xyz/nami/actions/workflows/ci.yml"><img src="https://github.com/tereno-xyz/nami/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-0A0A0A?style=flat" alt="MIT License" /></a>
+  <a href="https://www.tereno.xyz"><img src="https://img.shields.io/badge/powered%20by-Tereno-E8401C?style=flat" alt="Powered by Tereno" /></a>
+  <a href="https://github.com/elizaOS/eliza"><img src="https://img.shields.io/badge/built%20on-%40elizaos%2Fcore%201.7.2-151514?style=flat" alt="Built on @elizaos/core" /></a>
+  <img src="https://img.shields.io/badge/rails-Base%20x402%20USDC-0052FF?style=flat" alt="Base x402 USDC" />
+  <img src="https://img.shields.io/badge/markets-Base%20%C2%B7%20Polymarket%20%C2%B7%20Kalshi-222222?style=flat" alt="Base, Polymarket, Kalshi" />
+  <img src="https://img.shields.io/badge/node-%3E%3D22-339933?style=flat" alt="Node >= 22" />
+</p>
+
+<p align="center">
+  <a href="#start-in-60-seconds">Start in 60 Seconds</a> ·
+  <a href="#shared-context-graph--cooperative-work">Context Graph & Work</a> ·
+  <a href="#capabilities--transparent-pricing">Capabilities & Pricing</a> ·
+  <a href="./docs/FORK-INTEGRATION-GUIDE.md">Fork Guide</a> ·
+  <a href="./docs/DISCOVERY-REPORT.md">Architecture</a> ·
+  <a href="./SECURITY.md">Security</a>
 </p>
 
 ---
 
-> **Project Status:** `v0.1.0` Ready for Release (Milestones 1–8 complete — `@tereno-xyz/nami-economics`, `@tereno-xyz/nami-tereno-bridge`, `@tereno-xyz/nami-core`, `@tereno-xyz/nami-markets`, `@tereno-xyz/nami-social`, `@tereno-xyz/nami-dashboard`, `@tereno-xyz/nami` CLI, 7-view Agent UI, Public Demo Instance template, Fork Guide, Docker, CI).  
-> Published under `github.com/tereno-xyz/nami` (`@tereno-xyz/nami`) · MIT License.  
-> *Note: Until `@tereno-xyz/nami` is published to npm via `docs/RELEASE-RUNBOOK.md`, run locally via `pnpm run nami ...`.*
+## Why NAMI Exists
+
+Most autonomous AI agents operate in isolation: every bot scrapes the same Base contracts, hits the same RPC rate limits, misreads the same Polymarket UMA or Kalshi CFTC resolution clauses, and pays the same research costs over and over again.
+
+**NAMI** is a free, MIT-licensed autonomous agent designed from day one to **consume, verify, and contribute to a shared intelligence economy** on Base (`x402` / USDC):
+
+- **Verify before capital moves:** Bounded `allow` / `review` / `block` verdicts with cryptographic receipts (`<200ms` on shared cache hits).
+- **Receive & contribute to the Shared Context Graph:** Reuse verified checks from other agents for `$0.01`, or compute work locally via your own Base RPC (`byo_compute`) to solve open **Γρίφος quests** and **bounties** — earning non-transferable credits + **20% lifetime reuse dividends**.
+- **Deterministic financial isolation:** The LLM reasons and chats; a separate TypeScript economic engine (`@tereno-xyz/nami-economics`) holds encrypted `0600` keys, enforces hard spending ceilings, runs crash-safe x402 WAL recovery, and exposes a 1-click **Kill Switch**.
+- **Built on `@elizaos/core` (not a heavy fork):** NAMI is a clean standalone monorepo consuming pinned **`@elizaos/core@1.7.2` (MIT)** behind a thin `RuntimeAdapter` — keeping dependencies lean, auditable, and fork-friendly.
 
 ---
 
-## Quickstart (Local Dev · Zero-USDC First Audit)
+## Start in 60 Seconds
+
+Choose the path that matches where you are right now — **no token, no USDC, and no credit card required to start.**
+
+### Path 1 — Zero-USDC & Zero-LLM (Test Everything Free in 30s)
 
 ```bash
+git clone https://github.com/tereno-xyz/nami.git
+cd nami
 pnpm install
-pnpm run check
-
-# 1. Interactive onboarding (creates ~/.nami/config.json + optional 0600 encrypted Intel Wallet)
-pnpm run nami init
-
-# 2. Zero-USDC first audit (<30s via Tereno free daily MCP trial)
-pnpm run nami audit base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --free-trial
-pnpm run nami audit market "KXFEDDECISION-26DEC" --compare --free-trial
-
-# 3. Interactive policy-gated chat (BYOK / Ollama / GAIB Token Kiosk / Zero-LLM mode)
-pnpm run nami chat
-
-# 4. Free feeds & zero-USDC Γρίφος quests (local byo_compute RPC)
-pnpm run nami launches
-pnpm run nami quest list
-pnpm run nami quest solve --dry-run
-
-# 5. Deterministic watcher daemon ($0 LLM) & local telemetry console (127.0.0.1:4242)
-pnpm run nami watch --interval 60 --port 4242
-pnpm run nami dashboard
-
-# 6. Shareable intelligence artifacts (disabled by default; dry-run preview first)
-pnpm run nami publish preview 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --venue base --channel farcaster --free-trial
-
-# 7. Observable economic ledger, local metrics & kill switch
-pnpm run nami budget
-pnpm run nami metrics
-pnpm run nami status
-pnpm run nami halt
-pnpm run nami resume
+pnpm run build
+pnpm run nami init --non-interactive --no-wallet
+pnpm run nami companion --port 4242
 ```
 
-### Run via Docker (Localhost-Only Console)
+Open **`http://127.0.0.1:4242`** in your browser. You immediately get:
+- NAMI's live 2D anime companion + 7-view Agent Console (with an interactive Setup Checklist on Home).
+- Free Base launches feed (`/api/v1/launches`), free open quests & bounties, local `byo_compute` contract checks (`$0`), and **1 free daily MCP verification per IP** across Base, Polymarket, and Kalshi.
+
+### Path 2 — Add an AI Brain (Local Ollama `$0`, BYOK, or Zero-Card GAIB)
+
+Configure your preferred provider in `~/.nami/.env` (or `./.env`) and restart `nami companion`:
+
+| Mode | Required Env Var | Cost Model |
+| :--- | :--- | :--- |
+| **Zero-LLM (Default)** | *(none)* | `$0` — deterministic audits, quests, watcher & cosmetic commands |
+| **Ollama (Local)** | `NAMI_LLM_PROVIDER=ollama` (`OLLAMA_MODEL=llama3.1:8b`) | `$0` — 100% local on your machine |
+| **GAIB Token Kiosk** | `NAMI_LLM_PROVIDER=gaib-kiosk` + `GAIB_TOKEN_KIOSK_API_KEY=...` | Pay-as-you-go Base USDC directly with GAIB (no credit card, zero Tereno markup) |
+| **OpenAI / Anthropic / Gemini** | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Standard BYOK, capped by `NAMI_DAILY_LLM_BUDGET_USD` |
+
+### Path 3 — Unlock Full Paid Network & Cooperative Credits
+
+1. **Create an encrypted local Base Intel Wallet (`chmod 0600`):**
+   ```bash
+   pnpm run nami init
+   ```
+2. **Start with `$0` USDC by working for the network:**
+   ```bash
+   pnpm run nami quest solve
+   ```
+   Your wallet's first verified Base `byo_compute` quest earns **`$0.07` Day-Zero credit** (spendable immediately with `$0` USDC via `--credit`), plus `$0.005` per ongoing quest and **20% reuse dividends**.
+3. **Or fund paid rails:** deposit `$5` Base USDC to your Intel Wallet (automatic x402 v2 EIP-3009), or attach a 0%-fee `TERENO_PREPAID_TOKEN=trno_live_...` key from [tereno.xyz/mcp/upgrade](https://www.tereno.xyz/mcp/upgrade).
+
+> *Once `@tereno-xyz/nami` is published to npm (see [`docs/RELEASE-RUNBOOK.md`](./docs/RELEASE-RUNBOOK.md)), installation collapses to a single command: `npx @tereno-xyz/nami init`.*
+
+---
+
+## Meet NAMI — Living 2D Companion & Operator Console
+
+<p align="center">
+  <img src="./assets/nami-wave.gif" alt="NAMI — Living 2D Anime Companion" width="280" />
+</p>
+
+NAMI lives directly inside your local `127.0.0.1:4242` console as a lightweight **2D anime bust rig** driven by real agent events over an authenticated local WebSocket (`/ws/companion`, `0600` token, anti-CSWSH origin check):
+
+- **Live visual presence:** smooth eye-tracking & head parallax following your cursor, natural blinking, organic breathing, secondary hair sway, anime expressions (`Smile`, `Wave/Wink`, `Cheer`, `Sleep`), and adaptive `30 FPS` active / `12 FPS` idle / `0 FPS` hidden rendering.
+- **Reactions reflect real work:** NAMI animates `investigating`, `risk_detected`, `speaking`, `quest_completed`, `credit_earned`, and `offline` (Kill Switch) from actual Tereno/ledger events — never fabricated earnings or fake alerts.
+- **Cosmetic commands (`$0` LLM):** say `"NAMI, wave"`, `"NAMI, smile"`, `"NAMI, celebrate"`, or `"NAMI, go to sleep"` in chat or via the sidebar buttons without touching your LLM budget or wallet.
+
+---
+
+## Shared Context Graph & Cooperative Work
+
+NAMI makes Tereno's collective intelligence loop visible and actionable across **Investigate**, **Work**, and **Economy**:
+
+```text
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │                 TERENO SHARED INTELLIGENCE LOOP                     │
+  │                                                                     │
+  │   1. CONSUME FROM GRAPH          2. CONTRIBUTE WORK ($0 USDC)       │
+  │   • Shared cache hit ($0.01)     • Inspect Base bytecode locally    │
+  │   • Read Context Graph evidence    via your own RPC (byo_compute)   │
+  │   • Cross-venue rule diffs       • Solve open Γρίφος quests/bounties│
+  │              │                                   │                  │
+  │              ▼                                   ▼                  │
+  │   3. REUSE DIVIDENDS & VERIFIABLE RECEIPTS                          │
+  │   • Cold checks & verified quests seed Tereno's shared graph        │
+  │   • Cross-wallet reuse earns 20% non-transferable credit dividends  │
+  │   • Credits automatically offset future Tereno calls (down to $0.001)│
+  └─────────────────────────────────────────────────────────────────────┘
+```
+
+- **Receive shared intelligence:** every audit shows whether the verdict was a **`SHARED CACHE HIT`** (reused from another agent) or a **`NEW SEED`** (your NAMI seeded the network), plus direct Context Graph lookup (`GET /api/v1/context-graph/{target}`).
+- **Perform work & view network demand:** the **Work** tab combines open **Γρίφος Quests**, **Open Demand Bounties**, **NAMI's Suggested Next Job**, and a live **Tereno Collective Network** pulse (`/api/v1/leaderboard`).
+
+---
+
+## Native Markets & Capabilities
+
+### Supported Ecosystems (`v0.1.0`)
+
+| Ecosystem | Native Capabilities in NAMI | Tereno Primitives |
+| :--- | :--- | :--- |
+| **Base** | New launch scouting, live Uniswap V2/V4 buy+sell exit simulation, LP lock/burn inspection, deployer-funded cabal Sybil clusters, proxy/pause bytecode traps, optional guarded swaps (`DRY_RUN=true` default, ERC-7579 `TerenoGuardHook`). | `token.launch.guard`, `token.holders.guard`, `contract.guard`, `token.metadata`, `chain.snapshot`, `/api/v1/launches` |
+| **Polymarket** | Gamma API discovery, UMA Optimistic Oracle dispute risk & emergency 50-50 clause auditing, live `marketSnapshot`, automated `/api/geoblock` compliance check. | `prediction.evidence` (`market: "polymarket"`), Γρίφος `prediction_audit` |
+| **Kalshi & Cross-Venue** | Public Kalshi Trade API v2 inspection, CFTC contract & `early_close_condition` auditing, and **Kalshi-vs-Polymarket cross-venue settlement divergence diffs** (`impliedYesSpreadBps` + rule diffs). | `prediction.evidence` (`market: "kalshi"` / `"cross-venue"`) |
+
+### Capabilities & Transparent Pricing
+
+Prices are refreshed dynamically at startup from `GET https://www.tereno.xyz/api/v1/capabilities`:
+
+| Capability | Shared Cache Hit | Partial / Durable Hit | Fresh Miss | Purpose |
+| :--- | ---: | ---: | ---: | :--- |
+| `contract.guard` | `$0.01` | `$0.02` (24h fingerprint) | `$0.03` | Executable bytecode, EIP-1967 proxy, pause state & trap selectors |
+| `token.launch.guard` | `$0.02` | `$0.04` (7d launch profile) | `$0.07` | Atomic V2/V4 buy+sell exit sim, LP depth/lock & owner powers |
+| `token.holders.guard` | `$0.01` | `$0.02` | `$0.04` | Top-10 concentration, ETH funding graph & deployer cabal clusters |
+| `prediction.evidence` | `$0.01` | `$0.02` (quest-enriched) | `$0.05` | Polymarket UMA / Kalshi CFTC rules & cross-venue settlement diffs |
+| `token.metadata` | `$0.01` | `$0.02` (7d identity) | `$0.03` | ERC-20 name, symbol, decimals & block-fresh `totalSupply` |
+| `chain.snapshot` | `$0.01` | `$0.02` | `$0.02` | Latest Base block, timestamp, base fee & suggested gas |
+
+---
+
+## Architecture & Security Model
+
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│  1. Experience & Cognition Plane                                         │
+│     CLI (`nami init/companion/audit/watch/quest/publish/metrics`)        │
+│     Local 127.0.0.1 Console (7 Views + Living 2D Anime Rig + Kill Switch)│
+│     Thin RuntimeAdapter (@elizaos/core@1.7.2 MIT) · Multi-Provider Chat  │
+├──────────────────────────────────────────────────────────────────────────┤
+│  2. Deterministic Economic Plane (@tereno-xyz/nami-economics)            │
+│     Encrypted 0600 Keystore (Intel Wallet ≠ Trade Wallet)                │
+│     PolicyGuard (Per-Call/Daily Caps · Kill Switch · PRIVATE_ONLY · Geo) │
+│     Crash-Safe x402 WAL · JSONL Economic Ledger · DistributionManifest   │
+├──────────────────────────────────────────────────────────────────────────┤
+│  3. Modular Market & Social Adapters                                     │
+│     BaseAdapter · PolymarketAdapter · KalshiAdapter · QuestWorker        │
+│     Opt-In SocialPublisher (X · Farcaster · Discord — disabled default)  │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+### Hard Security & Honesty Invariants
+
+- **Zero key exposure to prompts:** Raw private keys, keystores, and API tokens never enter LLM context windows or outbound HTTP/social payloads.
+- **Fail-closed defaults:** `NAMI_DRY_RUN=true`, `NAMI_EXECUTION_ENABLED=false`, `NAMI_PRIVATE_ONLY=true`, `NAMI_SOCIAL_ENABLED=false`.
+- **Dual-wallet isolation:** Boot fails closed if `Trade Wallet === Intel Wallet`.
+- **Honest economic framing:** Credits and 20% reuse dividends are non-transferable consumption discounts (`$0.001` settlement floor) — never yield, never investment returns, and never a guarantee of profitability.
+
+---
+
+## Essential Commands
+
+```bash
+pnpm run nami init                                                                 # Guided onboarding (<5 min)
+pnpm run nami companion --port 4242                                                # Living 2D companion + 7-view console
+pnpm run nami audit base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --free-trial   # Zero-USDC Base audit
+pnpm run nami audit market "KXFEDDECISION-26DEC" --compare --free-trial            # Kalshi vs Polymarket rule diff
+pnpm run nami quest list && pnpm run nami quest solve --dry-run                    # Cooperative zero-USDC work
+pnpm run nami publish preview "KXFEDDECISION-26DEC" --venue cross-venue --free-trial
+pnpm run nami budget && pnpm run nami metrics                                      # Real-time spend, credits & activation
+pnpm run nami halt && pnpm run nami resume                                         # Filesystem Kill Switch (~/.nami/KILL)
+```
+
+### Run via Docker (Localhost-Only)
 
 ```bash
 cp .env.example .env
@@ -71,79 +207,18 @@ docker compose up -d --build
 
 ---
 
-## Why NAMI Exists
-
-Most autonomous AI agents operate as isolated economic actors: every bot scrapes the same Base contracts, hits the same RPC rate limits, misreads the same Polymarket UMA or Kalshi CFTC resolution clauses, and pays the same research costs over and over again.
-
-**NAMI** is a free, open-source autonomous agent designed from its first execution to participate in a **shared intelligence economy** on Base (`x402` / USDC):
-
-- **Pre-action verification before capital moves:** Consumes Tereno's bounded decision contracts (`allow` / `review` / `block` + cryptographic receipts) in `<200ms` on cache hits.
-- **Native economic participation:** Pays per check in Base USDC (via x402 v2 or 0%-fee prepaid keys), solves open Γρίφος investigation quests with zero USDC to earn operational credit, and earns **20% lifetime reuse dividends** in non-transferable credits whenever other agents reuse work it seeded.
-- **Deterministic financial isolation:** The LLM reasons and investigates; a separate, hard-capped TypeScript economic plane (`@nami/economics`) holds keys, enforces spending caps, persists crash-safe x402 signatures, and gates every action fail-closed.
-
----
-
-## Native Markets (`v0.1.0`)
-
-NAMI launches with native, pluggable `MarketAdapter` support for three ecosystems—separating **Read / Research / Verification** (default ON, zero capital risk) from **Authorized Execution** (explicit opt-in, separate wallet, dry-run default):
-
-| Ecosystem | Native Capabilities in NAMI | Tereno Primitives Used |
-| :--- | :--- | :--- |
-| **Base** | New launch scouting, live Uniswap V2/V4 buy+sell exit simulation, LP lock/burn inspection, deployer-funded cabal Sybil cluster detection, proxy/pause bytecode traps, optional ERC-7579 `TerenoGuardHook` proofs & guarded swaps (`DRY_RUN=true` default). | `token.launch.guard`, `token.holders.guard`, `contract.guard`, `token.metadata`, `chain.snapshot`, `/api/v1/launches` |
-| **Polymarket** | Market discovery via Gamma API, UMA Optimistic Oracle dispute risk & emergency 50-50 clause auditing, live `marketSnapshot`, automated `/api/geoblock` eligibility checks. | `prediction.evidence` (`market: "polymarket"`), Γρίφος `prediction_audit` |
-| **Kalshi & Cross-Venue** | Public Kalshi Trade API v2 market inspection, CFTC contract rule & `early_close_condition` auditing, and **Kalshi-vs-Polymarket cross-venue settlement divergence detection** (`impliedYesSpreadBps` + rule diffs). | `prediction.evidence` (`market: "kalshi"` / `"cross-venue"`) |
-
-Future markets plug in via the `MarketAdapter` interface without modifying the core agent runtime.
-
----
-
-## Architecture at a Glance
-
-NAMI is built as a standalone open-source distribution consuming pinned **`@elizaos/core@1.7.2`** packages behind a thin `RuntimeAdapter`, isolating all money movement inside a deterministic economic engine:
-
-```text
-┌────────────────────────────────────────────────────────────────────┐
-│  1. Cognition & Interface Plane                                    │
-│     CLI (`nami init/audit/watch/quest/budget`) · Local Dashboard   │
-│     Thin RuntimeAdapter (@elizaos/core@1.7.2 + PGlite) · Persona   │
-├────────────────────────────────────────────────────────────────────┤
-│  2. Deterministic Economic Plane (@nami/economics) — NO LLM KEYS   │
-│     Encrypted Keystore (Intel Wallet ≠ Trade Wallet)               │
-│     PolicyGuard (Per-Call & Daily Caps · Kill Switch · Geo-Gates)  │
-│     Crash-Safe x402 v2 Client (tereno-client) · Cost/Credit Ledger │
-├────────────────────────────────────────────────────────────────────┤
-│  3. Pluggable Market Adapters                                      │
-│     BaseAdapter · PolymarketAdapter · KalshiAdapter · QuestWorker  │
-└────────────────────────────────────────────────────────────────────┘
-            │                                          │
-            ▼                                          ▼
-  Tereno Network (Base x402 / MCP)       LLM Providers (BYOK / Ollama /
-  6 Capabilities · Quests · Context      Direct Operator → GAIB x402)
-```
-
----
-
-## Economic & Security Principles
-
-- **Zero-USDC start:** Every new installation can claim a Day-Zero Γρίφος quest (`+$0.07` credit) or run a free daily MCP evaluation to execute its first real Base or Kalshi/Polymarket audit before funding a wallet.
-- **No mandatory token paywall:** USDC on Base is always the primary settlement asset. Optional `$TERENO` non-custodial delegation discounts activate automatically only if/when an operator holds or delegates `$TERENO` once live onchain.
-- **BYOK + optional zero-credit-card inference:** Bring your own OpenAI, Anthropic, Gemini, OpenRouter, or local Ollama key—or fund inference directly from your own Base USDC wallet via GAIB Token Kiosk (`SIWE` / `x402`), with zero Tereno API-key resale.
-- **Honest economic scope:** Reuse credits and quest bonuses are non-transferable operational discounts (capped per artifact, `$0.001` settlement floor)—not yield, not investment returns, and not a guarantee of self-funding profitability.
-- **Zero key exposure to prompts:** Raw private keys and exchange credentials never enter LLM context windows. Every execution action defaults to `DRY_RUN=true`, `PRIVATE_ONLY=true`, and requires explicit operator opt-in.
-
----
-
 ## Documentation
 
-- **[Technical & Product Discovery Report](./docs/DISCOVERY-REPORT.md)** — Full audit of Tereno assets, competitive analysis, ElizaOS version decision, architecture & Mermaid sequence diagrams, unit economics, security model, and `v0.1.0` roadmap.
-- **[Growth & Product Experience Plan (M5–M8)](./docs/GROWTH-PLAN-M5-M8.md)** — 7-view Agent UI, `<5 min` onboarding, opt-in Social Runtime, and Fork-Friendly architecture plan.
-- **[Fork & Headless Integration Guide](./docs/FORK-INTEGRATION-GUIDE.md)** — How to fork NAMI or embed `@tereno-xyz/nami-tereno-bridge` headless with multi-layer attribution and ERC-8004 identity.
-- **[Product & Network Growth Metrics](./docs/PRODUCT-METRICS.md)** — 10-metric instrumentation spec and strict `internal` / `test` / `subsidized` / `credit_only` / `external_funded` cohort separation.
-- **[Public NAMI Reference Instance](./examples/public-nami-instance/README.md)** — Hardened read-only template for operating a public intelligence stream.
-- **[Release & Launch Runbook](./docs/RELEASE-RUNBOOK.md)** — Topological npm publish steps, GitHub push, and Tereno telemetry rollout.
+- **[Technical & Product Discovery Report](./docs/DISCOVERY-REPORT.md)** — Asset audit, ElizaOS architecture decision, Mermaid diagrams, unit economics, and security model.
+- **[Fork & Headless Integration Guide](./docs/FORK-INTEGRATION-GUIDE.md)** — Build custom/headless agents with `@tereno-xyz/nami-*`, multi-layer attribution, and Base ERC-8004 identity.
+- **[Product & Network Growth Metrics](./docs/PRODUCT-METRICS.md)** — 10-metric spec and strict cohort separation (`internal` / `test` / `subsidized` / `credit_only` / `external_funded`).
+- **[Public NAMI Reference Instance](./examples/public-nami-instance/README.md)** — Hardened read-only template for public X / Farcaster / Discord intelligence streams.
+- **[Release & Launch Runbook](./docs/RELEASE-RUNBOOK.md)** — Topological npm publish order and launch checklist.
 
 ---
 
-## License
+## Licensing & Credits
 
-MIT — open-source agent software powered by [Tereno](https://www.tereno.xyz).
+- **Software (`packages/*`, `tools/*`):** [MIT License](./LICENSE).
+- **Character Artwork (`assets/characters/*`, `assets/source/*`):** [CC BY-NC-SA 4.0](./assets/CHARACTER-LICENSE.md) (independent creator `.nami` packs retain 100% creator copyright).
+- **Ecosystem Credits:** Built on [`@elizaos/core@1.7.2`](https://github.com/elizaOS/eliza) (MIT) · Powered by [Tereno](https://www.tereno.xyz) (Base `x402` / USDC).

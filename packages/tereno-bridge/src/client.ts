@@ -320,6 +320,33 @@ export class TerenoBridge {
     return (await response.json()) as Record<string, unknown>;
   }
 
+  /** Free public network leaderboard (`GET /api/v1/leaderboard`) — anonymized collective activity. */
+  async fetchLeaderboard(): Promise<Record<string, unknown>> {
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/leaderboard`), {
+      headers: this.defaultHeaders(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Tereno /api/v1/leaderboard failed (${response.status})`);
+    return (await response.json()) as Record<string, unknown>;
+  }
+
+  /** Reads shared Context Graph evidence for a Base contract or target (`GET /api/v1/context-graph/:target`). */
+  async readContextGraph(target: string): Promise<{ status: number; ok: boolean; data: Record<string, unknown> }> {
+    const clean = target.trim();
+    if (!clean) throw new Error("Context Graph target is required.");
+    const url = this.withVia(`${this.baseUrl}/api/v1/context-graph/${encodeURIComponent(clean)}`);
+    const headers: Record<string, string> = {};
+    if (this.options.intelSigner) {
+      headers["x-agent-wallet"] = this.options.intelSigner.address;
+    }
+    const response = await this.fetchImpl(url, {
+      headers: this.defaultHeaders(headers),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    return { status: response.status, ok: response.ok, data };
+  }
+
   /** Free cross-agent cryptographic evidence reference verification. */
   async readEvidenceReference(artifactId: string): Promise<Record<string, unknown>> {
     const url = this.withVia(`${this.baseUrl}/api/v1/evidence/${encodeURIComponent(artifactId)}`);

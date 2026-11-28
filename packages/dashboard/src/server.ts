@@ -443,6 +443,78 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/network") {
+      try {
+        const [leaderboard, bountiesRaw, quests] = await Promise.all([
+          options.bridge?.fetchLeaderboard().catch(() => null) ?? Promise.resolve(null),
+          options.bridge?.fetchBounties().catch(() => null) ?? Promise.resolve(null),
+          options.questWorker?.listOpenQuests().catch(() => []) ?? Promise.resolve([]),
+        ]);
+
+        const bounties = Array.isArray((bountiesRaw as { bounties?: unknown[] } | null)?.bounties)
+          ? ((bountiesRaw as { bounties: Array<Record<string, unknown>> }).bounties).slice(0, 12)
+          : [];
+
+        const contractQuest = quests.find((q) => q.type === "contract_investigation");
+        const firstQuest = contractQuest ?? quests[0] ?? null;
+        const firstBounty = bounties[0] ?? null;
+        const suggestedJob = firstQuest
+          ? {
+              kind: "quest",
+              id: firstQuest.questId,
+              title: firstQuest.title,
+              target: firstQuest.target,
+              type: firstQuest.type,
+              rewardCopy: "$0.07 Day-Zero credit (first wallet solve) or $0.005 + 20% reuse dividends",
+              reason:
+                firstQuest.type === "contract_investigation"
+                  ? "Can be verified locally on your Base RPC (byo_compute) with $0 USDC and seeds Tereno's shared Context Graph."
+                  : "Open cooperative investigation on Tereno.",
+            }
+          : firstBounty
+            ? {
+                kind: "bounty",
+                id: String(firstBounty.id ?? firstBounty.target ?? "bounty"),
+                title: String(firstBounty.capabilityId ?? "contract.guard") + " open demand",
+                target: String(firstBounty.target ?? firstBounty.address ?? ""),
+                type: String(firstBounty.capabilityId ?? "contract.guard"),
+                rewardCopy: "Unmet network demand — seed it to earn 20% cross-wallet reuse dividends",
+                reason: "Other agents asked for this target and nobody has seeded the shared cache yet.",
+              }
+            : null;
+
+        sendJson(res, 200, {
+          ok: true,
+          leaderboard,
+          bounties,
+          quests,
+          suggestedJob,
+        });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/context-graph") {
+      if (!options.bridge) {
+        sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+        return;
+      }
+      const target = (url.searchParams.get("target") ?? "").trim();
+      if (!target) {
+        sendJson(res, 400, { ok: false, error: "Query parameter ?target= is required." });
+        return;
+      }
+      try {
+        const graph = await options.bridge.readContextGraph(target);
+        sendJson(res, 200, { ok: true, target, status: graph.status, found: graph.ok, data: graph.data });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/quests/solve") {
       if (!options.questWorker) {
         sendJson(res, 503, { ok: false, error: "QuestWorker not attached." });

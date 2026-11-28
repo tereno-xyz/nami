@@ -45,6 +45,21 @@ describe("@tereno-xyz/nami-dashboard 7-view agent console", () => {
             { status: 200 },
           );
         }
+        if (href.includes("/api/v1/leaderboard")) {
+          return new Response(
+            JSON.stringify({ totalAgents: 37, returningAgents: 13, returningRatePct: 35.1, topAgents: [] }),
+            { status: 200 },
+          );
+        }
+        if (href.includes("/api/v1/bounties")) {
+          return new Response(
+            JSON.stringify({ bounties: [{ capabilityId: "contract.guard", target: "0x1111111111111111111111111111111111111111", misses: 3 }] }),
+            { status: 200 },
+          );
+        }
+        if (href.includes("/api/v1/context-graph/")) {
+          return new Response(JSON.stringify({ target: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", records: [] }), { status: 200 });
+        }
         return new Response(JSON.stringify({ launches: [], quests: [] }), { status: 200 });
       };
 
@@ -142,6 +157,26 @@ describe("@tereno-xyz/nami-dashboard 7-view agent console", () => {
       const invData = (await invRes.json()) as { ok: boolean; report: { overallVerdict: string } };
       assert.equal(invData.ok, true);
       assert.equal(invData.report.overallVerdict, "allow");
+
+      // 4b. Collective Network (/api/network) & Context Graph (/api/context-graph) endpoints
+      const netRes = await fetch(`${dash.url}/api/network`);
+      assert.equal(netRes.status, 200);
+      const netData = (await netRes.json()) as {
+        ok: boolean;
+        leaderboard: { totalAgents: number };
+        bounties: unknown[];
+        suggestedJob: { kind: string } | null;
+      };
+      assert.equal(netData.ok, true);
+      assert.equal(netData.leaderboard.totalAgents, 37);
+      assert.equal(netData.bounties.length, 1);
+      assert.equal(netData.suggestedJob?.kind, "bounty");
+
+      const graphRes = await fetch(`${dash.url}/api/context-graph?target=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`);
+      assert.equal(graphRes.status, 200);
+      const graphData = (await graphRes.json()) as { ok: boolean; status: number };
+      assert.equal(graphData.ok, true);
+      assert.equal(graphData.status, 200);
 
       // 5. Settings rejects values above hard ceilings & persists valid ones
       const badSet = await fetch(`${dash.url}/api/settings`, {
