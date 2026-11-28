@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@tereno/nami"><img src="https://img.shields.io/npm/v/@tereno/nami?color=E8401C&label=npm&style=flat" alt="npm version" /></a>
   <a href="https://github.com/tereno-xyz/nami/actions/workflows/ci.yml"><img src="https://github.com/tereno-xyz/nami/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-0A0A0A?style=flat" alt="MIT License" /></a>
   <a href="https://www.tereno.xyz"><img src="https://img.shields.io/badge/powered%20by-Tereno-E8401C?style=flat" alt="Powered by Tereno" /></a>
@@ -51,12 +52,8 @@ Choose the path that matches where you are right now — **no token, no USDC, an
 ### Path 1 — Zero-USDC & Zero-LLM (Test Everything Free in 30s)
 
 ```bash
-git clone https://github.com/tereno-xyz/nami.git
-cd nami
-pnpm install
-pnpm run build
-pnpm run nami init --non-interactive --no-wallet
-pnpm run nami companion --port 4242
+npx @tereno/nami init --non-interactive --no-wallet
+npx @tereno/nami companion --port 4242
 ```
 
 Open **`http://127.0.0.1:4242`** in your browser. You immediately get:
@@ -65,7 +62,7 @@ Open **`http://127.0.0.1:4242`** in your browser. You immediately get:
 
 ### Path 2 — Add an AI Brain (Local Ollama `$0`, BYOK, or Zero-Card GAIB)
 
-Configure your preferred provider in `~/.nami/.env` (or `./.env`) and restart `nami companion`:
+Configure your preferred provider in `~/.nami/.env` (or `./.env`) and restart `npx @tereno/nami companion`:
 
 | Mode | Required Env Var | Cost Model |
 | :--- | :--- | :--- |
@@ -78,16 +75,16 @@ Configure your preferred provider in `~/.nami/.env` (or `./.env`) and restart `n
 
 1. **Create an encrypted local Base Intel Wallet (`chmod 0600`):**
    ```bash
-   pnpm run nami init
+   npx @tereno/nami init
    ```
 2. **Start with `$0` USDC by working for the network:**
    ```bash
-   pnpm run nami quest solve
+   npx @tereno/nami quest solve
    ```
    Your wallet's first verified Base `byo_compute` quest earns **`$0.07` Day-Zero credit** (spendable immediately with `$0` USDC via `--credit`), plus `$0.005` per ongoing quest and **20% reuse dividends**.
 3. **Or fund paid rails:** deposit `$5` Base USDC to your Intel Wallet (automatic x402 v2 EIP-3009), or attach a 0%-fee `TERENO_PREPAID_TOKEN=trno_live_...` key from [tereno.xyz/mcp/upgrade](https://www.tereno.xyz/mcp/upgrade).
 
-> *Once `@tereno/nami` is published to npm (see [`docs/RELEASE-RUNBOOK.md`](./docs/RELEASE-RUNBOOK.md)), installation collapses to a single command: `npx @tereno/nami init`.*
+> **Developing from source?** `git clone https://github.com/tereno-xyz/nami.git && cd nami && pnpm install && pnpm run build && pnpm run nami companion --port 4242`
 
 ---
 
