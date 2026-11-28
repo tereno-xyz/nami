@@ -82,19 +82,49 @@ export function renderAgentDashboardHtml(): string {
     opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none;
   }
   .speech-bubble.visible { opacity: 1; transform: translateY(0); }
-  .companion-actions { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: #0d0d0d; }
-  .cosmetic-btn {
-    background: transparent; border: none; border-right: 1px solid var(--line);
-    color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: 0.05em;
-    padding: 8px 2px; cursor: pointer; text-transform: uppercase; transition: background 0.12s, color 0.12s;
+  .work-hook {
+    display: none;
+    width: 100%;
+    text-align: left;
+    background: rgba(232,64,28,0.10);
+    border: none;
+    border-top: 1px solid rgba(232,64,28,0.45);
+    color: var(--bone);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    padding: 9px 12px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
-  .cosmetic-btn:last-child { border-right: none; }
-  .cosmetic-btn:hover { color: var(--bone); background: #191918; }
-  .cosmetic-btn.active { color: var(--origin); }
+  .work-hook.visible { display: flex; }
+  .work-hook.reward { background: rgba(34,197,94,0.12); border-top-color: rgba(34,197,94,0.45); }
+  .work-hook:hover { background: rgba(232,64,28,0.18); }
+  .work-hook-dot {
+    width: 7px; height: 7px; background: var(--origin); display: inline-block; flex-shrink: 0;
+    animation: namiPulse 1.3s ease-in-out infinite;
+  }
+  .work-hook.reward .work-hook-dot { background: var(--ok); }
+  @keyframes namiPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
   .companion-meta { padding: 12px; border-top: 1px solid var(--line); }
   .companion-name { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: 0.14em; display: flex; align-items: center; justify-content: space-between; }
-  .companion-sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
-  .powered { font-family: var(--mono); font-size: 10px; color: var(--origin); letter-spacing: 0.08em; margin-top: 6px; text-transform: uppercase; }
+  .companion-sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+  .tereno-footer-brand {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+  }
+  .tereno-wordmark {
+    font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: var(--bone);
+    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  }
+  .tereno-slashes { color: var(--origin); font-weight: 800; letter-spacing: -0.08em; }
+  .docs-link {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
+    font-family: var(--mono); font-size: 10px; color: var(--bone); text-decoration: none;
+    border-bottom: 1px solid var(--line-strong); padding-bottom: 1px;
+  }
+  .docs-link:hover { color: var(--origin); border-bottom-color: var(--origin); }
 
   nav { display: flex; flex-direction: column; gap: 3px; }
   .nav-btn {
@@ -263,27 +293,23 @@ export function renderAgentDashboardHtml(): string {
 <body>
   <aside>
     <div class="companion-card">
-      <div class="portrait-wrap" id="namiStage" title="Click NAMI to interact">
+      <div class="portrait-wrap" id="namiStage" title="Click NAMI — jumps to open work when alert is active">
         <canvas id="namiRigCanvas" width="320" height="332"></canvas>
         <img id="namiFallbackImg" src="/assets/nami-avatar.png" alt="NAMI — Autonomous Economic Agent" />
         <div class="presence-tag" id="presenceTag"><span class="dot" id="presenceDot"></span><span id="presenceLabel">READY</span></div>
         <button type="button" class="rig-mode-btn" id="rigBgBtn" title="Toggle Warm / Dark Backdrop">WARM</button>
         <div class="speech-bubble" id="namiSpeechBubble"></div>
       </div>
-      <div class="companion-actions" id="cosmeticBar">
-        <button type="button" class="cosmetic-btn" data-cosmetic="NAMI, smile">Smile</button>
-        <button type="button" class="cosmetic-btn" data-cosmetic="NAMI, wave">Wave</button>
-        <button type="button" class="cosmetic-btn" data-cosmetic="NAMI, celebrate">Cheer</button>
-        <button type="button" class="cosmetic-btn" data-cosmetic="NAMI, go to sleep" id="sleepToggleBtn">Sleep</button>
-        <button type="button" class="cosmetic-btn" id="talkDemoBtn">Talk</button>
-      </div>
+      <button type="button" class="work-hook" id="workHookBtn">
+        <span style="display:inline-flex;align-items:center;gap:7px;"><span class="work-hook-dot"></span><span id="workHookText">OPEN WORK AVAILABLE</span></span>
+        <span style="color:var(--origin);">→</span>
+      </button>
       <div class="companion-meta">
         <div class="companion-name">
           <span>NAMI</span>
           <span id="verTag" style="font-size:10px;color:var(--muted);">v0.1.0</span>
         </div>
-        <div class="companion-sub" id="companionOutfitLine">2D Anime Bust · Live Eye Track · IDLE</div>
-        <div class="powered">Powered by Tereno</div>
+        <div class="companion-sub">Designed to work. Built for shared intelligence.</div>
       </div>
     </div>
 
@@ -298,8 +324,14 @@ export function renderAgentDashboardHtml(): string {
     </nav>
 
     <div class="rail-footer">
-      <div>Bound strictly to <strong>127.0.0.1</strong></div>
-      <div>Keys isolated in <code>@nami/economics</code>.</div>
+      <div class="tereno-footer-brand">
+        <a class="tereno-wordmark" href="https://www.tereno.xyz" target="_blank" rel="noreferrer">
+          <span>TERENO</span><span class="tereno-slashes">//</span>
+        </a>
+        <span style="font-size:9px;color:var(--dim);">127.0.0.1</span>
+      </div>
+      <div>Powered by Tereno · Keys isolated locally.</div>
+      <a class="docs-link" href="https://www.tereno.xyz/docs/nami" target="_blank" rel="noreferrer">NAMI Docs on tereno.xyz ↗</a>
     </div>
   </aside>
 
@@ -558,13 +590,12 @@ export function renderAgentDashboardHtml(): string {
           </div>
           <div class="chat-controls">
             <div class="chips">
+              <button type="button" class="chip" data-prompt="what is happening">what is happening ($0)</button>
+              <button type="button" class="chip" data-prompt="suggest work">suggest work ($0)</button>
+              <button type="button" class="chip" data-prompt="solve quest">solve quest dry-run ($0)</button>
               <button type="button" class="chip" data-prompt="show budget">budget ($0)</button>
-              <button type="button" class="chip" data-prompt="list open quests">open quests ($0)</button>
               <button type="button" class="chip" data-prompt="check contract 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913">audit Base USDC</button>
               <button type="button" class="chip" data-prompt="compare KXFEDDECISION-26DEC vs polymarket">diff Kalshi vs Poly</button>
-              <button type="button" class="chip cosmetic" data-prompt="NAMI, wave">NAMI, wave ($0)</button>
-              <button type="button" class="chip cosmetic" data-prompt="NAMI, smile">NAMI, smile ($0)</button>
-              <button type="button" class="chip cosmetic" data-prompt="NAMI, celebrate">NAMI, celebrate ($0)</button>
             </div>
             <form id="chatForm" class="chat-form">
               <input id="chatInput" type="text" placeholder="Ask NAMI to audit a token/market, check budget, solve a quest, or wave..." autocomplete="off" />
@@ -1002,6 +1033,27 @@ function renderNetworkWidgets(net) {
   document.getElementById('workQuestsCount').textContent = String(quests.length);
   document.getElementById('workBountiesCount').textContent = String(bounties.length);
 
+  // Sync sidebar work hook + avatar exclamation signal (!)
+  const openJobs = quests.length + bounties.length;
+  const hookBtn = document.getElementById('workHookBtn');
+  const hookText = document.getElementById('workHookText');
+  if (hookBtn && hookText) {
+    if (openJobs > 0) {
+      hookBtn.className = 'work-hook visible';
+      hookText.textContent = quests.length > 0
+        ? (quests.length + ' OPEN QUEST' + (quests.length > 1 ? 'S' : '') + ' · EARN CREDIT')
+        : (bounties.length + ' OPEN BOUNT' + (bounties.length > 1 ? 'IES' : 'Y') + ' · 20% REUSE');
+    } else if (currentState && currentState.budget && currentState.budget.creditsEarnedTotalUsd > 0) {
+      hookBtn.className = 'work-hook visible reward';
+      hookText.textContent = 'CREDITS READY: $' + currentState.budget.creditsEarnedTotalUsd.toFixed(4);
+    } else {
+      hookBtn.className = 'work-hook';
+    }
+  }
+  if (typeof window.__namiSetWorkAlert === 'function') {
+    window.__namiSetWorkAlert(openJobs, Boolean(currentState && currentState.budget && currentState.budget.creditsEarnedTotalUsd > 0));
+  }
+
   // Home Collective Pulse
   if (lb) {
     document.getElementById('homeNetworkPulse').innerHTML =
@@ -1325,9 +1377,7 @@ setInterval(loadNetworkAndWork, 30000);
   const stageEl = document.getElementById('namiStage');
   const bubbleEl = document.getElementById('namiSpeechBubble');
   const bgBtn = document.getElementById('rigBgBtn');
-  const sleepBtn = document.getElementById('sleepToggleBtn');
-  const talkDemoBtn = document.getElementById('talkDemoBtn');
-  const outfitLine = document.getElementById('companionOutfitLine');
+  const workHookBtn = document.getElementById('workHookBtn');
   if (!canvas || !canvas.getContext) return;
   const ctx = canvas.getContext('2d');
 
@@ -1393,6 +1443,8 @@ setInterval(loadNetworkAndWork, 30000);
     bubbleTimer: null,
     lastFrameMs: 0,
     lastInteractMs: performance.now(),
+    openJobsCount: 0,
+    hasRewards: false,
     ws: null,
   };
 
@@ -1406,11 +1458,17 @@ setInterval(loadNetworkAndWork, 30000);
   }
 
   function updateMeta() {
-    outfitLine.textContent = '2D Anime Bust · Eye Track · ' + rig.state.replace(/_/g, ' ').toUpperCase();
-    sleepBtn.textContent = rig.state === 'sleeping' ? 'Wake' : 'Sleep';
-    sleepBtn.dataset.cosmetic = rig.state === 'sleeping' ? 'NAMI, wake up' : 'NAMI, go to sleep';
-    sleepBtn.classList.toggle('active', rig.state === 'sleeping');
+    const lbl = document.getElementById('presenceLabel');
+    if (lbl && rig.state) {
+      lbl.textContent = rig.state.replace(/_/g, ' ').toUpperCase();
+    }
   }
+
+  window.__namiSetWorkAlert = function(openJobs, hasRewards) {
+    rig.openJobsCount = Number(openJobs || 0);
+    rig.hasRewards = Boolean(hasRewards);
+    if (rig.openJobsCount > 0) rig.lastInteractMs = performance.now();
+  };
 
   function applyBehaviorEvent(ev) {
     if (!ev) return;
@@ -1477,16 +1535,16 @@ setInterval(loadNetworkAndWork, 30000);
     rig.lastInteractMs = performance.now();
   });
 
-  talkDemoBtn.addEventListener('click', () => {
-    applyBehaviorEvent({
-      type: 'cosmetic',
-      state: 'speaking',
-      expression: 'smile',
-      text: 'NAMI online on Base, Polymarket & Kalshi. Powered by Tereno.',
-    });
-  });
+  if (workHookBtn) {
+    workHookBtn.addEventListener('click', () => switchView('work'));
+  }
 
   stageEl.addEventListener('click', () => {
+    if (rig.openJobsCount > 0) {
+      switchView('work');
+      showBubble('Open work ready on Tereno — run a $0 local byo_compute check to earn credits.', 4200);
+      return;
+    }
     sendCosmetic(rig.state === 'sleeping' ? 'NAMI, wake up' : 'NAMI, wave');
   });
 
@@ -1510,10 +1568,6 @@ setInterval(loadNetworkAndWork, 30000);
       })
       .catch(() => {});
   }
-
-  document.querySelectorAll('#cosmeticBar .cosmetic-btn[data-cosmetic]').forEach(btn => {
-    btn.addEventListener('click', () => sendCosmetic(btn.dataset.cosmetic));
-  });
 
   async function connectCompanionWs() {
     try {
@@ -1704,6 +1758,52 @@ setInterval(loadNetworkAndWork, 30000);
     }
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
+
+    // Blinking anime exclamation mark (!) behind NAMI when open work or risk alert is active!
+    const showRewardPulse = rig.state === 'credit_earned' || rig.state === 'quest_completed';
+    const showWorkExclaim = !sleeping && !showRewardPulse && (rig.openJobsCount > 0 || rig.state === 'risk_detected');
+    if (showWorkExclaim || showRewardPulse) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 6.5);
+      const bx = 838;
+      const by = 186 - pulse * 14;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(0.14 + Math.sin(t * 5.0) * 0.05);
+      // Soft glowing halo behind badge
+      const halo = ctx.createRadialGradient(0, 0, 12, 0, 0, 118);
+      halo.addColorStop(0, showRewardPulse ? 'rgba(34,197,94,0.42)' : 'rgba(232,64,28,0.42)');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, 118, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bold graphic anime "!" or "+$"
+      ctx.globalAlpha = 0.55 + 0.45 * pulse;
+      if (showRewardPulse) {
+        ctx.fillStyle = '#22C55E';
+        ctx.strokeStyle = '#0A0A0A';
+        ctx.lineWidth = 10;
+        ctx.font = '800 96px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeText('+$', 0, 0);
+        ctx.fillText('+$', 0, 0);
+      } else {
+        ctx.fillStyle = '#E8401C';
+        ctx.strokeStyle = '#0A0A0A';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.roundRect(-20, -76, 40, 102, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 58, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     if (imgs.hairBack) {
       ctx.save();

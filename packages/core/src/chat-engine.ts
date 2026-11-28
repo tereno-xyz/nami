@@ -10,7 +10,7 @@ import {
 } from "@tereno-xyz/nami-economics";
 import type { TerenoBridge } from "@tereno-xyz/nami-tereno-bridge";
 import { NAMI_CHARACTER } from "./character.js";
-import { createNamiPlugin } from "./runtime-adapter.js";
+import { createNamiPlugin, type NamiLiveActivitySnapshot } from "./runtime-adapter.js";
 
 export type LlmProviderId = "openai" | "anthropic" | "gemini" | "ollama" | "gaib-kiosk" | "none";
 
@@ -23,6 +23,8 @@ export interface ChatEngineOptions {
   model?: string;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
+  getLiveActivity?: () => NamiLiveActivitySnapshot | null;
+  runSafeQuestDryRun?: (questId?: string) => Promise<string>;
 }
 
 export interface ChatTurnResult {
@@ -100,18 +102,38 @@ export class NamiChatSession {
   private readonly model: string;
   private readonly env: Record<string, string | undefined>;
   private readonly fetchImpl: typeof fetch;
+  private liveActivityGetter?: () => NamiLiveActivitySnapshot | null;
+  private questDryRunHandler?: (questId?: string) => Promise<string>;
 
   constructor(private readonly options: ChatEngineOptions) {
     this.env = options.env ?? process.env;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.provider = this.resolveProvider(options.provider);
     this.model = options.model?.trim() || defaultModelFor(this.provider);
+    this.liveActivityGetter = options.getLiveActivity;
+    this.questDryRunHandler = options.runSafeQuestDryRun;
     this.plugin = createNamiPlugin({
       config: options.config,
       policyGuard: options.policyGuard,
       ledger: options.ledger,
       bridge: options.bridge,
+      getLiveActivity: () => this.liveActivityGetter?.() ?? null,
+      runSafeQuestDryRun: (questId) => {
+        if (!this.questDryRunHandler) {
+          return Promise.resolve("Quest worker not attached. Open the Work tab or run `nami quest solve --dry-run`.");
+        }
+        return this.questDryRunHandler(questId);
+      },
     });
+  }
+
+  /** Attaches read-only runtime context & safe $0 quest dry-run hook from the local dashboard/daemon. */
+  attachRuntimeHooks(hooks: {
+    getLiveActivity?: () => NamiLiveActivitySnapshot | null;
+    runSafeQuestDryRun?: (questId?: string) => Promise<string>;
+  }): void {
+    if (hooks.getLiveActivity) this.liveActivityGetter = hooks.getLiveActivity;
+    if (hooks.runSafeQuestDryRun) this.questDryRunHandler = hooks.runSafeQuestDryRun;
   }
 
   private resolveProvider(requested?: LlmProviderId): LlmProviderId {
@@ -164,11 +186,13 @@ export class NamiChatSession {
       return {
         reply: [
           "NAMI is running in zero-LLM deterministic mode (no model API key configured).",
-          "Available direct commands right here:",
-          "  • Paste a Base 0x address (with 'launch', 'holders', or 'contract') to audit via Tereno",
+          "Available live tools right here ($0 unless running a paid Tereno audit):",
+          "  • Paste a Base 0x address (with 'launch', 'holders', 'contract', or 'context graph') to inspect",
           "  • Ask about a Polymarket or Kalshi market / KX* ticker (add 'compare' for cross-venue diff)",
-          "  • Type 'budget' to inspect local USDC/credit ledger or 'quests' to list open Γρίφος quests",
-          "To enable conversational reasoning, configure OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, OLLAMA_API_ENDPOINT, or GAIB_TOKEN_KIOSK_API_KEY.",
+          "  • Type 'what is happening' / 'o que esta acontecendo' to see watcher events & recent launches",
+          "  • Type 'suggest work' / 'network status' to inspect Tereno's collective network & open jobs",
+          "  • Type 'solve quest' to run a $0 local byo_compute dry-run, or 'budget' to inspect spend/credits",
+          "To enable free-form AI reasoning, configure OLLAMA_API_ENDPOINT ($0 local), GAIB_TOKEN_KIOSK_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, or GOOGLE_GENERATIVE_AI_API_KEY.",
         ].join("\n"),
         mode: "deterministic_fallback",
       };

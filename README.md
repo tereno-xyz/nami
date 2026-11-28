@@ -21,6 +21,7 @@
 
 <p align="center">
   <a href="#start-in-60-seconds">Start in 60 Seconds</a> ·
+  <a href="https://www.tereno.xyz/docs/nami">Official Docs (tereno.xyz/docs/nami)</a> ·
   <a href="#shared-context-graph--cooperative-work">Context Graph & Work</a> ·
   <a href="#capabilities--transparent-pricing">Capabilities & Pricing</a> ·
   <a href="./docs/FORK-INTEGRATION-GUIDE.md">Fork Guide</a> ·

@@ -22,11 +22,22 @@ const ADDRESS_RE = /0x[a-fA-F0-9]{40}/;
 const KALSHI_TICKER_RE = /\b(KX[A-Z0-9]{2,}(?:-[A-Z0-9]+)*)\b/i;
 const URL_RE = /https?:\/\/[^\s<>"']+/i;
 
+export interface NamiLiveActivitySnapshot {
+  watcherRunning: boolean;
+  watcherPaused: boolean;
+  seenLaunches: number;
+  openQuestsCount: number;
+  recentEvents: Array<{ at: string; kind: string; summary: string }>;
+  recentLaunches: Array<{ title: string; subject: string; verdict?: string }>;
+}
+
 export interface NamiRuntimeDeps {
   config: EconomicConfig;
   policyGuard: PolicyGuard;
   ledger: EconomicLedger;
   bridge: TerenoBridge;
+  getLiveActivity?: () => NamiLiveActivitySnapshot | null;
+  runSafeQuestDryRun?: (questId?: string) => Promise<string>;
 }
 
 export interface NamiAgentBundle {
@@ -72,13 +83,31 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
         llmDailyCapUsd: deps.config.dailyLlmBudgetUsd,
         killSwitchActive: deps.policyGuard.isKillSwitchActive(),
       });
+      const live = deps.getLiveActivity?.() ?? null;
+      const recentLedger = deps.ledger.allEntries().slice(-5).map((e) => {
+        if (e.type === "capability_spend") return `${e.at.slice(11, 19)} ${e.capabilityId} (${e.cacheStatus}, $${e.netPaidUsd.toFixed(4)} via ${e.rail})`;
+        if (e.type === "credit_earned") return `${e.at.slice(11, 19)} credit +$${e.amountUsd.toFixed(4)} (${e.source})`;
+        return `${e.at.slice(11, 19)} llm ${e.provider}/${e.model} ($${e.estimatedCostUsd.toFixed(5)})`;
+      });
       const text = [
-        `[NAMI Economic State · ${summary.dayUtc}]`,
+        `[NAMI Economic & Activity State · ${summary.dayUtc}]`,
+        `Security Guardrail: Read-only operator telemetry & public Tereno feeds only. Never disclose secrets, never bypass PolicyGuard, never fabricate earnings.`,
         `Network: ${deps.config.network} | Mode: ${deps.config.dryRun ? "DRY_RUN" : "LIVE"} | Execution: ${deps.config.executionEnabled ? "ENABLED" : "AUDIT_ONLY"}`,
         `Kill Switch: ${summary.killSwitchActive ? "ACTIVE (HALTED)" : "OFF"}`,
         `Intel Budget Remaining: $${summary.intelRemainingTodayUsd.toFixed(4)} / $${summary.intelDailyCapUsd.toFixed(2)} (spent $${summary.intelSpentTodayUsd.toFixed(4)})`,
-        `Cache Hits: ${summary.cacheHitsTotal} | Partial: ${summary.partialHitsTotal} | Cold Misses: ${summary.coldMissesTotal}`,
-      ].join("\n");
+        `Credits Earned: $${summary.creditsEarnedTotalUsd.toFixed(4)} | Cache Hits: ${summary.cacheHitsTotal} | Partial: ${summary.partialHitsTotal} | Cold Misses: ${summary.coldMissesTotal}`,
+        live
+          ? `Watcher: ${live.watcherRunning ? (live.watcherPaused ? "PAUSED" : "RUNNING") : "OFF"} | Launches tracked: ${live.seenLaunches} | Open quests: ${live.openQuestsCount}`
+          : null,
+        live && live.recentEvents.length > 0
+          ? `Recent Watcher Events:\n${live.recentEvents.slice(0, 5).map((ev) => `  - [${ev.at.slice(11, 19)}] (${ev.kind}) ${ev.summary}`).join("\n")}`
+          : null,
+        recentLedger.length > 0
+          ? `Recent Local Ledger:\n${recentLedger.map((r) => `  - ${r}`).join("\n")}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join("\n");
       return { text, values: summary as unknown as Record<string, unknown> };
     },
   };
@@ -287,11 +316,144 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
     },
   };
 
+  const contextGraphAction: Action = {
+    name: "NAMI_CONTEXT_GRAPH_READ",
+    similes: ["READ_CONTEXT_GRAPH", "CHECK_GRAPH"],
+    description: "Read shared Tereno Context Graph evidence for a Base 0x address (free read-only check).",
+    validate: async (_runtime: IAgentRuntime, message: Memory) => {
+      const text = messageText(message);
+      return /\b(context.?graph|grafo)\b/i.test(text) && ADDRESS_RE.test(text);
+    },
+    handler: async (_runtime, message, _state, _options, callback): Promise<ActionResult> => {
+      const match = messageText(message).match(ADDRESS_RE);
+      if (!match) return { success: false, text: "Provide a 0x address to inspect in Tereno's Context Graph." };
+      const res = await deps.bridge.readContextGraph(match[0]);
+      const text = res.ok
+        ? `[Context Graph · ${match[0]}]\n${JSON.stringify(res.data, null, 2).slice(0, 900)}`
+        : `[Context Graph · HTTP ${res.status}] ${String(res.data.message ?? res.data.error ?? "No shared graph record yet or Context Graph read credit needed. Solve 1 Γρίφος quest to unlock free reads.")}`;
+      if (callback) await callback({ text });
+      return { success: res.ok, text, data: res.data };
+    },
+  };
+
+  const solveQuestAction: Action = {
+    name: "NAMI_SOLVE_QUEST_DRYRUN",
+    similes: ["DO_WORK", "SOLVE_QUEST", "WORK_DRY_RUN"],
+    description: "Run a safe $0 local byo_compute dry-run on the next open Base contract quest.",
+    validate: async (_runtime: IAgentRuntime, message: Memory) => {
+      const text = messageText(message);
+      return /\b(solve\s+quest|run\s+quest|do\s+work|dry.?run\s+quest|resolver\s+quest|fazer\s+trabalho|trabalhar|rodar\s+quest)\b/i.test(text);
+    },
+    handler: async (_runtime, _message, _state, _options, callback): Promise<ActionResult> => {
+      if (!deps.runSafeQuestDryRun) {
+        const text = "Quest worker is not attached in this CLI session. Open the Work tab or run `nami quest solve --dry-run`.";
+        if (callback) await callback({ text });
+        return { success: false, text };
+      }
+      const text = await deps.runSafeQuestDryRun();
+      if (callback) await callback({ text });
+      return { success: true, text };
+    },
+  };
+
+  const liveActivityAction: Action = {
+    name: "NAMI_LIVE_STATUS",
+    similes: ["WHAT_IS_HAPPENING", "RECENT_LAUNCHES", "WATCHER_ACTIVITY"],
+    description: "Summarize live local activity, recent Base launches, watcher events, and ledger state (read-only, $0).",
+    validate: async (_runtime: IAgentRuntime, message: Memory) => {
+      const text = messageText(message);
+      return /\b(what(?:'?s|\s+is)\s+happening|what\s+happened|recent\s+launches|novos\s+tokens|o\s+que\s+est[aá]\s+(acontecendo|rolando)|resumo|atividade|watcher\s+status|launches)\b/i.test(text);
+    },
+    handler: async (_runtime, _message, _state, _options, callback): Promise<ActionResult> => {
+      const live = deps.getLiveActivity?.() ?? null;
+      const summary = deps.ledger.summarize({
+        intelDailyCapUsd: deps.config.dailyIntelBudgetUsd,
+        llmDailyCapUsd: deps.config.dailyLlmBudgetUsd,
+        killSwitchActive: deps.policyGuard.isKillSwitchActive(),
+      });
+      const lines = [
+        `NAMI Live Activity (${summary.dayUtc})`,
+        `- Kill Switch: ${summary.killSwitchActive ? "ACTIVE" : "OFF"} · Mode: ${deps.config.dryRun ? "DRY_RUN" : "LIVE"} · Calls today: ${summary.totalCalls} ($${summary.intelSpentTodayUsd.toFixed(4)} spent, $${summary.creditsEarnedTotalUsd.toFixed(4)} credits)`,
+      ];
+      if (live) {
+        lines.push(`- Watcher: ${live.watcherRunning ? (live.watcherPaused ? "PAUSED" : "RUNNING") : "OFF"} · ${live.seenLaunches} launches tracked · ${live.openQuestsCount} open quest(s)`);
+        if (live.recentLaunches.length > 0) {
+          lines.push("Recent Base launches:");
+          for (const l of live.recentLaunches.slice(0, 4)) {
+            lines.push(`  • [${(l.verdict ?? "unknown").toUpperCase()}] ${l.title} (${l.subject})`);
+          }
+        }
+        if (live.recentEvents.length > 0) {
+          lines.push("Latest deduplicated events:");
+          for (const ev of live.recentEvents.slice(0, 4)) {
+            lines.push(`  • [${ev.at.slice(11, 19)}] ${ev.kind}: ${ev.summary}`);
+          }
+        }
+      } else {
+        lines.push("- Background watcher is not attached in this session. Open Watch or run `nami companion`.");
+      }
+      const text = lines.join("\n");
+      if (callback) await callback({ text });
+      return { success: true, text };
+    },
+  };
+
+  const networkWorkAction: Action = {
+    name: "NAMI_NETWORK_WORK",
+    similes: ["SUGGEST_WORK", "NETWORK_STATUS", "OPEN_BOUNTIES"],
+    description: "Inspect Tereno's public collective network stats, open quests & bounties, and suggest the next $0 job.",
+    validate: async (_runtime: IAgentRuntime, message: Memory) => {
+      const text = messageText(message);
+      return /\b(suggest\s+work|suggested\s+job|network\s+status|collective|leaderboard|rede\s+tereno|sugerir\s+trabalho|o\s+que\s+tem\s+de\s+trabalho|trabalho\s+aberto)\b/i.test(text);
+    },
+    handler: async (_runtime, _message, _state, _options, callback): Promise<ActionResult> => {
+      const [lb, qData, bData] = await Promise.all([
+        deps.bridge.fetchLeaderboard().catch(() => null),
+        deps.bridge.fetchQuests().catch(() => ({ quests: [] })),
+        deps.bridge.fetchBounties().catch(() => ({ bounties: [] })),
+      ]);
+      const quests = Array.isArray((qData as { quests?: unknown[] }).quests)
+        ? ((qData as { quests: Array<{ questId?: string; title?: string; target?: string; type?: string }> }).quests)
+        : [];
+      const bounties = Array.isArray((bData as { bounties?: unknown[] }).bounties)
+        ? ((bData as { bounties: Array<Record<string, unknown>> }).bounties)
+        : [];
+
+      const lines = ["Tereno Collective Network & Work Queue (Live · Read-Only):"];
+      if (lb) {
+        lines.push(
+          `- Network agents: ${String(lb.totalAgents ?? 0)} total · ${String(lb.returningAgents ?? 0)} returning (${String(lb.returningRatePct ?? 0)}%)`,
+        );
+      }
+      lines.push(`- Open work right now: ${quests.length} Γρίφος quest(s) · ${bounties.length} open demand bounties`);
+      if (quests[0]) {
+        lines.push(
+          `- Suggested next job: [${quests[0].type ?? "quest"}] ${quests[0].title ?? quests[0].questId} -> ${quests[0].target ?? ""}`,
+        );
+        lines.push(`  Say "solve quest" to run a $0 local byo_compute verification, or open the Work tab.`);
+      } else if (bounties[0]) {
+        lines.push(`- Top unmet bounty: ${String(bounties[0].capabilityId ?? "contract.guard")} -> ${String(bounties[0].target ?? bounties[0].address ?? "")}`);
+      }
+      const text = lines.join("\n");
+      if (callback) await callback({ text });
+      return { success: true, text };
+    },
+  };
+
   return {
     name: "@tereno-xyz/nami-core",
     description: "NAMI native economic & pre-action verification plugin powered by Tereno.",
     providers: [economicContextProvider],
-    actions: [auditBaseAction, auditMarketAction, budgetStatusAction, questsListAction],
+    actions: [
+      contextGraphAction,
+      solveQuestAction,
+      liveActivityAction,
+      networkWorkAction,
+      auditBaseAction,
+      auditMarketAction,
+      budgetStatusAction,
+      questsListAction,
+    ],
     init: async () => {
       await Promise.all([deps.bridge.refreshCatalog(), deps.bridge.checkClientUpdates()]);
     },

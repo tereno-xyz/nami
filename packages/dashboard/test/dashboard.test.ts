@@ -103,6 +103,8 @@ describe("@tereno-xyz/nami-dashboard 7-view agent console", () => {
       const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
       assert.ok(scriptMatch?.[1], "Missing inline dashboard script");
       assert.doesNotThrow(() => new Function(scriptMatch[1]!));
+      assert.ok(html.includes("Designed to work"), "Missing NAMI work tagline");
+      assert.ok(html.includes("https://www.tereno.xyz/docs/nami"), "Missing Tereno NAMI docs link");
 
       // 2. Bundled avatar & declarative Open Character Format (.nami) assets serve cleanly + block traversal
       const avatarRes = await fetch(`${dash.url}/assets/nami-avatar.png`);
@@ -133,7 +135,7 @@ describe("@tereno-xyz/nami-dashboard 7-view agent console", () => {
       assert.equal(cosData.result.mode, "cosmetic");
       assert.equal(cosData.result.estimatedLlmCostUsd, 0);
 
-      // 3. Chat endpoint works
+      // 3. Chat endpoint works (budget + live activity + network work tools)
       const chatRes = await fetch(`${dash.url}/api/chat`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -142,6 +144,26 @@ describe("@tereno-xyz/nami-dashboard 7-view agent console", () => {
       const chatData = (await chatRes.json()) as { ok: boolean; result: { actionName?: string } };
       assert.equal(chatData.ok, true);
       assert.equal(chatData.result.actionName, "NAMI_BUDGET_STATUS");
+
+      const liveChatRes = await fetch(`${dash.url}/api/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: "what is happening" }),
+      });
+      const liveChatData = (await liveChatRes.json()) as { ok: boolean; result: { actionName?: string; reply: string } };
+      assert.equal(liveChatData.ok, true);
+      assert.equal(liveChatData.result.actionName, "NAMI_LIVE_STATUS");
+      assert.ok(liveChatData.result.reply.includes("NAMI Live Activity"));
+
+      const workChatRes = await fetch(`${dash.url}/api/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: "suggest work" }),
+      });
+      const workChatData = (await workChatRes.json()) as { ok: boolean; result: { actionName?: string; reply: string } };
+      assert.equal(workChatData.ok, true);
+      assert.equal(workChatData.result.actionName, "NAMI_NETWORK_WORK");
+      assert.ok(workChatData.result.reply.includes("Tereno Collective Network"));
 
       // 4. Investigate auto-routes Zero-USDC user to free daily MCP trial
       const invRes = await fetch(`${dash.url}/api/investigate`, {

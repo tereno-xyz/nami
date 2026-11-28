@@ -163,6 +163,46 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   let companion: CompanionBridgeHandle | null = null;
   const emitCompanion = (ev: CompanionEvent) => companion?.broadcast(ev);
 
+  // Connect chat engine to live read-only local activity & safe $0 quest dry-run hook
+  options.chatSession?.attachRuntimeHooks({
+    getLiveActivity: () => {
+      const stats = options.watcher?.getStats();
+      const disc = options.watcher?.getDiscoveries();
+      const evs = options.watcher?.getRecentEvents(8) ?? [];
+      return {
+        watcherRunning: Boolean(stats?.running),
+        watcherPaused: Boolean(stats?.paused),
+        seenLaunches: stats?.seenLaunches ?? 0,
+        openQuestsCount: disc?.openQuests.length ?? 0,
+        recentEvents: evs.map((e) => ({ at: e.at, kind: e.kind, summary: e.summary })),
+        recentLaunches: (disc?.launches ?? []).slice(0, 6).map((l) => ({
+          title: l.title,
+          subject: l.subject,
+          verdict: l.verdict,
+        })),
+      };
+    },
+    runSafeQuestDryRun: async (questId?: string) => {
+      if (!options.questWorker) {
+        return "Quest worker is not attached. Open the Work tab or run `nami quest solve --dry-run`.";
+      }
+      const r = await options.questWorker.solveContractQuest({ questId, dryRun: true });
+      emitCompanion({
+        type: "notification",
+        at: new Date().toISOString(),
+        state: "quest_completed",
+        text: `Dry-run verified ${r.questId} (${r.localInspection.verdict.toUpperCase()})`,
+      });
+      return [
+        `[Γρίφος Dry-Run · $0 byo_compute] ${r.questId}`,
+        `- Target: ${r.target}`,
+        `- Block: ${r.localInspection.computedAtBlock} · ${r.localInspection.bytecodeBytes} bytes · Verdict: ${r.localInspection.verdict.toUpperCase()}`,
+        `- Note: ${r.note}`,
+        `To submit for real credit ($0.07 Day-Zero / $0.005 + 20% reuse), click "Claim & Submit Next Quest" in Work or run \`nami quest solve\`.`,
+      ].join("\n");
+    },
+  });
+
   const server = createServer(async (req, res) => {
     setSecurityHeaders(res);
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
