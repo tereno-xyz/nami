@@ -36,8 +36,16 @@ Preview an X post for a Base contract or launch check:
 pnpm run nami publish preview 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --venue base --channel x --free-trial
 ```
 
-Only after confirming the preview output, evidence URL, and privacy scrub, set `NAMI_SOCIAL_DRY_RUN=false` and pass `--send` (or wire into your scheduled worker):
+Only after confirming the preview output, evidence URL, and privacy scrub, set `NAMI_SOCIAL_DRY_RUN=false` and pass `--send` (or run the Base launch alert worker):
 
 ```bash
-NAMI_SOCIAL_ENABLED=true NAMI_SOCIAL_DRY_RUN=false pnpm run nami publish preview 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --venue base --channel discord --free-trial --send
+# 1. Dry-run preview against Tereno's live free /api/v1/launches feed ($0 USDC, $0 LLM)
+node examples/public-nami-instance/run-base-alerts.mjs --once
+
+# 2. Live Telegram + Discord alerts (requires bot token / webhook + NAMI_SOCIAL_ENABLED=true)
+NAMI_SOCIAL_ENABLED=true NAMI_SOCIAL_DRY_RUN=false \
+  NAMI_SOCIAL_CHANNELS=telegram,discord \
+  NAMI_TELEGRAM_BOT_TOKEN=123456:your-bot-token \
+  NAMI_TELEGRAM_CHAT_ID=@your_base_alerts_channel \
+  node examples/public-nami-instance/run-base-alerts.mjs --interval 300
 ```

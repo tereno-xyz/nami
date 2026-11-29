@@ -12,6 +12,7 @@ import {
   formatArtifactForChannel,
   loadSocialPolicyConfig,
   SocialPublisher,
+  TelegramSocialConnector,
   XSocialConnector,
 } from "../src/index.js";
 
@@ -107,7 +108,32 @@ describe("@tereno/nami-social guardrails & artifact publishing", () => {
       assert.match(String(dup.receipts[0]?.error), /DUPLICATE_SUPPRESSED/);
       assert.equal(postCalls, 1);
 
-      // 4. Kill switch halts publishing immediately
+      // 4. Telegram connector formats Base reproduce command and delivers cleanly
+      let tgCalls = 0;
+      const tgFetch: typeof fetch = async (url) => {
+        if (String(url).includes("api.telegram.org")) {
+          tgCalls += 1;
+          return new Response(JSON.stringify({ ok: true, result: { message_id: 42 } }), { status: 200 });
+        }
+        return new Response("{}", { status: 200 });
+      };
+      const baseReport = sampleReport("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "High sell tax detected on Base launch.");
+      baseReport.venue = "base";
+      baseReport.overallVerdict = "block";
+      const baseArtifact = buildShareableArtifact(baseReport);
+      const tgText = formatArtifactForChannel(baseArtifact, "telegram");
+      assert.ok(tgText.includes("npx @tereno/nami audit base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --free-trial"));
+      assert.ok(tgText.includes("not financial advice"));
+      const tgPub = new SocialPublisher(livePolicy, guard, [
+        new TelegramSocialConnector({ NAMI_TELEGRAM_BOT_TOKEN: "123:abc", NAMI_TELEGRAM_CHAT_ID: "@nami_base_alerts" }, tgFetch),
+      ]);
+      const tgRes = await tgPub.publish(baseArtifact, ["telegram"]);
+      assert.equal(tgRes.allowed, true);
+      assert.equal(tgRes.receipts[0]?.ok, true);
+      assert.equal(tgRes.receipts[0]?.externalId, "42");
+      assert.equal(tgCalls, 1);
+
+      // 5. Kill switch halts publishing immediately
       guard.engageKillSwitch("social_halt");
       const halted = await livePub.publish(artifact, ["farcaster"]);
       assert.equal(halted.allowed, false);

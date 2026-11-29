@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { MarketAuditReport } from "@tereno/nami-markets";
 
-export type SocialChannelId = "x" | "farcaster" | "discord";
+export type SocialChannelId = "x" | "farcaster" | "discord" | "telegram";
 
 export interface ShareableIntelligenceArtifact {
   contentHash: string;
@@ -152,6 +152,26 @@ export function formatArtifactForChannel(
     return lines.join("\n").slice(0, 320);
   }
 
+  const isBaseAddr = /^0x[a-fA-F0-9]{40}$/.test(artifact.subject);
+  const reproduceCmd = isBaseAddr
+    ? `npx @tereno/nami audit base ${artifact.subject} --free-trial`
+    : null;
+
+  if (channel === "telegram") {
+    return [
+      `[${artifact.verdict.toUpperCase()}] ${artifact.context}`,
+      artifact.finding,
+      artifact.reasonCodes.length > 0 ? `Signals: ${artifact.reasonCodes.join(", ")}` : null,
+      `Block/Freshness: ${freshnessTag}`,
+      `Evidence: ${artifact.publicEvidenceUrl}`,
+      reproduceCmd ? `Reproduce free: ${reproduceCmd}` : null,
+      artifact.installLink ? `Agent: ${artifact.installLink}` : null,
+      `Automated check — not financial advice · ${artifact.attribution}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
   // Discord (full structured markdown)
   return [
     `**[${artifact.verdict.toUpperCase()}] ${artifact.context}**`,
@@ -160,6 +180,7 @@ export function formatArtifactForChannel(
     `• Freshness: ${freshnessTag}${artifact.freshness.validUntilBlock ? ` (valid until block ${artifact.freshness.validUntilBlock})` : ""}`,
     `• Limitations: ${artifact.limitations.join(" ; ")}`,
     `• Evidence: ${artifact.publicEvidenceUrl}`,
+    reproduceCmd ? `• Reproduce free: \`${reproduceCmd}\`` : null,
     artifact.installLink ? `• Run NAMI locally: ${artifact.installLink}` : null,
     `_${artifact.attribution}_`,
   ]

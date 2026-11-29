@@ -206,3 +206,57 @@ export class DiscordSocialConnector implements SocialConnector {
     return { channel: "discord", ok: true, dryRun: false, payloadPreview: content };
   }
 }
+
+/** Telegram Bot Channel Connector (publish-only via @BotFather; free, zero extra deps). */
+export class TelegramSocialConnector implements SocialConnector {
+  readonly channel = "telegram" as const;
+
+  constructor(
+    private readonly env: Record<string, string | undefined> = process.env,
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  isConfigured(): boolean {
+    return Boolean(this.env.NAMI_TELEGRAM_BOT_TOKEN?.trim() && this.env.NAMI_TELEGRAM_CHAT_ID?.trim());
+  }
+
+  async publish(artifact: ShareableIntelligenceArtifact, dryRun: boolean): Promise<SocialPublishReceipt> {
+    const text = formatArtifactForChannel(artifact, "telegram");
+    if (dryRun) {
+      return { channel: "telegram", ok: true, dryRun: true, payloadPreview: text };
+    }
+    if (!this.isConfigured()) {
+      return {
+        channel: "telegram",
+        ok: false,
+        dryRun: false,
+        payloadPreview: text,
+        error: "NAMI_TELEGRAM_BOT_TOKEN and NAMI_TELEGRAM_CHAT_ID not configured.",
+      };
+    }
+    const token = this.env.NAMI_TELEGRAM_BOT_TOKEN!.trim();
+    const chatId = this.env.NAMI_TELEGRAM_CHAT_ID!.trim();
+    const res = await this.fetchImpl(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        disable_web_page_preview: true,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: { message_id?: number } };
+    if (!res.ok || body.ok === false) {
+      return { channel: "telegram", ok: false, dryRun: false, payloadPreview: text, error: `Telegram HTTP ${res.status}` };
+    }
+    const msgId = body.result?.message_id;
+    return {
+      channel: "telegram",
+      ok: true,
+      dryRun: false,
+      externalId: msgId !== undefined ? String(msgId) : undefined,
+      payloadPreview: text,
+    };
+  }
+}

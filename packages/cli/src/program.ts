@@ -20,6 +20,7 @@ import {
   FarcasterSocialConnector,
   loadSocialPolicyConfig,
   SocialPublisher,
+  TelegramSocialConnector,
   XSocialConnector,
   type SocialChannelId,
 } from "@tereno/nami-social";
@@ -895,7 +896,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .command("preview <subject>")
     .description("Run a real investigation and preview (or authorized --send) a social artifact")
     .option("--venue <venue>", "base | polymarket | kalshi | cross-venue", "base")
-    .option("--channel <channel>", "x | farcaster | discord", "farcaster")
+    .option("--channel <channel>", "telegram | discord | x | farcaster", "telegram")
     .option("--free-trial", "Use Tereno's 1 free daily MCP check per IP (zero wallet)", false)
     .option("--credit", "Pay 100% with earned Tereno credits (zero USDC)", false)
     .option("--no-install-link", "Omit optional NAMI install link")
@@ -923,9 +924,9 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
       ) {
         return;
       }
-      const channel = (["x", "farcaster", "discord"].includes(String(opts.channel).toLowerCase())
+      const channel = (["x", "farcaster", "discord", "telegram"].includes(String(opts.channel).toLowerCase())
         ? String(opts.channel).toLowerCase()
-        : "farcaster") as SocialChannelId;
+        : "telegram") as SocialChannelId;
 
       const report =
         venue === "base"
@@ -967,6 +968,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         new XSocialConnector(ctx.mergedEnv, fetchImpl),
         new FarcasterSocialConnector(ctx.mergedEnv, fetchImpl),
         new DiscordSocialConnector(ctx.mergedEnv, fetchImpl),
+        new TelegramSocialConnector(ctx.mergedEnv, fetchImpl),
       ]);
 
       const publishResult = await publisher.publish(artifact, [channel], {
