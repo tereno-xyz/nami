@@ -14,9 +14,9 @@ Import only the layers your fork needs:
 | :--- | :--- | :--- |
 | `@tereno/nami-economics` | `EconomicConfig`, `PolicyGuard`, encrypted `0600` keystore, crash-safe `PaymentWal`, JSONL `EconomicLedger`, `DistributionManifest`, GAIB direct SIWE auth. | Yes — zero UI, zero LLM dependencies. |
 | `@tereno/nami-tereno-bridge` | All 6 canonical Tereno capabilities, x402 v2 (`tereno-client`), prepaid keys, EIP-712 credit invokes, free daily MCP trial, Γρίφος quests, artifact publishing, `$TERENO` delegation check. | Yes — drop directly into any Node.js bot or worker. |
-| `@tereno/nami-markets` | `MarketAdapter` interface, `BaseAdapter` (including local `byo_compute` bytecode inspection & ERC-7579 `TerenoGuardHook` executor), `PolymarketAdapter`, `KalshiAdapter`, `QuestWorker`, `NamiWatchDaemon`. | Yes — add your own venue adapter without touching core. |
+| `@tereno/nami-markets` | `MarketAdapter` interface, `BaseAdapter` (including local `byo_compute` bytecode inspection & ERC-7579 `TerenoGuardHook` executor), `QuestWorker`, `NamiWatchDaemon`, plus opt-in prediction adapters (disabled by default in NAMI). | Yes — add your own venue adapter without touching core. |
 | `@tereno/nami-core` | Thin `@elizaos/core@1.7.2` `RuntimeAdapter`, `NAMI_CHARACTER`, multi-provider `NamiChatSession`. | Optional — replace with your own agent framework or LangGraph/Eliza/OpenClaw runtime. |
-| `@tereno/nami-social` | Privacy-scrubbed `ShareableIntelligenceArtifact` builder + opt-in X, Farcaster (Neynar), and Discord webhook connectors. | Optional — disabled by default. |
+| `@tereno/nami-social` | Privacy-scrubbed `ShareableIntelligenceArtifact` builder + opt-in X and Discord webhook connectors. | Optional — disabled by default. |
 | `@tereno/nami-dashboard` | Local-only `127.0.0.1` 7-view Agent Console + Kill Switch UI. | Optional — omit entirely in server/headless deployments. |
 
 ---
@@ -31,7 +31,7 @@ import {
   PolicyGuard,
 } from "@tereno/nami-economics";
 import { TerenoBridge } from "@tereno/nami-tereno-bridge";
-import { BaseAdapter, KalshiAdapter } from "@tereno/nami-markets";
+import { BaseAdapter } from "@tereno/nami-markets";
 
 const config = loadEconomicConfig(process.env);
 const ledger = new EconomicLedger(config.ledgerPath);
@@ -40,7 +40,7 @@ const policyGuard = new PolicyGuard(config, ledger);
 // Declare your fork identity (optional; respects NAMI_TELEMETRY_MODE=off)
 const distribution = loadDistributionManifest(config.homeDir, {
   ...process.env,
-  NAMI_DISTRIBUTION_ID: "my-trading-desk-agent",
+  NAMI_DISTRIBUTION_ID: "my-base-guard-agent",
   NAMI_CLIENT_VERSION: "1.0.0",
   // Optional: attach your Base ERC-8004 Agent ID to unlock 3x reuse dividend caps on Tereno
   NAMI_ERC8004_AGENT_ID: process.env.MY_ERC8004_AGENT_ID,
@@ -55,11 +55,14 @@ const bridge = new TerenoBridge({
 });
 
 const base = new BaseAdapter(config, bridge);
-const kalshi = new KalshiAdapter(config, bridge);
 
-// Full access to Tereno capabilities, Context Graph, credits, quests, and cross-venue checks
-const audit = await kalshi.audit(
-  { question: "KXFEDDECISION-26DEC", compareVenues: true, useFreeTrial: true },
+// Full access to Tereno Base capabilities, shared Context Graph, credits, and quests
+const audit = await base.audit(
+  {
+    address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    mode: "launch",
+    useFreeTrial: true,
+  },
   { origin: "cli", turnId: "fork-check-1" },
 );
 console.log(audit.overallVerdict, audit.reasonCodes, audit.receiptUrls);
