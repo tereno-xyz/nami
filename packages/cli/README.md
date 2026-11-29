@@ -213,7 +213,7 @@ npx @tereno/nami halt && npx @tereno/nami resume                                
 
 ## Disclaimer
 
-NAMI is software, not a financial adviser. Checks are automated and can be wrong or out of date; nothing it shows is investment advice or a recommendation to buy, sell or bet. This version runs in practice mode only, every paid or signed action requires your explicit approval, and prediction markets (Polymarket and Kalshi) are **disabled by default**. Read the full [DISCLAIMER](https://github.com/tereno-xyz/nami/blob/main/DISCLAIMER.md) (v`2026-11-28.2`) — NAMI asks you to accept it on first run.
+NAMI is software, not a financial adviser. Checks are automated and can be wrong or out of date; nothing it shows is investment advice or a recommendation to buy, sell or bet. This version runs in practice mode only, every paid or signed action requires your explicit approval by default (with optional per-session autonomy for `$0` Base quests and micro-checks up to `$0.05` within your daily cap), and prediction markets (Polymarket and Kalshi) are **disabled by default**. Read the full [DISCLAIMER](https://github.com/tereno-xyz/nami/blob/main/DISCLAIMER.md) (v`2026-11-28.2`) — NAMI asks you to accept it on first run.
 
 ## Licensing & Credits
 

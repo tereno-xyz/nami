@@ -325,4 +325,88 @@ describe("@tereno/nami-markets adapters & QuestWorker", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("auto-solves already-discovered Base quests when enabled later and respects canAutoSolve gate", async () => {
+    const dir = makeTempDir();
+    try {
+      const intelSigner = createSignerHandleFromKey(generatePrivateKey(), "intel");
+      const config = loadEconomicConfig({ NAMI_HOME: dir }, { intelWalletAddress: intelSigner.address });
+      const ledger = new EconomicLedger(config.ledgerPath);
+      const guard = new PolicyGuard(config, ledger);
+      let submitCount = 0;
+      const bridge = new TerenoBridge({
+        config,
+        policyGuard: guard,
+        ledger,
+        intelSigner,
+        fetchImpl: async (url) => {
+          const href = String(url);
+          if (href.includes("/api/v1/launches")) return new Response(JSON.stringify({ launches: [] }), { status: 200 });
+          if (href.includes("/api/v1/quests") && !href.includes("/claim") && !href.includes("/submit")) {
+            return new Response(
+              JSON.stringify({
+                quests: [
+                  {
+                    questId: "q_auto_1",
+                    type: "contract_investigation",
+                    status: "OPEN",
+                    target: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                    title: "Verify Base USDC",
+                  },
+                ],
+              }),
+              { status: 200 },
+            );
+          }
+          if (href.includes("/claim")) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+          if (href.includes("/submit")) {
+            submitCount += 1;
+            return new Response(JSON.stringify({ ok: true, reward: { creditAwardedUsd: 0.005 } }), { status: 200 });
+          }
+          return new Response("{}", { status: 200 });
+        },
+      });
+      const fakeInspector = async () => ({
+        address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" as const,
+        computedAtBlock: 123456,
+        isContract: true,
+        bytecodeBytes: 100,
+        bytecodeHash: "0xabc" as const,
+        eip1967Implementation: null,
+        paused: false,
+        detectedRiskSelectors: [],
+        verdict: "allow" as const,
+      });
+      let consentGranted = false;
+      const daemon = new NamiWatchDaemon({
+        baseAdapter: new BaseAdapter(config, bridge),
+        questWorker: new QuestWorker(config, bridge, ledger, fakeInspector),
+        policyGuard: guard,
+        autoSolveQuests: false,
+        canAutoSolve: () => consentGranted,
+      });
+
+      // Tick 1: discovers quest while autoSolve is off
+      const t1 = await daemon.runTick();
+      assert.equal(t1.some((e) => e.kind === "quest_discovered"), true);
+      assert.equal(submitCount, 0);
+
+      // Enabling autoSolve without consent still does not submit
+      daemon.updateConfig({ autoSolveQuests: true });
+      await daemon.runTick();
+      assert.equal(submitCount, 0);
+
+      // Once consent is granted, already-discovered quest is solved once (and not re-submitted on next tick)
+      consentGranted = true;
+      const t3 = await daemon.runTick();
+      assert.equal(t3.some((e) => e.kind === "quest_solved"), true);
+      assert.equal(submitCount, 1);
+
+      const t4 = await daemon.runTick();
+      assert.equal(t4.some((e) => e.kind === "quest_solved"), false);
+      assert.equal(submitCount, 1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

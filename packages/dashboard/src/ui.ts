@@ -446,7 +446,7 @@ export function renderAgentDashboardHtml(): string {
           <span class="nw-dot" id="presenceDot"></span>
           <span class="nw-name">NAMI</span>
           <span class="nw-label" id="presenceLabel">Ready</span>
-          <span class="nw-ver" id="verTag">v0.1.1</span>
+          <span class="nw-ver" id="verTag">v0.1.2</span>
         </div>
         <div class="nw-tools">
           <button type="button" class="icon-btn" id="namiMicBtn" aria-label="Ask NAMI"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
@@ -569,12 +569,13 @@ export function renderAgentDashboardHtml(): string {
 
       <div class="card upnext">
         <div class="upnext-main">
-          <div style="display:flex;gap:8px;align-items:center;"><span class="kind">Next job</span><span class="card-sub">Picked by NAMI</span></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span class="kind">Next job</span><span class="card-sub">Picked by NAMI</span><span class="pill" id="workAutoSolvePill">Manual approval</span></div>
           <div id="workSuggestedBox" class="upnext-title">Scanning open quests and bounties…</div>
         </div>
         <div class="action-row">
           <button type="button" class="btn accent lg" id="workSubmitBtn">Start job</button>
           <button type="button" class="btn secondary lg" id="workDryRunBtn">Practice run</button>
+          <button type="button" class="btn secondary lg" id="workAutoSolveBtn">Enable $0 auto-work</button>
         </div>
         <div id="workSolveOutput" style="flex-basis:100%;"></div>
       </div>
@@ -905,6 +906,35 @@ export function renderAgentDashboardHtml(): string {
         </section>
       </div>
 
+      <section class="card" aria-labelledby="autonomyTitle">
+        <div class="card-head"><h2 class="card-title" id="autonomyTitle">Session autonomy (Tereno work)</h2><span class="pill" id="autonomyPill">Manual · default</span></div>
+        <p class="stat-sub" style="margin-bottom:14px;">Opt-in for this session only (resets when NAMI restarts). Lets NAMI work on Tereno without asking for a click on every <code>$0</code> Base quest or micro-check, while staying strictly inside your daily budget and Kill Switch. Practice orders always require approval.</p>
+        <form id="autonomyForm">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="autoSolveQuestsSel">Auto-solve $0 Base quests (byo_compute)</label>
+              <select id="autoSolveQuestsSel">
+                <option value="false">Off — ask before each quest submit (default)</option>
+                <option value="true">On — auto-submit $0 Base quests this session</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="autoApproveChecksSel">Auto-approve paid Tereno checks up to</label>
+              <select id="autoApproveChecksSel">
+                <option value="0">$0 — Always ask before spending USDC (default)</option>
+                <option value="0.02">Up to $0.02 — Shared cache &amp; snapshot checks</option>
+                <option value="0.03">Up to $0.03 — Standard Base contract checks</option>
+                <option value="0.05">Up to $0.05 — Contract &amp; holder checks (max)</option>
+              </select>
+            </div>
+          </div>
+          <div class="action-row">
+            <button class="btn accent" type="submit">Save session autonomy</button>
+            <span id="autonomyMsg" class="card-sub">Starts off every time NAMI boots. Kill Switch stops everything immediately.</span>
+          </div>
+        </form>
+      </section>
+
       <div class="row">
         <section class="card grow-1" aria-labelledby="limitsTitle">
           <div class="card-head"><h2 class="card-title" id="limitsTitle">Spending limits</h2></div>
@@ -1216,6 +1246,7 @@ document.getElementById('invForm').addEventListener('submit', async (e) => {
       badge.className = 'pill ' + (v === 'allow' ? 'ok' : v === 'review' ? 'warn' : 'bad');
       out.innerHTML = renderVerdictCard(data.report);
       rememberCheck(payload, v);
+      if (data.autoApproved) toast('Check auto-approved within your session limit.');
       if (v === 'block') namiEvent({ state: 'risk_detected', text: subject + ' has risk flags. Read the details before you decide.' });
       else if (v === 'review') namiEvent({ state: 'confused', text: subject + ' has caution flags. Worth a closer look.' });
       else namiEvent({ state: 'greeting', expression: 'smile', text: 'No red flags in this check for ' + subject + '. Checks can still be wrong.' });
@@ -1297,14 +1328,52 @@ async function sendChat(text) {
 document.getElementById('chatForm').addEventListener('submit', (e) => { e.preventDefault(); sendChat(document.getElementById('chatInput').value); });
 document.querySelectorAll('#chatDrawer .chip[data-prompt]').forEach(c => c.addEventListener('click', () => sendChat(c.dataset.prompt)));
 
-// ---------- Watcher / Auto-work ----------
+// ---------- Watcher / Auto-work / Session Autonomy ----------
 async function postWatch(body) {
-  await fetch('/api/watch/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch('/api/watch/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (needsNotice(data)) return;
+  if (!res.ok || !data.ok) { toast(data.error || ('HTTP ' + res.status)); return; }
   refreshState();
+}
+async function postAutonomy(body, msgEl) {
+  const res = await fetch('/api/autonomy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (needsNotice(data)) {
+    if (msgEl) msgEl.textContent = 'Accept the owner notice first.';
+    return false;
+  }
+  if (!res.ok || !data.ok) {
+    const err = data.error || ('HTTP ' + res.status);
+    if (msgEl) msgEl.textContent = 'Error: ' + err;
+    toast(err);
+    return false;
+  }
+  const a = data.autonomy || {};
+  const label = (a.autoSolveQuests || a.autoApproveChecksUpToUsd > 0)
+    ? 'Session autonomy updated.'
+    : 'Session autonomy turned off.';
+  if (msgEl) msgEl.textContent = label + ' Resets when NAMI restarts.';
+  toast(label);
+  await refreshState();
+  return true;
 }
 document.getElementById('watchSaveBtn').addEventListener('click', () => {
   const intervalMs = Math.max(5, Number(document.getElementById('watchInterval').value || 60)) * 1000;
   postWatch({ intervalMs, autoSolveQuests: document.getElementById('watchAutoSolve').value === 'true' });
+});
+document.getElementById('workAutoSolveBtn').addEventListener('click', async () => {
+  const cur = Boolean(currentState && currentState.autonomy && currentState.autonomy.autoSolveQuests);
+  await postAutonomy({ autoSolveQuests: !cur });
+});
+document.getElementById('autonomyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('autonomyMsg');
+  msg.textContent = 'Saving…';
+  await postAutonomy({
+    autoSolveQuests: document.getElementById('autoSolveQuestsSel').value === 'true',
+    autoApproveChecksUpToUsd: Number(document.getElementById('autoApproveChecksSel').value || 0),
+  }, msg);
 });
 document.getElementById('watchPauseBtn').addEventListener('click', () => {
   postWatch({ paused: !(currentState && currentState.watcher && currentState.watcher.paused) });
@@ -1435,6 +1504,7 @@ async function solveQuest(questId, dryRun) {
       + '<div class="verdict-head">' + (r.dryRun ? '<span class="pill">Practice</span>' : '<span class="pill ok">Submitted</span>') + '<span>Quest ' + esc(r.questId) + '</span>' + verdictPill(r.localInspection.verdict) + '</div>'
       + '<div class="card-sub mono">' + esc(short(r.target)) + ' · block ' + esc(r.localInspection.computedAtBlock) + ' · ' + esc(r.localInspection.bytecodeBytes) + ' bytes</div>'
       + '<div style="margin-top:6px;">Credit earned <strong class="t-money mono">' + usd(earned, 4) + '</strong> · ' + esc(r.note) + '</div></div>';
+    if (data.autoApproved) toast('Quest auto-submitted within your session auto-work mandate.');
     if (earned > 0) namiEvent({ state: 'credit_earned', text: '+' + usd(earned, 4) + '! Quest ' + r.questId + ' verified.', costUsd: earned });
     else namiEvent({ state: 'greeting', expression: 'smile', text: r.dryRun ? 'Practice done — that one would pass. Ready for the real run?' : 'Quest submitted. Waiting for Tereno to verify it.' });
     refreshState();
@@ -1582,7 +1652,7 @@ document.getElementById('view-settings').addEventListener('click', async (e) => 
 });
 document.getElementById('view-settings').addEventListener('submit', async (e) => {
   const form = e.target;
-  if (!(form instanceof HTMLFormElement) || form.id === 'settingsForm') return;
+  if (!(form instanceof HTMLFormElement) || form.id === 'settingsForm' || form.id === 'autonomyForm') return;
   e.preventDefault();
   const btn = form.querySelector('button[type="submit"]');
   if (form.hasAttribute('data-key-form')) {
@@ -1810,13 +1880,38 @@ async function refreshState() {
     refreshState();
   };
 
+  const aut = s.autonomy || { autoSolveQuests: false, autoApproveChecksUpToUsd: 0 };
   document.getElementById('topbarPills').innerHTML = [
     '<span class="pill">' + esc(s.network === 'eip155:8453' ? 'Base mainnet' : s.network === 'eip155:84532' ? 'Base Sepolia' : s.network) + '</span>',
     s.safety.dryRun ? '<span class="pill ok">Practice mode · no real trades</span>' : '<span class="pill bad">Live trading on</span>',
     '<span class="pill">Spent today ' + usd(b.intelSpentTodayUsd, 3) + ' / ' + usd(b.intelDailyCapUsd, 2) + '</span>',
     '<span class="pill warn">Credits ' + usd(b.creditsEarnedTotalUsd, 4) + '</span>',
+    aut.autoSolveQuests ? '<span class="pill ok">Auto-work: $0 quests ON</span>' : '',
+    aut.autoApproveChecksUpToUsd > 0 ? '<span class="pill info">Auto-checks ≤ ' + usd(aut.autoApproveChecksUpToUsd, 2) + '</span>' : '',
     '<span class="pill">' + esc(s.chat.provider === 'none' ? 'No LLM' : 'Brain: ' + s.chat.provider) + '</span>',
-  ].join('');
+  ].filter(Boolean).join('');
+
+  const workAutoPill = document.getElementById('workAutoSolvePill');
+  const workAutoBtn = document.getElementById('workAutoSolveBtn');
+  if (workAutoPill && workAutoBtn) {
+    workAutoPill.textContent = aut.autoSolveQuests ? 'Auto-submit ON (session)' : 'Manual approval';
+    workAutoPill.className = 'pill ' + (aut.autoSolveQuests ? 'ok' : '');
+    workAutoBtn.textContent = aut.autoSolveQuests ? 'Turn off $0 auto-work' : 'Enable $0 auto-work';
+  }
+  const autPill = document.getElementById('autonomyPill');
+  if (autPill) {
+    const parts = [];
+    if (aut.autoSolveQuests) parts.push('$0 quests');
+    if (aut.autoApproveChecksUpToUsd > 0) parts.push('checks ≤ ' + usd(aut.autoApproveChecksUpToUsd, 2));
+    autPill.textContent = parts.length ? 'Active: ' + parts.join(' · ') : 'Manual · default';
+    autPill.className = 'pill ' + (parts.length ? 'ok' : '');
+  }
+  const autSolveSel = document.getElementById('autoSolveQuestsSel');
+  const autCheckSel = document.getElementById('autoApproveChecksSel');
+  if (autSolveSel && document.activeElement !== autSolveSel) autSolveSel.value = aut.autoSolveQuests ? 'true' : 'false';
+  if (autCheckSel && document.activeElement !== autCheckSel) autCheckSel.value = String(aut.autoApproveChecksUpToUsd || 0);
+  const watchAutoSel = document.getElementById('watchAutoSolve');
+  if (watchAutoSel && document.activeElement !== watchAutoSel) watchAutoSel.value = aut.autoSolveQuests ? 'true' : 'false';
 
   renderToday();
   renderMarketsStrip(s);

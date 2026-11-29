@@ -603,4 +603,171 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("supports opt-in session autonomy for $0 quests and micro-checks while staying fail-closed by default", async () => {
+    const dir = makeTempDir();
+    let dash: Awaited<ReturnType<typeof startLocalDashboard>> | null = null;
+    try {
+      const config = loadEconomicConfig({ NAMI_HOME: dir, TERENO_PREPAID_TOKEN: "trno_live_test_autonomy" });
+      const ledger = new EconomicLedger(config.ledgerPath);
+      const policyGuard = new PolicyGuard(config, ledger);
+      const mockFetch: typeof fetch = async (url) => {
+        const href = String(url);
+        if (href.includes("/api/v1/quests") && !href.includes("/claim") && !href.includes("/submit")) {
+          return new Response(
+            JSON.stringify({
+              quests: [
+                {
+                  questId: "q_session_1",
+                  type: "contract_investigation",
+                  status: "OPEN",
+                  target: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                  title: "Verify Base USDC",
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (href.includes("/claim")) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        if (href.includes("/submit")) {
+          return new Response(JSON.stringify({ ok: true, reward: { creditAwardedUsd: 0.005 } }), { status: 200 });
+        }
+        if (href.includes("/api/v1/capabilities/contract.guard")) {
+          return new Response(
+            JSON.stringify({
+              invocationId: "inv_auto_1",
+              receiptUrl: "https://www.tereno.xyz/api/v1/receipts/inv_auto_1",
+              pricing: { chargedUsd: 0.01 },
+              result: {
+                verdict: "allow",
+                cacheStatus: "hit",
+                reasonCodes: ["CONTRACT_VERIFIED"],
+                summary: "Shared contract hit.",
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ launches: [], quests: [] }), { status: 200 });
+      };
+      const fakeInspector = async () => ({
+        address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" as const,
+        computedAtBlock: 123456,
+        isContract: true,
+        bytecodeBytes: 100,
+        bytecodeHash: "0xabc" as const,
+        eip1967Implementation: null,
+        paused: false,
+        detectedRiskSelectors: [],
+        verdict: "allow" as const,
+      });
+      const bridge = new TerenoBridge({
+        config,
+        policyGuard,
+        ledger,
+        prepaidToken: "trno_live_test_autonomy",
+        fetchImpl: mockFetch,
+      });
+      const baseAdapter = new BaseAdapter(config, bridge);
+      const questWorker = new QuestWorker(config, bridge, ledger, fakeInspector);
+      const watcher = new NamiWatchDaemon({ baseAdapter, questWorker, policyGuard });
+      const chatSession = new NamiChatSession({ config, policyGuard, ledger, bridge, provider: "none" });
+      dash = await startLocalDashboard({
+        config,
+        ledger,
+        policyGuard,
+        watcher,
+        chatSession,
+        bridge,
+        baseAdapter,
+        questWorker,
+        port: 0,
+      });
+      const post = (path: string, body: unknown) =>
+        fetch(`${dash!.url}${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+      // 1. Defaults are fail-closed and enabling autonomy before notice acceptance is blocked (428).
+      const initState = (await (await fetch(`${dash.url}/api/state`)).json()) as {
+        autonomy: { autoSolveQuests: boolean; autoApproveChecksUpToUsd: number };
+      };
+      assert.equal(initState.autonomy.autoSolveQuests, false);
+      assert.equal(initState.autonomy.autoApproveChecksUpToUsd, 0);
+
+      assert.equal((await post("/api/autonomy", { autoSolveQuests: true })).status, 428);
+      assert.equal((await post("/api/watch/config", { autoSolveQuests: true })).status, 428);
+
+      await acceptNotice(dash.url);
+
+      // Create & unlock a work wallet so signed quest submission can execute.
+      const wRes = await post("/api/wallet/create", { passphrase: "correct horse battery" });
+      assert.equal(wRes.status, 200);
+
+      // 2. Rejects auto-approve micro-check limit above hard ceiling ($0.05).
+      assert.equal((await post("/api/autonomy", { autoApproveChecksUpToUsd: 0.2 })).status, 400);
+
+      // 3. Enable session autonomy: $0 quests + micro-checks up to $0.03.
+      const enabled = await post("/api/autonomy", { autoSolveQuests: true, autoApproveChecksUpToUsd: 0.03 });
+      assert.equal(enabled.status, 200);
+      assert.equal(watcher.getStats().autoSolveQuests, true);
+
+      // 4. Quest submit runs immediately (200, autoApproved) without parking in Needs you.
+      const qRes = await post("/api/quests/solve", { dryRun: false });
+      assert.equal(qRes.status, 200);
+      const qData = (await qRes.json()) as { ok: boolean; autoApproved?: boolean; result: { questId: string; creditEarnedUsd: number } };
+      assert.equal(qData.ok, true);
+      assert.equal(qData.autoApproved, true);
+      assert.equal(qData.result.questId, "q_session_1");
+      assert.equal(qData.result.creditEarnedUsd, 0.005);
+
+      // 5. Contract check (ceiling $0.03 <= $0.03) runs immediately in /api/investigate and /api/chat.
+      const invContract = await post("/api/investigate", {
+        market: "base",
+        rail: "paid",
+        address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        baseMode: "contract",
+      });
+      assert.equal(invContract.status, 200);
+      const invContractData = (await invContract.json()) as { ok: boolean; autoApproved?: boolean; report: { overallVerdict: string } };
+      assert.equal(invContractData.autoApproved, true);
+      assert.equal(invContractData.report.overallVerdict, "allow");
+
+      const chatContract = await post("/api/chat", { message: "check 0x4200000000000000000000000000000000000006" });
+      assert.equal(chatContract.status, 200);
+      const chatContractData = (await chatContract.json()) as { result: { reply: string } };
+      assert.equal(chatContractData.result.reply.includes("APPROVAL REQUIRED"), false);
+      assert.match(chatContractData.result.reply, /Verdict: ALLOW/);
+
+      // 6. Launch check (ceiling $0.07 > $0.03) and practice orders STILL require explicit approval (202).
+      const invLaunch = await post("/api/investigate", {
+        market: "base",
+        rail: "paid",
+        address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        baseMode: "launch",
+      });
+      assert.equal(invLaunch.status, 202);
+
+      const paper = await post("/api/paper/order", {
+        venue: "base",
+        marketId: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        title: "USDC",
+        side: "long",
+        sizeUsd: 10,
+        price: 1,
+      });
+      assert.equal(paper.status, 202);
+
+      // 7. Kill switch immediately stops autonomous quest submission too.
+      await post("/api/kill-switch", { active: true, reason: "autonomy_halt_test" });
+      const haltedQuest = await post("/api/quests/solve", { dryRun: false });
+      assert.equal(haltedQuest.status, 422);
+    } finally {
+      if (dash) await dash.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

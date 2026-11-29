@@ -1,6 +1,6 @@
 {
   "name": "@tereno/nami-dashboard",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local-only brutalist telemetry & kill-switch dashboard for NAMI (127.0.0.1)",
   "type": "module",
   "license": "MIT",

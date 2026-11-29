@@ -42,6 +42,8 @@ export interface WatchDaemonOptions {
   policyGuard: PolicyGuard;
   intervalMs?: number;
   autoSolveQuests?: boolean;
+  /** Optional gate (e.g. owner notice consent) checked before auto-solving a quest. */
+  canAutoSolve?: () => boolean;
   onEvent?: (event: WatchEvent) => void;
 }
 
@@ -58,6 +60,7 @@ export class NamiWatchDaemon {
   private paused = false;
   private readonly launchVerdicts = new Map<string, string>();
   private readonly seenQuestIds = new Set<string>();
+  private readonly attemptedQuestIds = new Set<string>();
   private latestLaunches: DiscoveredOpportunity[] = [];
   private latestQuests: OpenQuestSummary[] = [];
   private readonly events: WatchEvent[] = [];
@@ -204,8 +207,20 @@ export class NamiWatchDaemon {
         });
       }
 
-      if (this.autoSolveQuests && newlyDiscovered.length > 0) {
-        const solved = await this.options.questWorker.solveContractQuest({ dryRun: false });
+      const solvable = quests.filter(
+        (q) =>
+          q.type === "contract_investigation" &&
+          /^0x[a-fA-F0-9]{40}$/.test(q.target) &&
+          !this.attemptedQuestIds.has(q.questId),
+      );
+
+      if (this.autoSolveQuests && solvable.length > 0 && (this.options.canAutoSolve?.() ?? true)) {
+        const nextQuest = solvable[0]!;
+        const solved = await this.options.questWorker.solveContractQuest({
+          questId: nextQuest.questId,
+          dryRun: false,
+        });
+        this.attemptedQuestIds.add(nextQuest.questId);
         push({
           at: new Date().toISOString(),
           kind: "quest_solved",

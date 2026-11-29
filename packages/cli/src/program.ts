@@ -676,17 +676,20 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--port <port>", "Dashboard port on 127.0.0.1", "4242")
     .option("--no-dashboard", "Run headless without local HTTP dashboard")
     .option("--solve-quests", "Auto-solve open Base contract quests via local byo_compute RPC", false)
+    .option("--accept-notice", "Accept the current NAMI owner notice if not yet recorded", false)
     .option("--provider <provider>", "Chat LLM provider for dashboard (openai|anthropic|gemini|ollama|gaib-kiosk|none)")
     .option("--model <model>", "Override chat model id")
     .option("--once", "Run a single deterministic watch tick and exit", false)
     .action(async (opts) => {
       const ctx = loadCliContext(env, fetchImpl);
+      if (opts.solveQuests && !ensureCliConsent(ctx.config.homeDir, opts)) return;
       const daemon = new NamiWatchDaemon({
         baseAdapter: ctx.base,
         questWorker: ctx.questWorker,
         policyGuard: ctx.policyGuard,
         intervalMs: Number(opts.interval) * 1000,
         autoSolveQuests: Boolean(opts.solveQuests),
+        canAutoSolve: () => readConsentStatus(ctx.config.homeDir).accepted,
         onEvent: (ev) => {
           print(`[${ev.at.slice(11, 19)}] [${ev.kind}] ${ev.summary}`);
         },
@@ -747,6 +750,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         questWorker: ctx.questWorker,
         policyGuard: ctx.policyGuard,
         intervalMs: Number(opts.interval) * 1000,
+        canAutoSolve: () => readConsentStatus(ctx.config.homeDir).accepted,
         onEvent: (ev) => {
           print(`[${ev.at.slice(11, 19)}] [${ev.kind}] ${ev.summary}`);
           if (!broadcastFn) return;

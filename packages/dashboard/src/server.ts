@@ -74,6 +74,16 @@ export interface DashboardOptions {
   predictionMarkets?: boolean;
 }
 
+export const HARD_MAX_AUTO_APPROVE_CHECK_USD = 0.05;
+
+export interface SessionAutonomy {
+  /** Allow NAMI to claim & submit $0 Base byo_compute quests without per-quest clicks. */
+  autoSolveQuests: boolean;
+  /** Allow NAMI to auto-run paid Tereno checks whose ceiling is <= this USD amount (0 = always ask). */
+  autoApproveChecksUpToUsd: number;
+  updatedAt: string | null;
+}
+
 export function predictionMarketsEnabled(env: Record<string, string | undefined>): boolean {
   return env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
 }
@@ -250,6 +260,45 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const pmEnabled = options.predictionMarkets ?? predictionMarketsEnabled(runtimeEnv);
   const keyFetch = options.fetchImpl ?? fetch;
   const keystoreFile = join(homeDir, "intel.keystore.json");
+  const autonomy: SessionAutonomy = {
+    autoSolveQuests: Boolean(options.watcher?.getStats().autoSolveQuests && readConsentStatus(homeDir).accepted),
+    autoApproveChecksUpToUsd: 0,
+    updatedAt: null,
+  };
+
+  function autonomyView(): SessionAutonomy & { maxAutoApproveCheckUsd: number; hardMaxAutoApproveCheckUsd: number } {
+    return {
+      ...autonomy,
+      maxAutoApproveCheckUsd: Math.min(HARD_MAX_AUTO_APPROVE_CHECK_USD, options.config.maxPriceUsd),
+      hardMaxAutoApproveCheckUsd: HARD_MAX_AUTO_APPROVE_CHECK_USD,
+    };
+  }
+
+  function estimateCheckCeilingUsd(body: Record<string, unknown>): number {
+    const market = String(body.market ?? "base");
+    const missPrice = (
+      cap: "contract.guard" | "token.launch.guard" | "token.holders.guard" | "prediction.evidence",
+      fallback: number,
+    ): number => options.bridge?.getPriceTier(cap)?.cacheMissUsd ?? fallback;
+    if (market === "base") {
+      const mode = String(body.baseMode ?? "contract");
+      if (mode === "full") {
+        return Number((missPrice("token.launch.guard", 0.07) + missPrice("token.holders.guard", 0.04) + missPrice("contract.guard", 0.03)).toFixed(4));
+      }
+      if (mode === "launch") return missPrice("token.launch.guard", 0.07);
+      if (mode === "holders") return missPrice("token.holders.guard", 0.04);
+      return missPrice("contract.guard", 0.03);
+    }
+    return missPrice("prediction.evidence", 0.05);
+  }
+
+  function canAutoApprovePaidCheck(body: Record<string, unknown>): boolean {
+    if (autonomy.autoApproveChecksUpToUsd <= 0) return false;
+    if (options.policyGuard.isKillSwitchActive()) return false;
+    if (!consentStatus().accepted) return false;
+    const ceiling = estimateCheckCeilingUsd(body);
+    return ceiling <= autonomy.autoApproveChecksUpToUsd && ceiling <= options.config.maxPriceUsd;
+  }
 
   function persistSavedConfig(patch: Record<string, unknown>): void {
     const cfgPath = join(homeDir, "config.json");
@@ -340,6 +389,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     checkConsent: () => consentStatus(),
     requestPaidCheckApproval: ({ address, baseMode }) => {
       const body = { market: "base", rail: "paid", address, baseMode };
+      if (canAutoApprovePaidCheck(body)) return null;
       const rec = requestApproval({
         kind: "paid_check",
         title: `Paid check · ${describeInvestigation(body)}`,
@@ -630,6 +680,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         recentLedger: [...options.ledger.allEntries()].reverse().slice(0, 30),
         recommendations: buildRecommendations(options, pmEnabled),
         approvals: approvals.list(),
+        autonomy: autonomyView(),
         brain: brainView(),
         consent: consentStatus(),
         features: { predictionMarkets: pmEnabled },
@@ -715,6 +766,11 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const hasPaidRail = Boolean(options.config.intelWalletAddress || options.config.prepaidTokenConfigured);
         const paysUsdc = rail === "paid" || (rail === "auto" && hasPaidRail);
         if (paysUsdc) {
+          if (canAutoApprovePaidCheck(body)) {
+            const out = await runInvestigation(body, true);
+            sendJson(res, out.status, { ...out.payload, autoApproved: true });
+            return;
+          }
           const approval = requestApproval({
             kind: "paid_check",
             title: `Paid check · ${describeInvestigation(body)}`,
@@ -843,6 +899,22 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const questId = typeof body.questId === "string" && body.questId ? body.questId : undefined;
         if (body.dryRun === false) {
           if (consentBlocked(res)) return;
+          if (autonomy.autoSolveQuests) {
+            if (options.policyGuard.isKillSwitchActive()) {
+              sendJson(res, 422, { ok: false, error: "Kill switch is active. Release it first." });
+              return;
+            }
+            const result = await options.questWorker.solveContractQuest({ questId, dryRun: false });
+            emitCompanion({
+              type: "notification",
+              at: new Date().toISOString(),
+              state: result.creditEarnedUsd > 0 ? "credit_earned" : "quest_completed",
+              text: `Quest ${result.questId} auto-submitted (${result.creditEarnedUsd > 0 ? `+$${result.creditEarnedUsd.toFixed(4)} credit` : "waiting for verification"}).`,
+              costUsd: result.creditEarnedUsd,
+            });
+            sendJson(res, 200, { ok: true, autoApproved: true, result });
+            return;
+          }
           const approval = requestApproval({
             kind: "quest_submit",
             title: `Submit quest ${questId ?? "(next open)"} to Tereno`,
@@ -868,12 +940,68 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       }
       try {
         const body = await readJsonBody(req);
+        if (body.autoSolveQuests === true) {
+          if (consentBlocked(res)) return;
+          autonomy.autoSolveQuests = true;
+          autonomy.updatedAt = new Date().toISOString();
+        } else if (body.autoSolveQuests === false) {
+          autonomy.autoSolveQuests = false;
+          autonomy.updatedAt = new Date().toISOString();
+        }
         const stats = options.watcher.updateConfig({
           intervalMs: typeof body.intervalMs === "number" ? body.intervalMs : undefined,
           autoSolveQuests: typeof body.autoSolveQuests === "boolean" ? body.autoSolveQuests : undefined,
           paused: typeof body.paused === "boolean" ? body.paused : undefined,
         });
-        sendJson(res, 200, { ok: true, stats });
+        sendJson(res, 200, { ok: true, stats, autonomy: autonomyView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/autonomy") {
+      try {
+        const body = await readJsonBody(req);
+        const nextAutoSolve =
+          typeof body.autoSolveQuests === "boolean" ? body.autoSolveQuests : autonomy.autoSolveQuests;
+        const maxAllowed = Math.min(HARD_MAX_AUTO_APPROVE_CHECK_USD, options.config.maxPriceUsd);
+        const nextAutoChecks =
+          body.autoApproveChecksUpToUsd !== undefined
+            ? Number(body.autoApproveChecksUpToUsd)
+            : autonomy.autoApproveChecksUpToUsd;
+
+        if (!Number.isFinite(nextAutoChecks) || nextAutoChecks < 0 || nextAutoChecks > maxAllowed + 1e-9) {
+          sendJson(res, 400, {
+            ok: false,
+            error: `autoApproveChecksUpToUsd must be between 0 and $${maxAllowed.toFixed(2)}.`,
+          });
+          return;
+        }
+        if ((nextAutoSolve || nextAutoChecks > 0) && consentBlocked(res)) return;
+
+        autonomy.autoSolveQuests = nextAutoSolve;
+        autonomy.autoApproveChecksUpToUsd = Number(nextAutoChecks.toFixed(4));
+        autonomy.updatedAt = new Date().toISOString();
+
+        if (typeof body.autoSolveQuests === "boolean") {
+          options.watcher?.updateConfig({ autoSolveQuests: nextAutoSolve });
+        }
+
+        const parts: string[] = [];
+        if (autonomy.autoSolveQuests) parts.push("$0 quests auto-on");
+        if (autonomy.autoApproveChecksUpToUsd > 0) parts.push(`checks <= $${autonomy.autoApproveChecksUpToUsd.toFixed(2)}`);
+        emitCompanion({
+          type: "notification",
+          at: autonomy.updatedAt,
+          state: parts.length > 0 ? "greeting" : "idle",
+          expression: parts.length > 0 ? "smile" : undefined,
+          text:
+            parts.length > 0
+              ? `Session autonomy active (${parts.join(" · ")}). Kill Switch stops everything.`
+              : "Session autonomy off. I will ask before every spend or quest submit.",
+        });
+        sendJson(res, 200, { ok: true, autonomy: autonomyView(), watcher: options.watcher?.getStats() ?? null });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
@@ -943,9 +1071,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         options.config.dailyIntelBudgetUsd = dailyIntelBudgetUsd;
         options.config.dailyLlmBudgetUsd = dailyLlmBudgetUsd;
         options.config.baseRpcUrl = baseRpcUrl;
+        autonomy.autoApproveChecksUpToUsd = Math.min(autonomy.autoApproveChecksUpToUsd, maxPriceUsd);
         options.chatSession?.reconfigure({ provider: llmProvider as never });
 
-        sendJson(res, 200, { ok: true, path: cfgPath, brain: brainView() });
+        sendJson(res, 200, { ok: true, path: cfgPath, brain: brainView(), autonomy: autonomyView() });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }

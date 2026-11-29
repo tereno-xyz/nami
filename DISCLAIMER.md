@@ -14,8 +14,9 @@ Tereno checks are automated and bounded. They can miss risks, rely on data that 
 
 ## You decide, and you are responsible
 
-- Every check that spends money, every quest submission signed with your work wallet and every practice order requires your explicit approval (in NAMI's window, via chat approval queue, or via CLI confirmation).
-- You are solely responsible for what you approve and for any loss that follows.
+- By default, every check that spends money, every quest submission signed with your work wallet and every practice order requires your explicit approval (in NAMI's window, via chat approval queue, or via CLI confirmation).
+- After accepting this notice, you may optionally enable **session autonomy** in Settings or Work so NAMI can auto-submit `$0` Base `byo_compute` quests and/or auto-run micro-checks up to `$0.05` within your daily spending cap (resets on restart; practice orders always require approval).
+- You are solely responsible for what you approve or pre-authorize and for any loss that follows.
 - Spending is capped by limits you set, which are clamped to hard ceilings in the code. A kill switch stops everything.
 
 ## Practice only

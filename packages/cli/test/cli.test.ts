@@ -89,6 +89,18 @@ describe("@tereno/nami CLI end-to-end", () => {
       assert.equal(preConsentData.ok, false);
       assert.equal(preConsentData.consentRequired, true);
 
+      // 2b-ii. `nami watch --solve-quests --once` also requires owner notice acceptance before auto-solving
+      const preConsentWatch = await runCli(
+        ["watch", "--solve-quests", "--once", "--no-dashboard"],
+        env,
+        async () => {
+          preConsentFetch = true;
+          return new Response("{}", { status: 200 });
+        },
+      );
+      assert.equal(preConsentFetch, false);
+      assert.ok(preConsentWatch.out.join("\n").includes("NOTICE REQUIRED"));
+
       const consentRes = await runCli(["consent", "accept", "--yes", "--json"], env);
       const consentData = JSON.parse(consentRes.out.join("\n")) as { ok: boolean; consent: { accepted: boolean } };
       assert.equal(consentData.ok, true);
