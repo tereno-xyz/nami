@@ -4,6 +4,7 @@ import type { IncomingMessage, Server } from "node:http";
 import { join } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 import type { DashboardOptions } from "./server.js";
+import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 
 export type CompanionBehaviorState =
   | "idle"
@@ -97,7 +98,9 @@ function safeTokenEquals(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-function isAllowedOrigin(origin: string | undefined): boolean {
+function isAllowedOrigin(origin: string | undefined, req: IncomingMessage, hosted: HostedMode | null | undefined): boolean {
+  // In hosted mode only the gateway may open the socket, from its public origin.
+  if (hosted) return isHostedProxyRequest(req, hosted) && (!origin || isHostedOrigin(origin, hosted));
   // Native desktop clients (Godot WebSocketPeer) send no Origin header.
   if (!origin) return true;
   return /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin.trim());
@@ -297,7 +300,7 @@ export function attachCompanionWebSocket(
     }
 
     // Anti-CSWSH: block foreign browser origins
-    if (!isAllowedOrigin(req.headers.origin)) {
+    if (!isAllowedOrigin(req.headers.origin, req, options.hosted)) {
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
       return;

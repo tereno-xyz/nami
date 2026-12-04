@@ -23,7 +23,7 @@ import type {
   TerenoTokenDelegationStatus,
 } from "./types.js";
 
-export const NAMI_CLIENT_VERSION = "0.1.2";
+export const NAMI_CLIENT_VERSION = "0.2.0";
 export const NAMI_USER_AGENT = `nami/${NAMI_CLIENT_VERSION} (tereno-native-agent)`;
 
 const AGENT_ACTION_TYPES = {

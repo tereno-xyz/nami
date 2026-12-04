@@ -39,7 +39,7 @@ export interface DistributionManifest {
 
 const DEFAULT_DISTRIBUTION_ID = "nami";
 const DEFAULT_UPSTREAM = "tereno-xyz/nami";
-const DEFAULT_VERSION = "0.1.2";
+const DEFAULT_VERSION = "0.2.0";
 
 export function normalizeDistributionId(raw: string | undefined): string {
   const cleaned = (raw ?? "")

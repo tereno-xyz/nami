@@ -43,6 +43,8 @@ import {
 import { ApprovalQueue, type ApprovalRecord } from "./approvals.js";
 import { isKeyKind, KEY_SPECS, keyStatus, sanitizeKeyValue, testKey, writeEnvVar } from "./secrets.js";
 import { renderAgentDashboardHtml } from "./ui.js";
+import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
+import { buildWeeklyReport } from "./report.js";
 
 export interface DashboardOptions {
   config: EconomicConfig;
@@ -72,6 +74,12 @@ export interface DashboardOptions {
    * NAMI_ENABLE_PREDICTION_MARKETS=true where they are legal for the owner.
    */
   predictionMarkets?: boolean;
+  /**
+   * Hosted mode (NAMI Cloud): accept requests proxied by a trusted gateway
+   * that sends the shared secret, from the gateway's public origin. The
+   * server still binds to 127.0.0.1. Null/undefined = strictly local.
+   */
+  hosted?: HostedMode | null;
 }
 
 export const HARD_MAX_AUTO_APPROVE_CHECK_USD = 0.05;
@@ -152,13 +160,15 @@ const BRAND_FILES = new Set(["tereno-lockup-light.png", "tereno-lockup-ink.png"]
  * always send Origin / Sec-Fetch-Site on cross-origin writes, and a rebinding
  * page arrives with a foreign Host header.
  */
-function isTrustedLocalRequest(req: IncomingMessage): boolean {
+function isTrustedLocalRequest(req: IncomingMessage, hosted?: HostedMode | null): boolean {
   const port = req.socket.localPort;
   const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
   const host = String(req.headers.host ?? "");
   if (!allowedHosts.has(host)) return false;
   const origin = req.headers.origin;
-  if (origin && !allowedHosts.has(origin.replace(/^https?:\/\//, ""))) return false;
+  const viaGateway = isHostedProxyRequest(req, hosted);
+  if (hosted && !viaGateway) return false;
+  if (origin && !allowedHosts.has(origin.replace(/^https?:\/\//, "")) && !(viaGateway && isHostedOrigin(origin, hosted))) return false;
   const site = req.headers["sec-fetch-site"];
   if (site && site !== "same-origin" && site !== "none") return false;
   return true;
@@ -570,7 +580,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const server = createServer(async (req, res) => {
     setSecurityHeaders(res);
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (url.pathname.startsWith("/api/") && !isTrustedLocalRequest(req)) {
+    if (url.pathname.startsWith("/api/") && !isTrustedLocalRequest(req, options.hosted)) {
       sendJson(res, 403, { ok: false, error: "Requests to NAMI must come from the local dashboard." });
       return;
     }
@@ -624,13 +634,18 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
 
     if (req.method === "GET" && url.pathname === "/api/companion-session") {
       // Strictly localhost same-origin bootstrap for the embedded companion rig in the dashboard
-      if (req.headers.origin && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.origin)) {
+      if (
+        req.headers.origin &&
+        !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.origin) &&
+        !isHostedOrigin(req.headers.origin, options.hosted)
+      ) {
         sendJson(res, 403, { error: "Forbidden origin" });
         return;
       }
       sendJson(res, 200, {
         ok: true,
-        wsUrl: companion?.wsUrl ?? null,
+        wsUrl: options.hosted ? null : (companion?.wsUrl ?? null),
+        wsPath: "/ws/companion",
         token: companion?.token ?? null,
         characterBaseUrl: "/character",
       });
@@ -684,6 +699,20 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         brain: brainView(),
         consent: consentStatus(),
         features: { predictionMarkets: pmEnabled },
+        hosted: options.hosted ? { publicOrigin: options.hosted.publicOrigin, label: options.hosted.label ?? null } : null,
+      });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/report/weekly") {
+      const d = options.watcher?.getDiscoveries();
+      sendJson(res, 200, {
+        ok: true,
+        report: buildWeeklyReport({
+          entries: options.ledger.allEntries(),
+          watcherStats: options.watcher?.getStats() ?? null,
+          launches: d?.launches ?? [],
+        }),
       });
       return;
     }

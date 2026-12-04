@@ -22,7 +22,9 @@ git push origin main
 
 ## 3. Publish Packages to npm (Topological Order)
 
-Ensure you are logged into npm (`npm whoami`) with publish access to `@tereno`. Always publish via `pnpm` (so `workspace:*` resolves cleanly) in dependency order:
+**Automated path (preferred):** push the tag (`git tag -a v0.2.0 -m "Release v0.2.0" && git push origin v0.2.0`). `.github/workflows/release.yml` checks that the tag matches `packages/cli/package.json`, runs `pnpm run check`, publishes every package version not yet on npm (in the order below, with provenance), then sends `repository_dispatch` `nami-release` to NAMI Cloud, which bumps `@tereno/nami`, tests, and pushes `main` so Railway redeploys. Needs repo secrets `NPM_TOKEN` and `NAMI_CLOUD_DISPATCH_TOKEN` (optional variable `NAMI_CLOUD_REPO`).
+
+**Manual path:** ensure you are logged into npm (`npm whoami`) with publish access to `@tereno`. Always publish via `pnpm` (so `workspace:*` resolves cleanly) in dependency order:
 
 ```bash
 pnpm --filter @tereno/nami-economics publish --access public
@@ -52,7 +54,7 @@ Verify global zero-install CLI execution and tag the release after npm propagati
 npx -y @tereno/nami@latest --version && npx -y @tereno/nami@latest --help
 ```
 ```bash
-git tag -a v0.1.2 -m "Release v0.1.2" && git push origin v0.1.2
+git tag -a v0.2.0 -m "Release v0.2.0" && git push origin v0.2.0
 ```
 
 ## 4. Tereno Telemetry & Metric Hygiene

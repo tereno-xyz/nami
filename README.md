@@ -57,7 +57,7 @@ npx @tereno/nami companion --port 4242
 ```
 
 Open **`http://127.0.0.1:4242`** in your browser. You immediately get:
-- NAMI's live 2D anime companion + 7-view Agent Console (with an interactive Setup Checklist on Home).
+- NAMI's live 2D anime companion, always open, with chat built into her window, and a 5-tab console (**Today · Missions · Investigate · Wallet · Settings**). A 4-step *Create your agent* setup runs on first launch.
 - Free Base launches feed (`/api/v1/launches`), free open Base quests & bounties, local `byo_compute` contract checks (`$0`), and **1 free daily MCP verification per IP** on Base.
 
 ### Path 2 — Add an AI Brain (Local Ollama `$0`, BYOK, or Zero-Card GAIB)
@@ -193,10 +193,23 @@ pnpm run nami audit base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --free-trial
 pnpm run nami quest list && pnpm run nami quest solve --dry-run                    # Cooperative zero-USDC Base work
 pnpm run nami publish preview 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --venue base --free-trial
 pnpm run nami budget && pnpm run nami metrics                                      # Real-time spend, credits & activation
+pnpm run nami report                                                               # Weekly report card from your local ledger (last 7 days)
 pnpm run nami halt && pnpm run nami resume                                         # Filesystem Kill Switch (~/.nami/KILL)
 ```
 
 > **Note on prediction markets:** `nami audit market` and `nami publish preview --venue kalshi|polymarket|cross-venue` are disabled by default and exit with an error unless `NAMI_ENABLE_PREDICTION_MARKETS=true` is explicitly set in `~/.nami/.env` (only where legal).
+
+### Hosted mode (for NAMI Cloud and other gateways)
+
+The console always binds to `127.0.0.1`. To serve it to a browser through a trusted, authenticated gateway on the same host, set both:
+
+| Env var | Meaning |
+| :--- | :--- |
+| `NAMI_HOSTED_PROXY_SECRET` | Shared secret (≥ 32 chars) the gateway sends in `x-nami-proxy-secret`. Without it every `/api/*` call and the companion socket are refused — even from loopback. |
+| `NAMI_PUBLIC_ORIGIN` | The origin the browser sees, e.g. `https://cloud.example.com`. Only this origin is accepted besides localhost. |
+| `NAMI_HOSTED_LABEL` | Optional label shown in the console footer. |
+
+Leave both unset (the default) and NAMI stays strictly local.
 
 ### Run via Docker (Localhost-Only)
 

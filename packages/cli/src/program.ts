@@ -2,7 +2,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { Command } from "commander";
 import { NamiChatSession, type LlmProviderId } from "@tereno/nami-core";
-import { startLocalDashboard } from "@tereno/nami-dashboard";
+import { buildWeeklyReport, formatWeeklyReport, hostedModeFromEnv, startLocalDashboard } from "@tereno/nami-dashboard";
 import {
   createEncryptedKeystore,
   NAMI_NOTICE_ITEMS,
@@ -559,6 +559,17 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
       }
     });
 
+  // --- nami report ---
+  program
+    .command("report")
+    .description("Weekly report card: checks, quests, credits and spend from your local ledger (last 7 days)")
+    .option("--json", "Output raw JSON", false)
+    .action(async (opts) => {
+      const ctx = loadCliContext(env, fetchImpl);
+      const report = buildWeeklyReport({ entries: ctx.ledger.allEntries() });
+      print(opts.json ? JSON.stringify(report, null, 2) : formatWeeklyReport(report));
+    });
+
   // --- nami halt / resume ---
   program
     .command("halt [reason]")
@@ -664,6 +675,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         kalshiAdapter: ctx.kalshi,
         questWorker: ctx.questWorker,
         port: Number(opts.port),
+        hosted: hostedModeFromEnv(ctx.mergedEnv),
       });
       print(`${style.vermilion("■")} ${style.bold("NAMI CONSOLE (7-VIEW AGENT UI)")} listening on ${running.url}`);
       print("  Press Ctrl+C to stop.");
@@ -725,6 +737,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
           kalshiAdapter: ctx.kalshi,
           questWorker: ctx.questWorker,
           port: Number(opts.port),
+          hosted: hostedModeFromEnv(ctx.mergedEnv),
         });
         print(`${style.vermilion("■")} ${style.bold("NAMI WATCH + AGENT UI")} on ${dash.url}`);
         print(`  Companion WS: ${dash.companionWsUrl} (auth token: ${dash.companionTokenPath})`);
@@ -789,6 +802,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         kalshiAdapter: ctx.kalshi,
         questWorker: ctx.questWorker,
         port: Number(opts.port),
+        hosted: hostedModeFromEnv(ctx.mergedEnv),
       });
       broadcastFn = (ev) => dash.broadcastCompanionEvent(ev);
       daemon.start();

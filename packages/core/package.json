@@ -1,6 +1,6 @@
 {
   "name": "@tereno/nami-core",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Thin ElizaOS 1.7.2 RuntimeAdapter, NAMI character definition, and policy-gated Tereno actions for Project NAMI",
   "type": "module",
   "license": "MIT",

@@ -1,0 +1,65 @@
+name: Release
+
+# Push a tag like v0.2.0 to:
+#  1. build and test the workspace,
+#  2. publish every @tereno/nami* package that is not on npm yet (dependency order),
+#  3. tell NAMI Cloud to update (repository_dispatch "nami-release").
+#
+# Secrets: NPM_TOKEN (automation token with publish rights on @tereno),
+#          NAMI_CLOUD_DISPATCH_TOKEN (fine-grained PAT: Contents read/write on the cloud repo).
+# Variable: NAMI_CLOUD_REPO (owner/name, defaults to tereno-xyz/nami-cloud).
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Check tag matches package version
+        id: ver
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./packages/cli/package.json').version")"
+          if [ "$tag" != "$pkg" ]; then echo "Tag v$tag does not match @tereno/nami $pkg"; exit 1; fi
+          echo "version=$pkg" >> "$GITHUB_OUTPUT"
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+
+      - name: Publish to npm (skips versions already published)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for pkg in economics tereno-bridge core markets social dashboard cli; do
+            name="$(node -p "require('./packages/$pkg/package.json').name")"
+            version="$(node -p "require('./packages/$pkg/package.json').version")"
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version already on npm"
+            else
+              pnpm --filter "$name" publish --access public --no-git-checks --provenance
+            fi
+          done
+
+      - name: Notify NAMI Cloud
+        env:
+          GH_TOKEN: ${{ secrets.NAMI_CLOUD_DISPATCH_TOKEN }}
+          CLOUD_REPO: ${{ vars.NAMI_CLOUD_REPO || 'tereno-xyz/nami-cloud' }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "NAMI_CLOUD_DISPATCH_TOKEN not set; skipping."; exit 0; fi
+          gh api "repos/$CLOUD_REPO/dispatches" \
+            -f event_type=nami-release \
+            -f "client_payload[version]=${{ steps.ver.outputs.version }}"

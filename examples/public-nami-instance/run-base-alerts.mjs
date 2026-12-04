@@ -133,7 +133,7 @@ function launchToAuditReport(launch) {
 
 async function runTick() {
   const res = await fetch(`${terenoBase}/api/v1/launches?limit=50&via=nami`, {
-    headers: { accept: "application/json", "x-tereno-client": "nami-public-alerts/0.1.2" },
+    headers: { accept: "application/json", "x-tereno-client": "nami-public-alerts/0.2.0" },
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) throw new Error(`Tereno /api/v1/launches returned HTTP ${res.status}`);

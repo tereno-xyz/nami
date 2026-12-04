@@ -2,7 +2,7 @@
  * NAMI local companion dashboard — "Work → Earn → Deploy" journey.
  *
  * Layout: an always-open NAMI window (live 2D anime bust rig, 8 moods) on the
- * left, five views on the right (Today · Work · Markets · Wallets · Settings)
+ * left, five views on the right (Today · Missions · Investigate · Wallet · Settings)
  * and an "Ask NAMI" chat drawer.
  *
  * Colour has one job each: action (vermilion), money/work (amber), gain/safe
@@ -435,6 +435,34 @@ export function renderAgentDashboardHtml(): string {
     .grid-3 { grid-template-columns: 1fr; }
     .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
   }
+  /* ---------- v0.2: talk inside the NAMI window ---------- */
+  .nw-ask { display: flex; gap: 8px; padding: 0 14px 12px; }
+  .nw-ask input { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line-2); background: #0B0B0A; color: var(--bone); padding: 0 12px; font: inherit; font-size: 14px; }
+  .nw-ask input:focus { outline: 2px solid var(--action); outline-offset: 1px; }
+  .nw-send { width: 44px; height: 44px; flex: none; border: 0; border-radius: 12px; background: var(--action); color: #0B0B0A; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .nw-send:disabled { opacity: 0.5; cursor: wait; }
+  .nw-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 14px; }
+  .nw-quick button { font: inherit; font-size: 12px; color: var(--text-2); background: transparent; border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 10px; min-height: 32px; cursor: pointer; }
+  .nw-quick button:hover { color: var(--bone); border-color: var(--bone); }
+  /* ---------- v0.2: missions ---------- */
+  .mission-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .mission { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .mission.on { border-color: rgba(111,227,156,0.35); }
+  .mission-tag { font-family: var(--mono); font-size: 12px; color: var(--action); text-transform: uppercase; letter-spacing: 0.08em; }
+  .mission-title { font-size: 18px; font-weight: 600; }
+  .mission-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 13px; }
+  .mission-meta span { display: block; font-family: var(--mono); font-size: 11px; color: var(--dim); text-transform: uppercase; }
+  .mission-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; }
+  /* ---------- v0.2: create-your-agent wizard ---------- */
+  .wiz-steps { display: flex; gap: 6px; }
+  .wiz-steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--line-2); }
+  .wiz-steps span.done { background: var(--action); }
+  .wiz-choice { display: grid; gap: 10px; }
+  .wiz-choice button { font: inherit; text-align: left; color: var(--bone); background: #0E0E0D; border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .wiz-choice button[aria-pressed="true"] { border-color: var(--action); }
+  .wiz-choice small { color: var(--text-2); font-size: 13px; }
+  /* ---------- v0.2: weekly report ---------- */
+  .report-note { font-size: 12px; color: var(--dim); font-family: var(--mono); }
 </style>
 </head>
 <body data-pm="off">
@@ -446,7 +474,7 @@ export function renderAgentDashboardHtml(): string {
           <span class="nw-dot" id="presenceDot"></span>
           <span class="nw-name">NAMI</span>
           <span class="nw-label" id="presenceLabel">Ready</span>
-          <span class="nw-ver" id="verTag">v0.1.2</span>
+          <span class="nw-ver" id="verTag">v0.2.0</span>
         </div>
         <div class="nw-tools">
           <button type="button" class="icon-btn" id="namiMicBtn" aria-label="Ask NAMI"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
@@ -477,6 +505,16 @@ export function renderAgentDashboardHtml(): string {
         <div class="nw-now"><span class="eyebrow">Now</span><span class="nw-task" id="namiTaskText">Starting up</span><span class="nw-pct" id="namiTaskPct"></span></div>
         <div class="nw-progress"><div id="namiTaskBar"></div></div>
       </div>
+      <form class="nw-ask" id="namiAskForm" autocomplete="off">
+        <label class="sr-only" for="namiAskInput">Talk to NAMI</label>
+        <input id="namiAskInput" type="text" maxlength="2000" placeholder="Ask NAMI or paste a 0x address…" />
+        <button type="submit" class="nw-send" id="namiAskSend" aria-label="Send to NAMI"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="nw-quick" aria-label="Quick asks">
+        <button type="button" data-prompt="what is happening">What's happening?</button>
+        <button type="button" data-prompt="suggest work">Suggest work</button>
+        <button type="button" id="namiHistoryBtn">History</button>
+      </div>
     </section>
 
     <button type="button" class="work-hook" id="workHookBtn">
@@ -486,12 +524,11 @@ export function renderAgentDashboardHtml(): string {
 
     <nav class="rail-card" id="mainNav" aria-label="Main">
       <button type="button" class="nav-btn active" data-view="home"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="nav-label">Today</span><span class="nav-badge" id="navHomeBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span class="nav-label">Work</span><span class="nav-badge" id="navWorkBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="investigate"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span class="nav-label">Markets</span><span class="nav-badge" id="navMarketsBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="economy"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16" cy="13.5" r="1.3"/></svg><span class="nav-label">Wallets</span><span class="nav-badge" id="navEconBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span class="nav-label">Missions</span><span class="nav-badge" id="navWorkBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="investigate"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span class="nav-label">Investigate</span><span class="nav-badge" id="navMarketsBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="economy"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16" cy="13.5" r="1.3"/></svg><span class="nav-label">Wallet</span><span class="nav-badge" id="navEconBadge"></span></button>
       <button type="button" class="nav-btn" data-view="settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-label">Settings</span></button>
       <div class="rail-sep"></div>
-      <button type="button" class="nav-btn" data-view="chat"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="nav-label">Ask NAMI</span><span class="nav-badge" id="navChatBadge"></span></button>
       <button type="button" class="nav-btn kill-btn" id="killBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="nav-label" id="killBtnLabel">Stop everything</span></button>
     </nav>
 
@@ -502,7 +539,7 @@ export function renderAgentDashboardHtml(): string {
         <svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg>
       </div>
       <div style="margin-top:6px;"><a class="docs-link" href="https://www.tereno.xyz/docs/nami" target="_blank" rel="noreferrer">NAMI docs on tereno.xyz ↗</a></div>
-      <div>Keys stay on this machine · 127.0.0.1</div>
+      <div id="railWhere">Keys stay on this machine · 127.0.0.1</div>
     </div>
   </aside>
 
@@ -521,7 +558,7 @@ export function renderAgentDashboardHtml(): string {
           <p id="heroMeta">Reading your local runtime.</p>
           <div class="action-row" id="heroActions">
             <button type="button" class="btn accent lg glow" data-jump="work">Start next job</button>
-            <button type="button" class="btn secondary lg" data-jump="investigate">Open Markets</button>
+            <button type="button" class="btn secondary lg" data-jump="investigate">Investigate</button>
           </div>
         </div>
         <div class="powered">
@@ -555,15 +592,17 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-work" aria-labelledby="workTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow" style="color:var(--money);display:flex;align-items:center;gap:8px;"><svg class="tmark" style="color:var(--bone);" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> Work on tereno</div>
-          <h1 class="view-title" id="workTitle">Jobs that pay for your edge</h1>
-          <p class="view-sub">NAMI solves Tereno quests on your own Base RPC. You pay no gas and no USDC. Credits pay for the checks that protect your trades.</p>
+          <div class="eyebrow" style="color:var(--money);display:flex;align-items:center;gap:8px;"><svg class="tmark" style="color:var(--bone);" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> Missions</div>
+          <h1 class="view-title" id="workTitle">What NAMI works on</h1>
+          <p class="view-sub">Each mission has a cadence, a budget and an approval rule. Quests run on your own Base RPC with no gas and no USDC; the credits pay for the checks that protect you.</p>
         </div>
         <div class="card" style="padding:10px 10px 10px 18px;display:flex;align-items:center;gap:14px;border-radius:16px;">
           <div><div style="font-size:15px;font-weight:600;">Auto-work</div><div class="card-sub" id="watchStatusNote">Syncing…</div></div>
           <button type="button" class="switch" id="autoWorkSwitch" role="switch" aria-checked="false" aria-label="Auto-work"><span></span></button>
         </div>
       </div>
+
+      <div class="mission-grid" id="missionGrid" aria-label="Your missions"></div>
 
       <div class="grid-4" id="workKpis"></div>
 
@@ -659,8 +698,8 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-investigate" aria-labelledby="marketsTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow" style="color:var(--action);">Markets terminal · Base</div>
-          <h1 class="view-title" id="marketsTitle">Check before you trade</h1>
+          <div class="eyebrow" style="color:var(--action);">Investigate · Base</div>
+          <h1 class="view-title" id="marketsTitle">Check before you sign or trade</h1>
         </div>
         <div class="action-row">
           <span class="pill ok">Practice only · nothing is signed</span>
@@ -845,7 +884,7 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-economy" aria-labelledby="walletsTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow" style="color:var(--gain);">Wallets &amp; money</div>
+          <div class="eyebrow" style="color:var(--gain);">Wallet &amp; limits</div>
           <h1 class="view-title" id="walletsTitle">Where every cent went</h1>
           <p class="view-sub">A local ledger of every check, credit and LLM call. Paid checks carry a receipt you can verify on Base.</p>
         </div>
@@ -853,7 +892,7 @@ export function renderAgentDashboardHtml(): string {
       <div class="grid-4" id="econKpis"></div>
       <div class="row">
         <section class="card grow-1">
-          <div class="card-head"><h2 class="card-title">Wallets</h2></div>
+          <div class="card-head"><h2 class="card-title">Wallets &amp; keys</h2></div>
           <div id="econRailsInfo" class="kv"></div>
         </section>
         <section class="card grow-1">
@@ -865,6 +904,17 @@ export function renderAgentDashboardHtml(): string {
           </div>
         </section>
       </div>
+      <section class="card" aria-labelledby="reportTitle">
+        <div class="card-head">
+          <h2 class="card-title" id="reportTitle">Weekly report card</h2>
+          <div class="action-row">
+            <button type="button" class="btn secondary sm" id="reportCopyBtn">Copy text</button>
+            <button type="button" class="btn accent sm" id="reportDownloadBtn">Download card</button>
+          </div>
+        </div>
+        <div class="grid-4" id="reportKpis"><div class="empty">Building your week…</div></div>
+        <p class="report-note" id="reportNote" style="margin:12px 0 0;">Last 7 days from your ledger. Credits are non-transferable usage discounts, not yield.</p>
+      </section>
       <section class="card">
         <div class="card-head"><h2 class="card-title">Ledger</h2><span class="card-sub">Last 30 entries · ~/.nami</span></div>
         <div class="table-wrap">
@@ -988,6 +1038,22 @@ export function renderAgentDashboardHtml(): string {
     </div>
   </form>
 </div>
+<div class="notice-scrim" id="wizardModal" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+  <div class="notice-card" id="wizardCard">
+    <div class="wiz-steps" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="eyebrow" style="color:var(--action);" id="wizEyebrow">Create your agent · 1 of 4</div>
+    <h2 class="notice-title" id="wizTitle">What should NAMI work on first?</h2>
+    <div id="wizBody"></div>
+    <p class="card-sub" id="wizMsg" role="status" aria-live="polite"></p>
+    <div class="action-row" style="justify-content:space-between;">
+      <button type="button" class="btn secondary" id="wizSkip">Skip setup</button>
+      <div class="action-row">
+        <button type="button" class="btn secondary" id="wizBack">Back</button>
+        <button type="button" class="btn accent" id="wizNext">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="scrim" id="chatScrim"></div>
 <aside class="chat-drawer" id="chatDrawer" aria-label="Ask NAMI" aria-hidden="true">
@@ -1053,7 +1119,7 @@ function icon(name, size) {
 }
 
 // ---------- Navigation ----------
-const VIEW_ALIAS = { today: 'home', markets: 'investigate', wallets: 'economy', watch: 'work', economy: 'economy' };
+const VIEW_ALIAS = { today: 'home', markets: 'investigate', wallets: 'economy', wallet: 'economy', watch: 'work', missions: 'work', economy: 'economy' };
 function switchView(viewId) {
   if (viewId === 'chat') { openChat(); return; }
   const id = VIEW_ALIAS[viewId] || viewId;
@@ -1061,6 +1127,7 @@ function switchView(viewId) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
   if (id === 'work') loadNetworkAndWork();
   if (id === 'investigate') onMarketsOpen();
+  if (id === 'economy') loadReport();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
@@ -1299,9 +1366,12 @@ async function sendChat(text) {
   if (!trimmed) return;
   const input = document.getElementById('chatInput');
   const btn = document.getElementById('chatSend');
+  const winBtn = document.getElementById('namiAskSend');
   appendChat('user', 'You', trimmed);
   input.value = '';
   btn.disabled = true;
+  if (winBtn) winBtn.disabled = true;
+  setActivity({ mood: 'checking', task: 'Thinking about: ' + trimmed.slice(0, 40), pct: 40 });
   try {
     const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: trimmed }) });
     const data = await res.json();
@@ -1316,15 +1386,27 @@ async function sendChat(text) {
       const cost = typeof r.estimatedLlmCostUsd === 'number' && r.estimatedLlmCostUsd > 0 ? ' · ~$' + r.estimatedLlmCostUsd.toFixed(4) : '';
       appendChat('nami', 'NAMI · ' + String(r.actionName || r.mode).replace(/_/g, ' ').toLowerCase() + cost, r.reply);
       if (r.cosmetic) namiEvent({ type: 'cosmetic', text: r.reply, ...r.cosmetic });
+      else namiEvent({ type: 'chat_reply', state: 'speaking', text: r.reply });
       refreshState();
     }
   } catch (err) {
     appendChat('nami', 'NAMI · error', String(err));
   } finally {
     btn.disabled = false;
-    input.focus();
+    if (winBtn) winBtn.disabled = false;
+    setActivity(null);
+    if (document.getElementById('chatDrawer').classList.contains('open')) input.focus();
   }
 }
+document.getElementById('namiAskForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const el = document.getElementById('namiAskInput');
+  const text = el.value;
+  el.value = '';
+  sendChat(text);
+});
+document.querySelectorAll('.nw-quick button[data-prompt]').forEach(c => c.addEventListener('click', () => sendChat(c.dataset.prompt)));
+document.getElementById('namiHistoryBtn').addEventListener('click', openChat);
 document.getElementById('chatForm').addEventListener('submit', (e) => { e.preventDefault(); sendChat(document.getElementById('chatInput').value); });
 document.querySelectorAll('#chatDrawer .chip[data-prompt]').forEach(c => c.addEventListener('click', () => sendChat(c.dataset.prompt)));
 
@@ -1730,7 +1812,7 @@ function needsYouItems(s) {
     items.push({ title: job.title, desc: job.rewardCopy + (job.reason ? ' · ' + job.reason : ''), btn: 'Start', attrs: 'data-action="start-job"', primary: true, amount: '' });
   }
   if (!s.intelWalletAddress && !s.prepaidKeyConfigured && b.creditsEarnedTotalUsd <= 0) {
-    items.push({ title: 'Earn your first credit', desc: 'Solve one quest with no wallet and no USDC. Tereno pays you in check credits.', btn: 'Open Work', attrs: 'data-jump="work"' });
+    items.push({ title: 'Earn your first credit', desc: 'Solve one quest with no wallet and no USDC. Tereno pays you in check credits.', btn: 'Open Missions', attrs: 'data-jump="work"' });
   }
   if (s.watcher && s.watcher.paused && !b.killSwitchActive) {
     items.push({ title: 'Watching is paused', desc: 'NAMI is not looking for new launches or quests.', btn: 'Resume', attrs: 'data-jump="work"' });
@@ -1996,9 +2078,245 @@ async function refreshState() {
 
   if (typeof window.__namiSyncState === 'function') window.__namiSyncState(s);
   renderBrainSettings(s);
+  renderMissions(s);
+  applyHostedCopy(s);
+  maybeOpenWizard(s);
   if (s.consent && !s.consent.accepted) openNotice(false);
   document.body.dataset.pm = s.features && s.features.predictionMarkets ? 'on' : 'off';
 }
+
+// ---------- v0.2: Missions ----------
+function renderMissions(s) {
+  const grid = document.getElementById('missionGrid');
+  if (!grid) return;
+  const w = s.watcher;
+  const a = s.autonomy || {};
+  const killed = s.budget && s.budget.killSwitchActive;
+  const sentinelOn = Boolean(w && !w.paused) && !killed;
+  const workerOn = Boolean(a.autoSolveQuests) && !killed;
+  const cards = [
+    {
+      tag: 'Sentinel', title: 'Watch new Base launches', on: sentinelOn,
+      state: killed ? 'Stopped' : (w ? (w.paused ? 'Paused' : 'On') : 'Unavailable'),
+      when: w ? 'Every ' + Math.round((w.intervalMs || 60000) / 1000) + 's' : '—',
+      budget: '$0 local · paid checks ask first',
+      approval: 'Above ' + usd(a.autoApproveChecksUpToUsd || 0, 2),
+      last: w && w.lastTickAt ? hhmm(w.lastTickAt) + ' UTC · ' + w.seenLaunches + ' seen' : 'not yet',
+      btn: w ? (w.paused ? 'Turn on' : 'Pause') : '', action: 'sentinel',
+    },
+    {
+      tag: 'Worker', title: 'Solve network quests', on: workerOn,
+      state: killed ? 'Stopped' : (workerOn ? 'On · autonomous this session' : 'Asks each time'),
+      when: 'Whenever a $0 quest opens', budget: '$0 · earns usage credit',
+      approval: workerOn ? 'Not needed for $0 quests' : 'Every quest',
+      last: usd((s.budget && s.budget.creditsEarnedTotalUsd) || 0, 4) + ' earned',
+      btn: workerOn ? 'Ask me each time' : 'Let her work', action: 'worker',
+    },
+    {
+      tag: 'Bodyguard', title: 'Check before you sign', on: false,
+      state: 'On demand', when: 'When you paste an address', budget: 'up to ' + usd(s.caps.maxPriceUsd, 2) + ' per check',
+      approval: 'Paid checks', last: (s.budget ? s.budget.totalCalls : 0) + ' checks total',
+      btn: 'Check something', action: 'bodyguard',
+    },
+  ];
+  setHtml(grid, cards.map(c =>
+    '<article class="mission' + (c.on ? ' on' : '') + '">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;"><span class="mission-tag">' + esc(c.tag) + '</span><span class="pill ' + (c.on ? 'ok' : '') + '">' + esc(c.state) + '</span></div>'
+    + '<div class="mission-title">' + esc(c.title) + '</div>'
+    + '<div class="mission-meta"><div><span>When</span>' + esc(c.when) + '</div><div><span>Budget</span>' + esc(c.budget) + '</div><div><span>Approval</span>' + esc(c.approval) + '</div><div><span>Last</span>' + esc(c.last) + '</div></div>'
+    + (c.btn ? '<div class="mission-foot"><span></span><button type="button" class="btn ' + (c.on ? 'secondary' : 'accent') + ' sm" data-mission="' + c.action + '">' + esc(c.btn) + '</button></div>' : '')
+    + '</article>').join(''));
+}
+document.getElementById('missionGrid').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-mission]');
+  if (!btn || !currentState) return;
+  const kind = btn.dataset.mission;
+  if (kind === 'sentinel') postWatch({ paused: !(currentState.watcher && currentState.watcher.paused) });
+  else if (kind === 'worker') postAutonomy({ autoSolveQuests: !(currentState.autonomy && currentState.autonomy.autoSolveQuests) });
+  else if (kind === 'bodyguard') switchView('investigate');
+});
+
+// ---------- v0.2: Weekly report card ----------
+let currentReport = null;
+async function loadReport() {
+  try {
+    const res = await fetch('/api/report/weekly');
+    const data = await res.json();
+    if (!res.ok || !data.ok) return;
+    currentReport = data.report;
+    const r = currentReport;
+    setHtml(document.getElementById('reportKpis'), [
+      statTile('Checks run', String(r.checks), r.cacheHits + ' reused from the shared graph', r.checks ? 100 : 0, ''),
+      statTile('Quests verified', String(r.questsVerified), 'work done for the network', r.questsVerified ? 100 : 0, 'ok'),
+      statTile('Credits earned', usd(r.creditsEarnedUsd, 3), usd(r.reuseDividendsUsd, 3) + ' from reuse', r.creditsEarnedUsd > 0 ? 100 : 0, 'money'),
+      statTile('Spent', usd(r.checksSpendUsd + r.llmSpendUsd, 3), 'checks ' + usd(r.checksSpendUsd, 3) + ' · LLM ' + usd(r.llmSpendUsd, 3), 0, ''),
+    ].join(''));
+    document.getElementById('reportNote').textContent = r.from.slice(0, 10) + ' → ' + r.to.slice(0, 10) + ' · since last start: '
+      + r.sinceStart.launchesWatched + ' launches watched, ' + r.sinceStart.flaggedBlock + ' blocked, ' + r.sinceStart.flaggedReview + ' to review. Credits are usage discounts, not yield.';
+  } catch {}
+}
+function reportText(r) {
+  return 'My NAMI agent this week: ' + r.checks + ' checks (' + r.cacheHits + ' reused), '
+    + r.questsVerified + ' network quests verified, ' + r.sinceStart.flaggedBlock + ' risky launches blocked, '
+    + usd(r.checksSpendUsd + r.llmSpendUsd, 2) + ' spent. Built on @tereno — tereno.xyz/nami';
+}
+document.getElementById('reportCopyBtn').addEventListener('click', async () => {
+  if (!currentReport) await loadReport();
+  if (!currentReport) return;
+  try { await navigator.clipboard.writeText(reportText(currentReport)); toast('Copied. Paste it anywhere.'); } catch { toast('Copy failed.'); }
+});
+document.getElementById('reportDownloadBtn').addEventListener('click', async () => {
+  if (!currentReport) await loadReport();
+  const r = currentReport;
+  if (!r) return;
+  const c = document.createElement('canvas');
+  c.width = 1200; c.height = 1200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0B0B0A'; g.fillRect(0, 0, 1200, 1200);
+  const img = new Image();
+  img.src = '/character/preview.png';
+  await new Promise((ok) => { img.onload = ok; img.onerror = ok; });
+  g.fillStyle = '#F6EAD9'; g.fillRect(800, 0, 400, 1200);
+  if (img.naturalWidth) {
+    const sw = img.naturalWidth * 0.62, sh = img.naturalHeight;
+    g.drawImage(img, (img.naturalWidth - sw) / 2, 0, sw, sh, 800, 0, 400, 400 * sh / sw);
+  }
+  const sans = '"Instrument Sans", system-ui, sans-serif', mono = '"IBM Plex Mono", ui-monospace, monospace';
+  g.fillStyle = '#FF4F00'; g.font = '500 22px ' + mono;
+  g.fillText('NAMI · WEEKLY REPORT · ' + r.to.slice(0, 10), 64, 110);
+  g.fillStyle = '#F4F1EA'; g.font = '600 72px ' + sans;
+  ['My agent worked', 'all week.'].forEach((t, i) => g.fillText(t, 64, 230 + i * 82));
+  const tiles = [
+    [String(r.sinceStart.launchesWatched), 'launches watched', '#7DB4FF'],
+    [String(r.sinceStart.flaggedBlock), 'risky launches blocked', '#FF7A57'],
+    [String(r.questsVerified), 'network quests verified', '#6FE39C'],
+    [usd(r.checksSpendUsd + r.llmSpendUsd, 2), 'total spent', '#F2B84B'],
+  ];
+  tiles.forEach(([v, l, col], i) => {
+    const x = 64 + (i % 2) * 340, y = 470 + Math.floor(i / 2) * 230;
+    g.fillStyle = col; g.fillRect(x, y, 300, 4);
+    g.fillStyle = '#F4F1EA'; g.font = '600 64px ' + sans; g.fillText(v, x, y + 84);
+    g.fillStyle = '#A9A59B'; g.font = '400 24px ' + sans; g.fillText(l, x, y + 124);
+  });
+  g.fillStyle = '#F4F1EA'; g.font = '600 28px ' + sans; g.fillText('tereno.xyz/nami', 64, 1080);
+  g.fillStyle = '#8E8A80'; g.font = '400 18px ' + mono; g.fillText('from my local ledger · credits are not yield', 64, 1120);
+  const a = document.createElement('a');
+  a.download = 'nami-weekly-' + r.to.slice(0, 10) + '.png';
+  a.href = c.toDataURL('image/png');
+  a.click();
+});
+
+// ---------- v0.2: Hosted copy ----------
+function applyHostedCopy(s) {
+  const where = document.getElementById('railWhere');
+  if (!where) return;
+  where.textContent = s.hosted
+    ? 'Hosted on NAMI Cloud' + (s.hosted.label ? ' · ' + s.hosted.label : '')
+    : 'Keys stay on this machine · 127.0.0.1';
+}
+
+// ---------- v0.2: Create-your-agent wizard ----------
+const WIZ_KEY = 'nami.onboarded.v2';
+const wiz = { step: 0, mission: 'sentinel', open: false, checked: false };
+function wizardDone() { try { return localStorage.getItem(WIZ_KEY) === '1'; } catch { return true; } }
+function finishWizard() {
+  try { localStorage.setItem(WIZ_KEY, '1'); } catch {}
+  wiz.open = false;
+  document.getElementById('wizardModal').classList.remove('open');
+}
+function maybeOpenWizard(s) {
+  if (wiz.open || wizardDone()) return;
+  if (!s.consent || !s.consent.accepted) return;
+  if ((s.recentLedger || []).length > 0) { try { localStorage.setItem(WIZ_KEY, '1'); } catch {} return; }
+  wiz.open = true;
+  wiz.step = 0;
+  renderWizard();
+  document.getElementById('wizardModal').classList.add('open');
+}
+function renderWizard() {
+  const s = currentState || {};
+  const steps = document.querySelectorAll('#wizardCard .wiz-steps span');
+  steps.forEach((el, i) => el.classList.toggle('done', i <= wiz.step));
+  document.getElementById('wizEyebrow').textContent = 'Create your agent · ' + (wiz.step + 1) + ' of 4';
+  document.getElementById('wizMsg').textContent = '';
+  document.getElementById('wizBack').style.visibility = wiz.step === 0 ? 'hidden' : 'visible';
+  const next = document.getElementById('wizNext');
+  next.textContent = wiz.step === 3 ? 'Open Today' : 'Continue';
+  const title = document.getElementById('wizTitle');
+  const body = document.getElementById('wizBody');
+  if (wiz.step === 0) {
+    title.textContent = 'What should NAMI work on first?';
+    const opts = [
+      ['sentinel', 'Watch new Base launches', 'Simulates the buy and the sell of fresh tokens and tells you only when something changes.'],
+      ['worker', 'Solve network quests', 'Does $0 Tereno quests on your own RPC and earns credit for future checks.'],
+      ['bodyguard', 'Check before I sign', 'Waits for you to paste a contract or token, then answers allow, review or block.'],
+    ];
+    body.innerHTML = '<div class="wiz-choice">' + opts.map(([id, t, d]) => '<button type="button" data-wiz-mission="' + id + '" aria-pressed="' + (wiz.mission === id) + '"><strong>' + esc(t) + '</strong><small>' + esc(d) + '</small></button>').join('') + '</div>'
+      + '<p class="card-sub" style="margin-top:10px;">You can run all three later from Missions.</p>';
+  } else if (wiz.step === 1) {
+    title.textContent = 'Set the spending limits';
+    const caps = s.caps || {};
+    body.innerHTML = '<div class="field"><label for="wizMaxPrice">Most NAMI may pay for one check (USD)</label><input id="wizMaxPrice" type="number" min="0" step="0.01" value="' + esc(caps.maxPriceUsd ?? 0.05) + '" /></div>'
+      + '<div class="field"><label for="wizDaily">Most NAMI may spend on checks per day (USD)</label><input id="wizDaily" type="number" min="0" step="0.1" value="' + esc(caps.dailyIntelBudgetUsd ?? 1) + '" /></div>'
+      + '<p class="card-sub">The economic engine enforces these, not the language model. Anything paid still waits for your approval.</p>';
+  } else if (wiz.step === 2) {
+    title.textContent = 'Pick a brain for chatting';
+    const prov = s.chat ? s.chat.provider : 'none';
+    body.innerHTML = '<div class="kv"><div><strong>Now</strong> · ' + esc(prov === 'none' ? 'No LLM — checks, quests and commands still work, $0' : prov + ' · ' + (s.chat.model || '')) + '</div></div>'
+      + '<p class="card-sub">Ollama runs free on your machine. You can also add your own OpenAI, Anthropic or Gemini key. Keys never reach the prompt.</p>'
+      + '<div class="action-row"><button type="button" class="btn secondary sm" id="wizOpenBrain">Choose in Settings</button></div>';
+  } else {
+    title.textContent = 'Say hi with a free first check';
+    body.innerHTML = '<p class="card-sub">NAMI will check the USDC contract on Base. It uses the free daily check, so it costs nothing.</p>'
+      + '<div class="action-row"><button type="button" class="btn accent" id="wizRunCheck"' + (wiz.checked ? ' disabled' : '') + '>' + (wiz.checked ? 'Done — see her answer' : 'Run my first check') + '</button></div>';
+  }
+}
+document.getElementById('wizBody').addEventListener('click', async (e) => {
+  const pick = e.target.closest('[data-wiz-mission]');
+  if (pick) { wiz.mission = pick.dataset.wizMission; renderWizard(); return; }
+  if (e.target.closest('#wizOpenBrain')) { finishWizard(); switchView('settings'); return; }
+  if (e.target.closest('#wizRunCheck')) {
+    wiz.checked = true;
+    renderWizard();
+    await sendChat('check contract 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
+    document.getElementById('wizMsg').textContent = 'Her answer is in the NAMI window and in History.';
+  }
+});
+document.getElementById('wizBack').addEventListener('click', () => { wiz.step = Math.max(0, wiz.step - 1); renderWizard(); });
+document.getElementById('wizSkip').addEventListener('click', finishWizard);
+document.getElementById('wizNext').addEventListener('click', async () => {
+  const msg = document.getElementById('wizMsg');
+  if (wiz.step === 0) {
+    if (wiz.mission === 'sentinel' && currentState && currentState.watcher && currentState.watcher.paused) await postWatch({ paused: false });
+    if (wiz.mission === 'worker') {
+      const ok = await postAutonomy({ autoSolveQuests: true }, msg);
+      if (!ok) return;
+    }
+  } else if (wiz.step === 1) {
+    const s = currentState || {};
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        llmProvider: s.brain ? s.brain.active.provider : 'none',
+        baseRpcUrl: s.baseRpcUrl || 'https://mainnet.base.org',
+        maxPriceUsd: Number(document.getElementById('wizMaxPrice').value),
+        dailyIntelBudgetUsd: Number(document.getElementById('wizDaily').value),
+        dailyLlmBudgetUsd: s.caps ? s.caps.dailyLlmBudgetUsd : 0,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data.ok) { msg.textContent = 'Error: ' + (data.error || ('HTTP ' + res.status)); return; }
+    settingsHydrated = false;
+    refreshState();
+  } else if (wiz.step === 3) {
+    finishWizard();
+    switchView(wiz.mission === 'bodyguard' ? 'investigate' : wiz.mission === 'worker' ? 'work' : 'home');
+    return;
+  }
+  wiz.step += 1;
+  renderWizard();
+});
 
 // ---------- Toast ----------
 let toastTimer = null;
@@ -2921,8 +3239,9 @@ document.addEventListener('visibilitychange', () => {
       const res = await fetch('/api/companion-session');
       if (!res.ok) return;
       const sess = await res.json();
-      if (!sess.wsUrl || !sess.token) return;
-      const ws = new WebSocket(sess.wsUrl);
+      const wsUrl = sess.wsUrl || (sess.wsPath ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + sess.wsPath : null);
+      if (!wsUrl || !sess.token) return;
+      const ws = new WebSocket(wsUrl);
       rig.ws = ws;
       ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'auth', token: sess.token })));
       ws.addEventListener('message', (msg) => {
