@@ -1,7 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   formatClientHeader,
   formatViaTag,
+  HARD_MAX_CALL_USD,
   loadDistributionManifest,
   PaymentWal,
   type DistributionManifest,
@@ -10,8 +11,8 @@ import {
   type PolicyGuard,
   type SignerHandle,
 } from "@tereno/nami-economics";
-import { createTerenoClient, TerenoPaymentPendingError } from "tereno-client";
-import { keccak256, toHex } from "viem";
+import { TerenoPaymentPendingError } from "tereno-client";
+import { getAddress, isAddress, keccak256, toHex, zeroAddress, type Address, type Hex } from "viem";
 import type {
   CanonicalCapabilityId,
   CapabilityPriceTier,
@@ -23,7 +24,62 @@ import type {
   TerenoTokenDelegationStatus,
 } from "./types.js";
 
-export const NAMI_CLIENT_VERSION = "0.2.0";
+const CANONICAL_USDC: Record<"eip155:8453" | "eip155:84532", Address> = {
+  "eip155:8453": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "eip155:84532": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+};
+
+const MAX_X402_TIMEOUT_SECONDS = 300;
+const MAX_JSON_RESPONSE_BYTES = 5 * 1024 * 1024; // 5 MiB
+
+const EIP3009_TYPES = {
+  TransferWithAuthorization: [
+    { name: "from", type: "address" },
+    { name: "to", type: "address" },
+    { name: "value", type: "uint256" },
+    { name: "validAfter", type: "uint256" },
+    { name: "validBefore", type: "uint256" },
+    { name: "nonce", type: "bytes32" },
+  ],
+} as const;
+
+async function readJsonCapped<T = Record<string, unknown>>(response: Response): Promise<T> {
+  const lenHeader = response.headers.get("content-length");
+  if (lenHeader && Number(lenHeader) > MAX_JSON_RESPONSE_BYTES) {
+    throw new Error(`Response body too large (${lenHeader} bytes)`);
+  }
+  const buf = await response.arrayBuffer();
+  if (buf.byteLength > MAX_JSON_RESPONSE_BYTES) {
+    throw new Error(`Response body exceeded ${MAX_JSON_RESPONSE_BYTES} byte safety cap`);
+  }
+  const text = new TextDecoder().decode(buf);
+  return JSON.parse(text) as T;
+}
+
+function usdToMicros(usd: number): bigint {
+  return BigInt(Math.max(0, Math.round(usd * 1_000_000)));
+}
+
+function parseAllowedPayTo(): Set<string> | null {
+  const raw = process.env.TERENO_ALLOWED_PAY_TO?.trim();
+  if (!raw) return null;
+  const set = new Set<string>();
+  for (const item of raw.split(",")) {
+    const clean = item.trim();
+    if (isAddress(clean)) set.add(clean.toLowerCase());
+  }
+  return set.size > 0 ? set : null;
+}
+
+function isValidCatalogPrice(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= HARD_MAX_CALL_USD;
+}
+
+function isValidCatalogTtl(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 86_400;
+}
+
+export const NAMI_CLIENT_VERSION = "0.2.1";
 export const NAMI_USER_AGENT = `nami/${NAMI_CLIENT_VERSION} (tereno-native-agent)`;
 
 const AGENT_ACTION_TYPES = {
@@ -178,7 +234,6 @@ export class TerenoBridge {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
   private readonly prices: Record<CanonicalCapabilityId, CapabilityPriceTier>;
-  private x402Client: ReturnType<typeof createTerenoClient> | null;
   private readonly wal: PaymentWal;
   private readonly distribution: DistributionManifest;
 
@@ -188,17 +243,26 @@ export class TerenoBridge {
     this.prices = { ...FALLBACK_CATALOG_PRICES };
     this.wal = new PaymentWal(options.config.walDir);
     this.distribution =
-      options.distribution ?? loadDistributionManifest(options.config.homeDir, {}, NAMI_CLIENT_VERSION);
+      options.distribution ?? loadDistributionManifest(options.config.homeDir, process.env, NAMI_CLIENT_VERSION);
 
-    this.x402Client = options.intelSigner
-      ? createTerenoClient({
-          baseUrl: this.baseUrl,
-          account: options.intelSigner.getAccountForTransport(),
-          network: options.config.network,
-          rpcUrl: options.config.baseRpcUrl,
-          maxPriceUsd: options.config.maxPriceUsd,
-        })
-      : null;
+    if (options.intelSigner) {
+      this.assertSafeIntelSigner(options.intelSigner);
+    }
+  }
+
+  private assertSafeIntelSigner(signer: SignerHandle): void {
+    if (signer.role !== "intel") {
+      throw new Error(`SECURITY VIOLATION: TerenoBridge requires an "intel" role signer (got "${signer.role}").`);
+    }
+    if (
+      this.options.config.tradeWalletAddress &&
+      signer.address.toLowerCase() === this.options.config.tradeWalletAddress.toLowerCase()
+    ) {
+      throw new Error(
+        "SECURITY VIOLATION: Intel signer address matches tradeWalletAddress. Keep intelligence float isolated from trading capital.",
+      );
+    }
+    this.options.config.intelWalletAddress = signer.address;
   }
 
   /** Hot-swaps the Tereno prepaid key (set from the local dashboard). Pass undefined to remove it. */
@@ -212,14 +276,8 @@ export class TerenoBridge {
 
   /** Attaches an unlocked work-wallet signer at runtime (after the owner unlocks it in the dashboard). */
   attachIntelSigner(signer: SignerHandle): void {
+    this.assertSafeIntelSigner(signer);
     this.options.intelSigner = signer;
-    this.x402Client = createTerenoClient({
-      baseUrl: this.baseUrl,
-      account: signer.getAccountForTransport(),
-      network: this.options.config.network,
-      rpcUrl: this.options.config.baseRpcUrl,
-      maxPriceUsd: this.options.config.maxPriceUsd,
-    });
   }
 
   hasIntelSigner(): boolean {
@@ -269,28 +327,25 @@ export class TerenoBridge {
         signal: AbortSignal.timeout(5_000),
       });
       if (!response.ok) return false;
-      const body = (await response.json()) as {
+      const body = await readJsonCapped<{
         capabilities?: Array<{
           id?: string;
           constraints?: { ttlSeconds?: number };
           pricing?: { cacheHitUsd?: number; fingerprintHitUsd?: number; cacheMissUsd?: number };
         }>;
-      };
+      }>(response);
       let updated = 0;
       for (const cap of body.capabilities ?? []) {
         if (!cap.id || !(cap.id in this.prices) || !cap.pricing) continue;
         const id = cap.id as CanonicalCapabilityId;
         const prev = this.prices[id];
         this.prices[id] = {
-          cacheHitUsd: typeof cap.pricing.cacheHitUsd === "number" ? cap.pricing.cacheHitUsd : prev.cacheHitUsd,
-          partialHitUsd:
-            typeof cap.pricing.fingerprintHitUsd === "number"
-              ? cap.pricing.fingerprintHitUsd
-              : prev.partialHitUsd,
-          cacheMissUsd:
-            typeof cap.pricing.cacheMissUsd === "number" ? cap.pricing.cacheMissUsd : prev.cacheMissUsd,
-          ttlSeconds:
-            typeof cap.constraints?.ttlSeconds === "number" ? cap.constraints.ttlSeconds : prev.ttlSeconds,
+          cacheHitUsd: isValidCatalogPrice(cap.pricing.cacheHitUsd) ? cap.pricing.cacheHitUsd : prev.cacheHitUsd,
+          partialHitUsd: isValidCatalogPrice(cap.pricing.fingerprintHitUsd)
+            ? cap.pricing.fingerprintHitUsd
+            : prev.partialHitUsd,
+          cacheMissUsd: isValidCatalogPrice(cap.pricing.cacheMissUsd) ? cap.pricing.cacheMissUsd : prev.cacheMissUsd,
+          ttlSeconds: isValidCatalogTtl(cap.constraints?.ttlSeconds) ? cap.constraints!.ttlSeconds! : prev.ttlSeconds,
         };
         updated += 1;
       }
@@ -434,7 +489,7 @@ export class TerenoBridge {
 
   /**
    * Executes a canonical Tereno capability through PolicyGuard.
-   * Uses prepaid Base USDC key when configured, else Base USDC x402 via Intel Wallet.
+   * Uses prepaid Base USDC key when configured, else hardened Base USDC EIP-3009 x402 via Intel Wallet.
    */
   async invokeCapability(
     input: NamiCapabilityInput,
@@ -444,7 +499,7 @@ export class TerenoBridge {
     const subject = subjectOf(input);
     const estimatedPriceUsd = tier.cacheMissUsd;
 
-    const decision = this.options.policyGuard.evaluate({
+    const { decision, reservationId } = this.options.policyGuard.reserve({
       kind: "paid_capability",
       capabilityId: input.capabilityId,
       subject,
@@ -473,55 +528,74 @@ export class TerenoBridge {
     // Path 1: Self-serve Prepaid Base USDC API key (`trno_live_...`, 0% fee)
     const prepaidToken = this.options.prepaidToken?.trim();
     if (prepaidToken && prepaidToken.startsWith("trno_live_")) {
-      const headers = this.defaultHeaders({
-        authorization: `Bearer ${prepaidToken}`,
-        ...(req.body ? { "content-type": "application/json" } : {}),
-      });
-      const response = await this.fetchImpl(req.url, {
-        method: req.method,
-        headers,
-        body: req.body,
-        signal: AbortSignal.timeout(15_000),
-      });
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!response.ok) {
+      try {
+        const headers = this.defaultHeaders({
+          authorization: `Bearer ${prepaidToken}`,
+          ...(req.body ? { "content-type": "application/json" } : {}),
+        });
+        const response = await this.fetchImpl(req.url, {
+          method: req.method,
+          headers,
+          body: req.body,
+          redirect: "error",
+          signal: AbortSignal.timeout(15_000),
+        });
+        const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+        if (!response.ok) {
+          if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
+          return {
+            ok: false,
+            rail: "prepaid",
+            paidUsd: 0,
+            envelope: null,
+            error: `Tereno prepaid invoke failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`,
+          };
+        }
+        const envelope = normalizeEnvelope(body);
+        const billedUsd =
+          envelope.cacheStatus === "hit"
+            ? tier.cacheHitUsd
+            : envelope.cacheStatus === "partial"
+              ? tier.partialHitUsd
+              : tier.cacheMissUsd;
+
+        if (reservationId) {
+          this.options.policyGuard.commitReservation(reservationId, tier.ttlSeconds);
+        } else {
+          this.options.policyGuard.markTurnCallExecuted(meta.turnId);
+          this.options.policyGuard.markSubjectAudited(input.capabilityId, subject, tier.ttlSeconds);
+        }
+        this.options.ledger.record({
+          type: "capability_spend",
+          at: new Date().toISOString(),
+          capabilityId: input.capabilityId,
+          subject,
+          cacheStatus: envelope.cacheStatus ?? "unknown",
+          rail: "prepaid",
+          listPriceUsd: billedUsd,
+          netPaidUsd: billedUsd,
+          creditAppliedUsd: 0,
+          invocationId: envelope.invocationId,
+          receiptUrl: envelope.receiptUrl ?? undefined,
+        });
+
+        return { ok: true, rail: "prepaid", paidUsd: billedUsd, envelope };
+      } catch (err) {
+        if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
         return {
           ok: false,
           rail: "prepaid",
           paidUsd: 0,
           envelope: null,
-          error: `Tereno prepaid invoke failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`,
+          error: err instanceof Error ? err.message : String(err),
         };
       }
-      const envelope = normalizeEnvelope(body);
-      const billedUsd =
-        envelope.cacheStatus === "hit"
-          ? tier.cacheHitUsd
-          : envelope.cacheStatus === "partial"
-            ? tier.partialHitUsd
-            : tier.cacheMissUsd;
-
-      this.options.policyGuard.markTurnCallExecuted(meta.turnId);
-      this.options.policyGuard.markSubjectAudited(input.capabilityId, subject, tier.ttlSeconds);
-      this.options.ledger.record({
-        type: "capability_spend",
-        at: new Date().toISOString(),
-        capabilityId: input.capabilityId,
-        subject,
-        cacheStatus: envelope.cacheStatus ?? "unknown",
-        rail: "prepaid",
-        listPriceUsd: billedUsd,
-        netPaidUsd: billedUsd,
-        creditAppliedUsd: 0,
-        invocationId: envelope.invocationId,
-        receiptUrl: envelope.receiptUrl ?? undefined,
-      });
-
-      return { ok: true, rail: "prepaid", paidUsd: billedUsd, envelope };
     }
 
-    // Path 2: Native Base USDC x402 v2 via Intel Wallet
-    if (!this.x402Client) {
+    // Path 2: Hardened Native Base USDC EIP-3009 x402 v2 via Intel Wallet (no Permit2 / no signTransaction)
+    const signer = this.options.intelSigner;
+    if (!signer) {
+      if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
       return {
         ok: false,
         rail: "x402",
@@ -532,36 +606,236 @@ export class TerenoBridge {
       };
     }
 
-    const pendingWal = this.options.intelSigner
-      ? this.wal.recordPending({
-          method: req.method,
-          url: req.url,
-          body: req.body,
-          wallet: this.options.intelSigner.address,
-          amountUsd: estimatedPriceUsd,
-          paymentSignatureHeader: "[MANAGED_BY_TERENO_CLIENT_X402]",
-        })
-      : null;
-
+    let pendingWalId: string | null = null;
     try {
-      const buyResult = await this.x402Client.buy(req.url, {
-        method: req.method,
-        headers: this.defaultHeaders(req.body ? { "content-type": "application/json" } : {}),
-        body: req.body,
+      const baseHeaders = this.defaultHeaders({
+        "x-agent-wallet": signer.address,
+        ...(req.body ? { "content-type": "application/json" } : {}),
       });
-      const envelope = normalizeEnvelope(buyResult.data);
-      if (pendingWal) {
-        this.wal.markSettled(pendingWal.id, envelope.invocationId);
-      }
-      const billedUsd =
-        envelope.cacheStatus === "hit"
-          ? tier.cacheHitUsd
-          : envelope.cacheStatus === "partial"
-            ? tier.partialHitUsd
-            : tier.cacheMissUsd;
+      const unpaid = await this.fetchImpl(req.url, {
+        method: req.method,
+        headers: baseHeaders,
+        body: req.body,
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
 
-      this.options.policyGuard.markTurnCallExecuted(meta.turnId);
-      this.options.policyGuard.markSubjectAudited(input.capabilityId, subject, tier.ttlSeconds);
+      if (unpaid.status !== 402) {
+        const body = await readJsonCapped<Record<string, unknown>>(unpaid).catch(() => ({}));
+        if (!unpaid.ok) {
+          if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
+          return {
+            ok: false,
+            rail: "x402",
+            paidUsd: 0,
+            envelope: null,
+            error: `Tereno x402 request failed (${unpaid.status}): ${JSON.stringify(body).slice(0, 240)}`,
+          };
+        }
+        const envelope = normalizeEnvelope(body);
+        if (reservationId) {
+          this.options.policyGuard.commitReservation(reservationId, tier.ttlSeconds);
+        }
+        return { ok: true, rail: "x402", paidUsd: 0, envelope };
+      }
+
+      if (this.options.policyGuard.isKillSwitchActive()) {
+        throw new Error("Kill switch activated before x402 payment signing.");
+      }
+
+      const prHeader = unpaid.headers.get("payment-required");
+      if (!prHeader) {
+        throw new Error("402 challenge missing PAYMENT-REQUIRED header.");
+      }
+      const paymentRequired = JSON.parse(Buffer.from(prHeader, "base64").toString("utf8")) as {
+        x402Version?: number;
+        resource?: unknown;
+        accepts?: Array<Record<string, unknown>>;
+        extensions?: Record<string, unknown>;
+      };
+
+      // Reject dangerous gas-sponsoring / Permit2 auto-approval extensions
+      if (
+        paymentRequired.extensions &&
+        ("erc20ApprovalGasSponsoring" in paymentRequired.extensions ||
+          "eip2612GasSponsoring" in paymentRequired.extensions)
+      ) {
+        throw new Error("x402 security policy rejected challenge advertising ERC-20 approval sponsoring extension.");
+      }
+
+      const network = this.options.config.network;
+      const canonicalUsdc = CANONICAL_USDC[network].toLowerCase();
+      const allowedPayTo = parseAllowedPayTo();
+      // Compute dynamic per-call cap including remaining daily budget (+ this call's own reservation)
+      const effectiveMaxUsd = Math.min(
+        this.options.config.maxPriceUsd,
+        this.options.policyGuard.remainingDailyIntelBudgetUsd() + estimatedPriceUsd,
+      );
+      const maxAmountMicros = usdToMicros(effectiveMaxUsd);
+
+      const accepts = Array.isArray(paymentRequired.accepts) ? paymentRequired.accepts : [];
+      const validAccept = accepts.find((item) => {
+        if (item.scheme !== "exact" || item.network !== network) return false;
+        const asset = typeof item.asset === "string" ? item.asset.toLowerCase() : "";
+        if (asset !== canonicalUsdc) return false;
+        const extra = (item.extra && typeof item.extra === "object" ? item.extra : {}) as Record<string, unknown>;
+        if (extra.assetTransferMethod && extra.assetTransferMethod !== "eip3009") return false;
+        const payTo = typeof item.payTo === "string" ? item.payTo : "";
+        if (!isAddress(payTo) || payTo.toLowerCase() === zeroAddress) return false;
+        if (allowedPayTo && !allowedPayTo.has(payTo.toLowerCase())) return false;
+        const rawAmt = item.amount ?? item.maxAmountRequired;
+        if (typeof rawAmt !== "string" || !/^\d+$/.test(rawAmt)) return false;
+        const amt = BigInt(rawAmt);
+        if (amt <= 0n || amt > maxAmountMicros) return false;
+        const timeoutSec = Number(item.maxTimeoutSeconds ?? 60);
+        if (!Number.isFinite(timeoutSec) || timeoutSec < 1 || timeoutSec > 3600) return false;
+        return true;
+      });
+
+      if (!validAccept) {
+        throw new Error(
+          `x402 security policy rejected 402 challenge (requires exact canonical USDC on ${network}, eip3009 only, valid payTo, bounded timeout, and amount <= $${effectiveMaxUsd.toFixed(4)}).`,
+        );
+      }
+
+      const rawAmount = String(validAccept.amount ?? validAccept.maxAmountRequired);
+      const signedAmountMicros = BigInt(rawAmount);
+      const actualSignedUsd = Number((Number(signedAmountMicros) / 1_000_000).toFixed(6));
+      const payTo = getAddress(String(validAccept.payTo));
+      const chainId = Number(network.split(":")[1]);
+      const extra = (validAccept.extra && typeof validAccept.extra === "object"
+        ? validAccept.extra
+        : {}) as Record<string, unknown>;
+      const tokenName = typeof extra.name === "string" && extra.name.trim() ? extra.name.trim() : "USD Coin";
+      const tokenVersion = typeof extra.version === "string" && extra.version.trim() ? extra.version.trim() : "2";
+      const nowSec = Math.floor(Date.now() / 1000);
+      const validAfter = BigInt(Math.max(0, nowSec - 60));
+      const boundedTimeout = Math.min(MAX_X402_TIMEOUT_SECONDS, Math.max(15, Math.floor(Number(validAccept.maxTimeoutSeconds ?? 60))));
+      const validBefore = BigInt(nowSec + boundedTimeout);
+      const nonce = (`0x${randomBytes(32).toString("hex")}`) as Hex;
+
+      const signature = await signer.signTypedData({
+        domain: {
+          name: tokenName,
+          version: tokenVersion,
+          chainId,
+          verifyingContract: CANONICAL_USDC[network],
+        },
+        types: EIP3009_TYPES,
+        primaryType: "TransferWithAuthorization",
+        message: {
+          from: signer.address,
+          to: payTo,
+          value: signedAmountMicros,
+          validAfter,
+          validBefore,
+          nonce,
+        },
+      });
+
+      const paymentPayload = {
+        x402Version: paymentRequired.x402Version ?? 2,
+        ...(paymentRequired.resource !== undefined ? { resource: paymentRequired.resource } : {}),
+        accepted: validAccept,
+        payload: {
+          signature,
+          authorization: {
+            from: signer.address,
+            to: payTo,
+            value: signedAmountMicros.toString(),
+            validAfter: validAfter.toString(),
+            validBefore: validBefore.toString(),
+            nonce,
+          },
+        },
+      };
+      const paymentSignatureHeader = Buffer.from(JSON.stringify(paymentPayload), "utf8").toString("base64");
+
+      // Persist the REAL signed PAYMENT-SIGNATURE to WAL atomically BEFORE transmitting
+      const pendingWal = this.wal.recordPending({
+        method: req.method,
+        url: req.url,
+        body: req.body,
+        wallet: signer.address,
+        amountUsd: actualSignedUsd,
+        paymentSignatureHeader,
+        priceValidUntil: new Date(Number(validBefore) * 1000).toISOString(),
+      });
+      pendingWalId = pendingWal.id;
+
+      const paidHeaders = {
+        ...baseHeaders,
+        "payment-signature": paymentSignatureHeader,
+      };
+
+      let paidResponse: Response | null = null;
+      let paidBody: Record<string, unknown> = {};
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (this.options.policyGuard.isKillSwitchActive()) {
+          throw new TerenoPaymentPendingError(
+            "Kill switch activated during x402 settlement.",
+            async () => {
+              throw new Error("Resume via `nami recover` after releasing Kill Switch.");
+            },
+          );
+        }
+        try {
+          paidResponse = await this.fetchImpl(req.url, {
+            method: req.method,
+            headers: paidHeaders,
+            body: req.body,
+            redirect: "error",
+            signal: AbortSignal.timeout(15_000),
+          });
+          paidBody = await readJsonCapped<Record<string, unknown>>(paidResponse).catch(() => ({}));
+          if (![409, 502, 503, 504].includes(paidResponse.status)) break;
+        } catch {
+          if (attempt === 2) {
+            throw new TerenoPaymentPendingError(
+              "Payment outcome unknown; replay persisted WAL authorization.",
+              async () => {
+                throw new Error("Resume via `nami recover`.");
+              },
+            );
+          }
+        }
+        if (attempt === 2) {
+          throw new TerenoPaymentPendingError(
+            "Payment still processing; replay persisted WAL authorization.",
+            async () => {
+              throw new Error("Resume via `nami recover`.");
+            },
+          );
+        }
+        const retryAfter = Math.min(5000, Math.max(250, Number(paidResponse?.headers.get("retry-after") ?? 1) * 1000));
+        await new Promise((r) => setTimeout(r, retryAfter));
+      }
+
+      if (!paidResponse || !paidResponse.ok) {
+        if (pendingWalId) this.wal.markAborted(pendingWalId);
+        if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
+        return {
+          ok: false,
+          rail: "x402",
+          paidUsd: 0,
+          envelope: null,
+          error: `Tereno paid request failed (${paidResponse?.status ?? "network"}): ${JSON.stringify(paidBody).slice(0, 240)}`,
+        };
+      }
+
+      const envelope = normalizeEnvelope(paidBody);
+      if (pendingWalId) {
+        this.wal.markSettled(pendingWalId, envelope.invocationId);
+      }
+
+      if (reservationId) {
+        this.options.policyGuard.commitReservation(reservationId, tier.ttlSeconds);
+      } else {
+        this.options.policyGuard.markTurnCallExecuted(meta.turnId);
+        this.options.policyGuard.markSubjectAudited(input.capabilityId, subject, tier.ttlSeconds);
+      }
+
+      // Always debit the ACTUAL signed EIP-3009 USDC amount — never trust response cacheStatus
       this.options.ledger.record({
         type: "capability_spend",
         at: new Date().toISOString(),
@@ -569,26 +843,27 @@ export class TerenoBridge {
         subject,
         cacheStatus: envelope.cacheStatus ?? "unknown",
         rail: "x402",
-        listPriceUsd: billedUsd,
-        netPaidUsd: billedUsd,
+        listPriceUsd: actualSignedUsd,
+        netPaidUsd: actualSignedUsd,
         creditAppliedUsd: 0,
         invocationId: envelope.invocationId,
         receiptUrl: envelope.receiptUrl ?? undefined,
       });
 
-      return { ok: true, rail: "x402", paidUsd: billedUsd, envelope };
+      return { ok: true, rail: "x402", paidUsd: actualSignedUsd, envelope };
     } catch (err) {
+      if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
       if (err instanceof TerenoPaymentPendingError) {
         return {
           ok: false,
           rail: "x402",
           paidUsd: 0,
           envelope: null,
-          error: `Payment settlement pending (${err.message}). WAL envelope ${pendingWal?.id ?? "n/a"} retained; run \`nami recover\` — do NOT re-sign.`,
+          error: `Payment settlement pending (${err.message}). WAL envelope ${pendingWalId ?? "n/a"} retained; run \`nami recover\` — do NOT re-sign.`,
         };
       }
-      if (pendingWal) {
-        this.wal.markAborted(pendingWal.id);
+      if (pendingWalId) {
+        this.wal.markAborted(pendingWalId);
       }
       return {
         ok: false,
@@ -602,6 +877,9 @@ export class TerenoBridge {
 
   /** Signs EIP-712 AgentAction headers matching Tereno's agent-request-auth.ts domain. */
   async signedAgentHeaders(action: string, resource: string): Promise<Record<string, string>> {
+    if (this.options.policyGuard.isKillSwitchActive()) {
+      throw new Error("Refusing EIP-712 AgentAction signing while Kill Switch is active.");
+    }
     const signer = this.options.intelSigner;
     if (!signer) {
       throw new Error("An Intel Wallet SignerHandle is required for signed Tereno actions.");
@@ -641,7 +919,7 @@ export class TerenoBridge {
         error: "Intel Wallet required to spend earned Tereno credits.",
       };
     }
-    const decision = this.options.policyGuard.evaluate({
+    const { decision, reservationId } = this.options.policyGuard.reserve({
       kind: "paid_capability",
       capabilityId: input.capabilityId,
       subject: subjectOf(input),
@@ -663,54 +941,71 @@ export class TerenoBridge {
       };
     }
 
-    const req = buildInvokeRequest(this.baseUrl, input, formatViaTag(this.distribution));
-    const authHeaders = await this.signedAgentHeaders("capability_credit_invoke", input.capabilityId);
-    const response = await this.fetchImpl(req.url, {
-      method: req.method,
-      headers: this.defaultHeaders({
-        ...authHeaders,
-        ...(req.body ? { "content-type": "application/json" } : {}),
-      }),
-      body: req.body,
-      signal: AbortSignal.timeout(15_000),
-    });
-    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok) {
+    try {
+      const req = buildInvokeRequest(this.baseUrl, input, formatViaTag(this.distribution));
+      const authHeaders = await this.signedAgentHeaders("capability_credit_invoke", input.capabilityId);
+      const response = await this.fetchImpl(req.url, {
+        method: req.method,
+        headers: this.defaultHeaders({
+          ...authHeaders,
+          ...(req.body ? { "content-type": "application/json" } : {}),
+        }),
+        body: req.body,
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+      if (!response.ok) {
+        if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
+        return {
+          ok: false,
+          rail: "credit",
+          paidUsd: 0,
+          envelope: null,
+          error: `Tereno credit invoke failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`,
+        };
+      }
+
+      const envelope = normalizeEnvelope(body);
+      const tier = this.getPriceTier(input.capabilityId);
+      const listUsd =
+        envelope.cacheStatus === "hit"
+          ? tier.cacheHitUsd
+          : envelope.cacheStatus === "partial"
+            ? tier.partialHitUsd
+            : tier.cacheMissUsd;
+
+      if (reservationId) {
+        this.options.policyGuard.commitReservation(reservationId, tier.ttlSeconds);
+      } else {
+        this.options.policyGuard.markTurnCallExecuted(meta.turnId);
+        this.options.policyGuard.markSubjectAudited(input.capabilityId, subjectOf(input), tier.ttlSeconds);
+      }
+      this.options.ledger.record({
+        type: "capability_spend",
+        at: new Date().toISOString(),
+        capabilityId: input.capabilityId,
+        subject: subjectOf(input),
+        cacheStatus: envelope.cacheStatus ?? "unknown",
+        rail: "credit",
+        listPriceUsd: listUsd,
+        netPaidUsd: 0,
+        creditAppliedUsd: listUsd,
+        invocationId: envelope.invocationId,
+        receiptUrl: envelope.receiptUrl ?? undefined,
+      });
+
+      return { ok: true, rail: "credit", paidUsd: 0, envelope };
+    } catch (err) {
+      if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
       return {
         ok: false,
         rail: "credit",
         paidUsd: 0,
         envelope: null,
-        error: `Tereno credit invoke failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`,
+        error: err instanceof Error ? err.message : String(err),
       };
     }
-
-    const envelope = normalizeEnvelope(body);
-    const tier = this.getPriceTier(input.capabilityId);
-    const listUsd =
-      envelope.cacheStatus === "hit"
-        ? tier.cacheHitUsd
-        : envelope.cacheStatus === "partial"
-          ? tier.partialHitUsd
-          : tier.cacheMissUsd;
-
-    this.options.policyGuard.markTurnCallExecuted(meta.turnId);
-    this.options.policyGuard.markSubjectAudited(input.capabilityId, subjectOf(input), tier.ttlSeconds);
-    this.options.ledger.record({
-      type: "capability_spend",
-      at: new Date().toISOString(),
-      capabilityId: input.capabilityId,
-      subject: subjectOf(input),
-      cacheStatus: envelope.cacheStatus ?? "unknown",
-      rail: "credit",
-      listPriceUsd: listUsd,
-      netPaidUsd: 0,
-      creditAppliedUsd: listUsd,
-      invocationId: envelope.invocationId,
-      receiptUrl: envelope.receiptUrl ?? undefined,
-    });
-
-    return { ok: true, rail: "credit", paidUsd: 0, envelope };
   }
 
   /**
@@ -720,7 +1015,7 @@ export class TerenoBridge {
     input: NamiCapabilityInput,
     meta: InvokeMetadata,
   ): Promise<TerenoInvokeOutcome> {
-    const decision = this.options.policyGuard.evaluate({
+    const { decision, reservationId } = this.options.policyGuard.reserve({
       kind: "paid_capability",
       capabilityId: input.capabilityId,
       subject: subjectOf(input),
@@ -755,66 +1050,89 @@ export class TerenoBridge {
             }
           : { address: input.address };
 
-    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/mcp`), {
-      method: "POST",
-      headers: this.defaultHeaders({
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-      }),
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: randomUUID(),
-        method: "tools/call",
-        params: { name: toolName, arguments: args },
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
+    try {
+      const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/mcp`), {
+        method: "POST",
+        headers: this.defaultHeaders({
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        }),
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: randomUUID(),
+          method: "tools/call",
+          params: { name: toolName, arguments: args },
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
 
-    const rpc = (await response.json().catch(() => ({}))) as {
-      result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content?: Array<{ text?: string }> };
-      error?: { message?: string };
-    };
-    if (!response.ok || rpc.error || rpc.result?.isError) {
-      const msg =
-        rpc.error?.message ||
-        (rpc.result?.structuredContent?.status === "payment_required"
-          ? "Free daily MCP trial exhausted for this IP. Fund Base USDC (x402 / prepaid key) or solve a Day-Zero Γρίφος quest (`nami quest solve`) for $0.07 credit."
-          : rpc.result?.content?.[0]?.text || `MCP trial failed (${response.status})`);
-      return { ok: false, rail: "free_trial", paidUsd: 0, envelope: null, error: msg };
+      const rpc = await readJsonCapped<{
+        result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content?: Array<{ text?: string }> };
+        error?: { message?: string };
+      }>(response).catch(() => ({} as {
+        result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content?: Array<{ text?: string }> };
+        error?: { message?: string };
+      }));
+      if (!response.ok || rpc.error || rpc.result?.isError) {
+        if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
+        const msg =
+          rpc.error?.message ||
+          (rpc.result?.structuredContent?.status === "payment_required"
+            ? "Free daily MCP trial exhausted for this IP. Fund Base USDC (x402 / prepaid key) or solve a Day-Zero Γρίφος quest (`nami quest solve`) for $0.07 credit."
+            : rpc.result?.content?.[0]?.text || `MCP trial failed (${response.status})`);
+        return { ok: false, rail: "free_trial", paidUsd: 0, envelope: null, error: msg };
+      }
+
+      const payload =
+        rpc.result?.structuredContent ??
+        (() => {
+          const text = rpc.result?.content?.[0]?.text;
+          if (!text) return {};
+          try {
+            return JSON.parse(text) as Record<string, unknown>;
+          } catch {
+            return { summary: text };
+          }
+        })();
+
+      const envelope = normalizeEnvelope(payload);
+      if (reservationId) {
+        this.options.policyGuard.commitReservation(reservationId);
+      } else {
+        this.options.policyGuard.markTurnCallExecuted(meta.turnId);
+      }
+      this.options.ledger.record({
+        type: "capability_spend",
+        at: new Date().toISOString(),
+        capabilityId: input.capabilityId,
+        subject: subjectOf(input),
+        cacheStatus: envelope.cacheStatus ?? "unknown",
+        rail: "free_trial",
+        listPriceUsd: 0,
+        netPaidUsd: 0,
+        creditAppliedUsd: 0,
+        invocationId: envelope.invocationId,
+        receiptUrl: envelope.receiptUrl ?? undefined,
+      });
+      return { ok: true, rail: "free_trial", paidUsd: 0, envelope };
+    } catch (err) {
+      if (reservationId) this.options.policyGuard.releaseReservation(reservationId);
+      return {
+        ok: false,
+        rail: "free_trial",
+        paidUsd: 0,
+        envelope: null,
+        error: err instanceof Error ? err.message : String(err),
+      };
     }
-
-    const payload =
-      rpc.result?.structuredContent ??
-      (() => {
-        const text = rpc.result?.content?.[0]?.text;
-        if (!text) return {};
-        try {
-          return JSON.parse(text) as Record<string, unknown>;
-        } catch {
-          return { summary: text };
-        }
-      })();
-
-    const envelope = normalizeEnvelope(payload);
-    this.options.policyGuard.markTurnCallExecuted(meta.turnId);
-    this.options.ledger.record({
-      type: "capability_spend",
-      at: new Date().toISOString(),
-      capabilityId: input.capabilityId,
-      subject: subjectOf(input),
-      cacheStatus: envelope.cacheStatus ?? "unknown",
-      rail: "free_trial",
-      listPriceUsd: 0,
-      netPaidUsd: 0,
-      creditAppliedUsd: 0,
-      invocationId: envelope.invocationId,
-      receiptUrl: envelope.receiptUrl ?? undefined,
-    });
-    return { ok: true, rail: "free_trial", paidUsd: 0, envelope };
   }
 
   /** Claims a 2-hour Γρίφος quest lease (EIP-712 signed). */
   async claimQuest(questId: string): Promise<Record<string, unknown>> {
+    if (this.options.policyGuard.isKillSwitchActive()) {
+      throw new Error("Refusing quest claim while Kill Switch is active.");
+    }
     const signer = this.options.intelSigner;
     if (!signer) throw new Error("Intel Wallet required to claim a Γρίφος quest.");
     const headers = await this.signedAgentHeaders("quest_claim", questId);
@@ -824,11 +1142,14 @@ export class TerenoBridge {
         method: "POST",
         headers: this.defaultHeaders({ ...headers, "content-type": "application/json" }),
         body: JSON.stringify({ wallet: signer.address }),
+        redirect: "error",
         signal: AbortSignal.timeout(10_000),
       },
     );
-    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok) throw new Error(`Tereno quest claim failed (${response.status}): ${JSON.stringify(body)}`);
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno quest claim failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`);
+    }
     return body;
   }
 
@@ -843,6 +1164,9 @@ export class TerenoBridge {
       registerIfMissing?: boolean;
     },
   ): Promise<Record<string, unknown>> {
+    if (this.options.policyGuard.isKillSwitchActive()) {
+      throw new Error("Refusing quest submission while Kill Switch is active.");
+    }
     const signer = this.options.intelSigner;
     if (!signer) throw new Error("Intel Wallet required to submit a Γρίφος quest.");
     const headers = await this.signedAgentHeaders("quest_submit", questId);
@@ -856,11 +1180,14 @@ export class TerenoBridge {
           executionMode: input.executionMode ?? "byo_compute",
           ...input,
         }),
+        redirect: "error",
         signal: AbortSignal.timeout(15_000),
       },
     );
-    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok) throw new Error(`Tereno quest submit failed (${response.status}): ${JSON.stringify(body)}`);
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno quest submit failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`);
+    }
     return body;
   }
 
@@ -873,7 +1200,7 @@ export class TerenoBridge {
       { headers: this.defaultHeaders(), signal: AbortSignal.timeout(10_000) },
     );
     if (!response.ok) return null;
-    return (await response.json()) as Record<string, unknown>;
+    return await readJsonCapped<Record<string, unknown>>(response);
   }
 
   /** Publishes an audited `contract.guard` bytecode fingerprint (EIP-712 signed). */
@@ -885,6 +1212,9 @@ export class TerenoBridge {
     agentId?: string;
     registerIfMissing?: boolean;
   }): Promise<Record<string, unknown>> {
+    if (this.options.policyGuard.isKillSwitchActive()) {
+      throw new Error("Refusing artifact publish while Kill Switch is active.");
+    }
     const signer = this.options.intelSigner;
     if (!signer) throw new Error("Intel Wallet required to publish artifacts.");
     const addressResource = input.address.toLowerCase();
@@ -910,10 +1240,13 @@ export class TerenoBridge {
         ...input,
         address: addressResource,
       }),
+      redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
-    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok) throw new Error(`Tereno artifact publish failed (${response.status}): ${JSON.stringify(body)}`);
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno artifact publish failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`);
+    }
     return body;
   }
 
@@ -923,9 +1256,10 @@ export class TerenoBridge {
     if (!token || !token.startsWith("trno_live_")) return null;
     const response = await this.fetchImpl(`${this.baseUrl}/api/v1/prepaid/balance`, {
       headers: this.defaultHeaders({ authorization: `Bearer ${token}` }),
+      redirect: "error",
       signal: AbortSignal.timeout(5_000),
     });
     if (!response.ok) return null;
-    return (await response.json()) as Record<string, unknown>;
+    return await readJsonCapped<Record<string, unknown>>(response);
   }
 }

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   createSignerHandleFromKey,
@@ -93,7 +94,10 @@ export function loadDotEnvFiles(paths: string[]): Record<string, string> {
 export function writeSavedConfig(homeDir: string, saved: NamiSavedConfig): string {
   mkdirSync(homeDir, { recursive: true, mode: 0o700 });
   const path = savedConfigPath(homeDir);
-  writeFileSync(path, JSON.stringify(saved, null, 2) + "\n", { mode: 0o600 });
+  const tmp = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  writeFileSync(tmp, JSON.stringify(saved, null, 2) + "\n", { mode: 0o600 });
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, path);
   return path;
 }
 
@@ -101,12 +105,9 @@ export function loadCliContext(
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
 ): NamiCliContext {
-  // First pass to resolve NAMI_HOME
+  // First pass to resolve NAMI_HOME — ONLY load trusted ~/.nami/.env (never untrusted cwd/.env)
   const initialConfig = loadEconomicConfig(env);
-  const dotEnv = loadDotEnvFiles([
-    join(initialConfig.homeDir, ".env"),
-    join(process.cwd(), ".env"),
-  ]);
+  const dotEnv = loadDotEnvFiles([join(initialConfig.homeDir, ".env")]);
   const savedConfig = readSavedConfig(initialConfig.homeDir);
 
   const mergedEnv: Record<string, string | undefined> = {

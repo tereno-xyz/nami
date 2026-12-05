@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, Server } from "node:http";
 import { join } from "node:path";
@@ -91,19 +91,32 @@ export function parseCosmeticCommand(rawMessage: string): CosmeticIntent | null 
   return null;
 }
 
+const MAX_COMPANION_WS_CLIENTS = 10;
+const MAX_WS_MSGS_PER_10S = 30;
+
 function safeTokenEquals(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length) return false;
+  const a = createHash("sha256").update(provided, "utf8").digest();
+  const b = createHash("sha256").update(expected, "utf8").digest();
   return timingSafeEqual(a, b);
 }
 
-function isAllowedOrigin(origin: string | undefined, req: IncomingMessage, hosted: HostedMode | null | undefined): boolean {
-  // In hosted mode only the gateway may open the socket, from its public origin.
-  if (hosted) return isHostedProxyRequest(req, hosted) && (!origin || isHostedOrigin(origin, hosted));
+function isAllowedOrigin(
+  origin: string | undefined,
+  req: IncomingMessage,
+  localPort: number,
+  hosted: HostedMode | null | undefined,
+): boolean {
+  const host = String(req.headers.host ?? "").toLowerCase();
+  const allowedHosts = new Set([`127.0.0.1:${localPort}`, `localhost:${localPort}`, `[::1]:${localPort}`]);
+  // In hosted mode only the gateway may open the socket, with a matching public browser Origin.
+  if (hosted) {
+    return isHostedProxyRequest(req, hosted) && Boolean(origin) && isHostedOrigin(origin, hosted);
+  }
+  if (!allowedHosts.has(host)) return false;
   // Native desktop clients (Godot WebSocketPeer) send no Origin header.
   if (!origin) return true;
-  return /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin.trim());
+  const cleanedOrigin = origin.trim().replace(/^https?:\/\//i, "").toLowerCase();
+  return allowedHosts.has(cleanedOrigin);
 }
 
 export interface CompanionBridgeHandle {
@@ -293,14 +306,34 @@ export function attachCompanionWebSocket(
   }
 
   httpServer.on("upgrade", (req: IncomingMessage, socket, head) => {
-    const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+    socket.on("error", () => {
+      try {
+        socket.destroy();
+      } catch {
+        // ignore
+      }
+    });
+    let reqUrl: URL;
+    try {
+      reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+    } catch {
+      socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+      socket.destroy();
+      return;
+    }
     if (reqUrl.pathname !== "/ws/companion") {
       socket.destroy();
       return;
     }
 
-    // Anti-CSWSH: block foreign browser origins
-    if (!isAllowedOrigin(req.headers.origin, req, options.hosted)) {
+    if (wss.clients.size >= MAX_COMPANION_WS_CLIENTS) {
+      socket.write("HTTP/1.1 503 Service Unavailable\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+
+    // Anti-CSWSH: block foreign browser origins & validate Host
+    if (!isAllowedOrigin(req.headers.origin, req, port, options.hosted)) {
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
       return;
@@ -317,6 +350,9 @@ export function attachCompanionWebSocket(
     }
 
     wss.handleUpgrade(req, socket, head, (ws) => {
+      let msgWindowStart = Date.now();
+      let msgWindowCount = 0;
+
       if (headerAuthed) {
         authedClients.add(ws);
         sendHello(ws);
@@ -331,6 +367,17 @@ export function attachCompanionWebSocket(
           }, 3_000);
 
       ws.on("message", (data) => {
+        const now = Date.now();
+        if (now - msgWindowStart > 10_000) {
+          msgWindowStart = now;
+          msgWindowCount = 0;
+        }
+        msgWindowCount += 1;
+        if (msgWindowCount > MAX_WS_MSGS_PER_10S) {
+          ws.close(4429, "Rate limit exceeded");
+          return;
+        }
+
         const text = data.toString("utf8");
         if (!authedClients.has(ws)) {
           try {

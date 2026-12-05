@@ -474,7 +474,7 @@ export function renderAgentDashboardHtml(): string {
           <span class="nw-dot" id="presenceDot"></span>
           <span class="nw-name">NAMI</span>
           <span class="nw-label" id="presenceLabel">Ready</span>
-          <span class="nw-ver" id="verTag">v0.2.0</span>
+          <span class="nw-ver" id="verTag">v0.2.1</span>
         </div>
         <div class="nw-tools">
           <button type="button" class="icon-btn" id="namiMicBtn" aria-label="Ask NAMI"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
@@ -1233,6 +1233,16 @@ function renderNotRun(report) {
     + '<div class="action-row" style="margin-top:12px;"><button type="button" class="btn sm" data-paid-check="1">Ask for a paid check</button><button type="button" class="btn secondary sm" data-jump="work">Earn credits</button></div></div>';
 }
 
+function safeHttpUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '#';
+  try {
+    const u = new URL(raw, window.location.origin);
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.toString() : '#';
+  } catch {
+    return '#';
+  }
+}
+
 function renderVerdictCard(report) {
   if (!checkRan(report)) return renderNotRun(report);
   const v = report.overallVerdict || 'unavailable';
@@ -1242,7 +1252,7 @@ function renderVerdictCard(report) {
   const banner = cacheStatus === 'hit' || cacheStatus === 'partial'
     ? '<div class="graph-banner hit"><strong>Shared result.</strong> Another agent already verified this on Tereno, so NAMI reused it instead of paying for a fresh check.</div>'
     : '<div class="graph-banner seed"><strong>Fresh check.</strong> NAMI computed this now. When other agents reuse it, you earn 20% in credits.</div>';
-  const receipts = (report.receiptUrls || []).map(u => '<a href="' + esc(u) + '" target="_blank" rel="noreferrer">' + esc(u) + '</a>').join('<br/>') || '—';
+  const receipts = (report.receiptUrls || []).map(u => '<a href="' + esc(safeHttpUrl(u)) + '" target="_blank" rel="noreferrer">' + esc(u) + '</a>').join('<br/>') || '—';
   const checks = (report.checks || []).map(c => {
     const env = c.outcome && c.outcome.envelope;
     const status = c.outcome.ok
@@ -1940,8 +1950,10 @@ function renderMarketsStrip(s) {
 }
 
 function statTile(label, value, sub, pct, cls) {
-  return '<div class="card stat stat-sm"><div class="stat-top"><span class="card-sub">' + label + '</span></div><div class="stat-val">' + value + '</div><div class="stat-sub">' + sub + '</div>'
-    + (pct === null ? '' : '<div class="meter"><div class="meter-fill ' + (cls || '') + '" style="width:' + pct + '%;"></div></div>') + '</div>';
+  const safePct = pct === null ? null : Math.max(0, Math.min(100, Number(pct) || 0));
+  const safeCls = cls === 'ok' || cls === 'money' || cls === 'bad' ? cls : '';
+  return '<div class="card stat stat-sm"><div class="stat-top"><span class="card-sub">' + esc(label) + '</span></div><div class="stat-val">' + esc(value) + '</div><div class="stat-sub">' + esc(sub) + '</div>'
+    + (safePct === null ? '' : '<div class="meter"><div class="meter-fill ' + safeCls + '" style="width:' + safePct + '%;"></div></div>') + '</div>';
 }
 
 async function refreshState() {
@@ -2043,7 +2055,7 @@ async function refreshState() {
     + '<div><strong>$TERENO tier</strong> · ' + esc(s.tokenTier ? (s.tokenTier.effectiveTier + (s.tokenTier.shadowMode ? ' (shadow)' : '')) : 'standard — no token needed') + '</div>';
   const ledRows = (s.recentLedger || []).slice(0, 30).map(r => {
     if (r.type === 'capability_spend') {
-      const link = r.receiptUrl ? '<a href="' + esc(r.receiptUrl) + '" target="_blank" rel="noreferrer">receipt</a>' : '—';
+      const link = r.receiptUrl ? '<a href="' + esc(safeHttpUrl(r.receiptUrl)) + '" target="_blank" rel="noreferrer">receipt</a>' : '—';
       return '<tr><td class="mono">' + esc(hhmm(r.at)) + '</td><td><span class="pill">' + esc(r.rail) + '</span></td><td>' + esc(r.capabilityId) + ' · ' + esc(r.cacheStatus === 'hit' ? 'shared' : r.cacheStatus) + '</td><td class="mono">−' + usd(r.netPaidUsd, 4) + '</td><td style="text-align:right;">' + link + '</td></tr>';
     }
     if (r.type === 'credit_earned') {
@@ -2469,7 +2481,7 @@ function renderTermList(prev) {
         const vdot = verdict ? '<span class="vdot" style="color:' + (verdict === 'allow' ? 'var(--gain)' : verdict === 'review' ? 'var(--money)' : 'var(--risk)') + ';"></span>' : '';
         return '<button type="button" class="trow' + (term.sel && rowKey(term.sel) === k ? ' active' : '') + flash + '" data-term-key="' + esc(k) + '">'
           + '<span class="trow-title">' + esc(r.kind === 'token' ? r.title : r.title) + '</span><span class="trow-price">' + fmtPrice(r) + '</span>'
-          + '<span class="trow-meta"><span class="venue-tag ' + r.venue + '">' + r.venue + '</span>' + vdot + '<span>' + fmtUsdShort(r.volume24hUsd) + ' vol</span></span><span class="trow-chg">' + fmtChg(r) + '</span></button>';
+          + '<span class="trow-meta"><span class="venue-tag ' + esc(r.venue) + '">' + esc(r.venue) + '</span>' + vdot + '<span>' + fmtUsdShort(r.volume24hUsd) + ' vol</span></span><span class="trow-chg">' + fmtChg(r) + '</span></button>';
       }).join('')
     : '<div class="empty" style="padding:16px;">No markets match. Some venues may be unreachable from this network.</div>';
 }
@@ -2489,15 +2501,16 @@ function selectMarket(r) {
 function renderTermHead() {
   const r = term.sel;
   if (!r) return;
-  document.getElementById('termSub').innerHTML = '<span class="venue-tag ' + r.venue + '">' + r.venue + '</span><span>' + esc(r.kind === 'token' ? short(r.ref.tokenAddress || r.id) : (r.ref.ticker || 'YES share')) + '</span>' + (r.endDate && r.kind === 'prediction' ? '<span>ends ' + esc(String(r.endDate).slice(0, 10)) + '</span>' : '');
+  document.getElementById('termSub').innerHTML = '<span class="venue-tag ' + esc(r.venue) + '">' + esc(r.venue) + '</span><span>' + esc(r.kind === 'token' ? short(r.ref.tokenAddress || r.id) : (r.ref.ticker || 'YES share')) + '</span>' + (r.endDate && r.kind === 'prediction' ? '<span>ends ' + esc(String(r.endDate).slice(0, 10)) + '</span>' : '');
   document.getElementById('termTitle').textContent = r.title;
   document.getElementById('termPrice').textContent = fmtPrice(r);
   document.getElementById('termChg').innerHTML = fmtChg(r);
   document.getElementById('termVol').textContent = fmtUsdShort(r.volume24hUsd);
   document.getElementById('termLiq').textContent = fmtUsdShort(r.liquidityUsd);
   const link = document.getElementById('termLink');
-  link.href = r.url || '#';
-  link.style.visibility = r.url ? 'visible' : 'hidden';
+  const safeUrl = safeHttpUrl(r.url);
+  link.href = safeUrl;
+  link.style.visibility = safeUrl !== '#' ? 'visible' : 'hidden';
 }
 
 async function loadHistory() {
@@ -2723,7 +2736,7 @@ async function runTermCheck() {
     document.getElementById('invResult').innerHTML = renderVerdictCard(data.report);
     if (!checkRan(data.report)) {
       term.lastPayload = payload;
-      document.getElementById('termCheck').innerHTML = '<span class="pill warn">Did not run</span> <span class="t-dim">' + esc(notRunReason(data.report)).slice(0, 140) + '</span> <button type="button" class="btn secondary sm" style="min-height:28px;" data-paid-check="1">Paid check</button>';
+      document.getElementById('termCheck').innerHTML = '<span class="pill warn">Did not run</span> <span class="t-dim">' + esc(String(notRunReason(data.report)).slice(0, 140)) + '</span> <button type="button" class="btn secondary sm" style="min-height:28px;" data-paid-check="1">Paid check</button>';
       return;
     }
     rememberCheck(payload, data.report.overallVerdict);
@@ -2763,7 +2776,7 @@ function renderPositions() {
     body.innerHTML = p.positions.length ? p.positions.map(x => {
       const fake = { kind: x.venue === 'base' ? 'token' : 'prediction' };
       const pnl = x.pnlUsd;
-      return '<tr><td><span class="venue-tag ' + x.venue + '">' + x.venue + '</span> ' + esc(x.title) + '</td><td class="mono">' + esc(x.side.toUpperCase()) + '</td><td class="mono">' + usd(x.sizeUsd, 2) + '</td>'
+      return '<tr><td><span class="venue-tag ' + esc(x.venue) + '">' + esc(x.venue) + '</span> ' + esc(x.title) + '</td><td class="mono">' + esc(x.side.toUpperCase()) + '</td><td class="mono">' + usd(x.sizeUsd, 2) + '</td>'
         + '<td class="mono">' + fmtPrice(fake, x.entryPrice) + '</td><td class="mono">' + (x.markPrice === null ? '—' : fmtPrice(fake, x.markPrice)) + '</td>'
         + '<td class="mono">' + (pnl === null ? '—' : '<span class="' + (pnl >= 0 ? 'up' : 'down') + '">' + (pnl >= 0 ? '+' : '−') + usd(Math.abs(pnl), 2) + ' (' + x.pnlPct.toFixed(1) + '%)</span>') + '</td>'
         + '<td>' + (x.checkVerdict ? verdictPill(x.checkVerdict) : '<span class="t-dim">no</span>') + '</td>'
@@ -2773,7 +2786,7 @@ function renderPositions() {
     head.innerHTML = '<tr><th>Market</th><th>Side</th><th>Size</th><th>Entry</th><th>Exit</th><th>Result</th><th>Closed</th></tr>';
     body.innerHTML = p.history.length ? p.history.map(x => {
       const fake = { kind: x.venue === 'base' ? 'token' : 'prediction' };
-      return '<tr><td><span class="venue-tag ' + x.venue + '">' + x.venue + '</span> ' + esc(x.title) + '</td><td class="mono">' + esc(x.side.toUpperCase()) + '</td><td class="mono">' + usd(x.sizeUsd, 2) + '</td><td class="mono">' + fmtPrice(fake, x.entryPrice) + '</td><td class="mono">' + fmtPrice(fake, x.exitPrice) + '</td>'
+      return '<tr><td><span class="venue-tag ' + esc(x.venue) + '">' + esc(x.venue) + '</span> ' + esc(x.title) + '</td><td class="mono">' + esc(x.side.toUpperCase()) + '</td><td class="mono">' + usd(x.sizeUsd, 2) + '</td><td class="mono">' + fmtPrice(fake, x.entryPrice) + '</td><td class="mono">' + fmtPrice(fake, x.exitPrice) + '</td>'
         + '<td class="mono"><span class="' + (x.realizedUsd >= 0 ? 'up' : 'down') + '">' + (x.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(x.realizedUsd), 2) + '</span></td><td class="mono">' + esc(String(x.closedAt).slice(5, 16).replace('T', ' ')) + '</td></tr>';
     }).join('') : '<tr><td colspan="7" class="empty">No closed practice trades yet.</td></tr>';
   }
@@ -3128,7 +3141,7 @@ document.addEventListener('visibilitychange', () => {
         bubbleActions.innerHTML = '<button type="button" class="btn sm" style="flex:1;" data-jump="work">See work</button><button type="button" class="btn secondary sm" style="flex:1;" id="namiLaterBtn">Later</button>';
         document.getElementById('namiLaterBtn').addEventListener('click', (e) => { e.stopPropagation(); rig.lastInteractMs = performance.now() + 600000; });
       } else if (actKey) {
-        bubbleActions.innerHTML = '<button type="button" class="btn sm" style="flex:1;" data-approve="' + pend.id + '">Approve</button><button type="button" class="btn secondary sm" style="flex:1;" data-reject="' + pend.id + '">Not now</button>';
+        bubbleActions.innerHTML = '<button type="button" class="btn sm" style="flex:1;" data-approve="' + esc(pend.id) + '">Approve</button><button type="button" class="btn secondary sm" style="flex:1;" data-reject="' + esc(pend.id) + '">Not now</button>';
       } else {
         bubbleActions.innerHTML = '';
       }

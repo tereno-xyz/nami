@@ -1,6 +1,6 @@
 {
   "name": "@tereno/nami",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "NAMI — Open-source autonomous economic agent CLI for Base risk checks & Tereno shared intelligence",
   "type": "module",
   "license": "MIT",

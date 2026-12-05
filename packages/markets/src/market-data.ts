@@ -79,6 +79,9 @@ function kalshiPrice(m: Record<string, unknown>, base: string): number | null {
   return cents === null ? null : cents / 100;
 }
 
+const MAX_CACHE_ENTRIES = 200;
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
 export class MarketDataClient {
   private readonly cache = new Map<string, { at: number; value: unknown }>();
 
@@ -88,10 +91,21 @@ export class MarketDataClient {
   ) {}
 
   private async cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const now = Date.now();
     const hit = this.cache.get(key);
-    if (hit && Date.now() - hit.at < this.ttlMs) return hit.value as T;
+    if (hit && now - hit.at < this.ttlMs) return hit.value as T;
     const value = await load();
     this.cache.set(key, { at: Date.now(), value });
+    if (this.cache.size > MAX_CACHE_ENTRIES) {
+      for (const [k, v] of this.cache) {
+        if (Date.now() - v.at >= this.ttlMs) this.cache.delete(k);
+      }
+      while (this.cache.size > MAX_CACHE_ENTRIES) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest === undefined) break;
+        this.cache.delete(oldest);
+      }
+    }
     return value;
   }
 
@@ -101,18 +115,27 @@ export class MarketDataClient {
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`${new URL(url).host} responded ${res.status}`);
-    return res.json();
+    const contentLen = res.headers.get("content-length");
+    if (contentLen && Number(contentLen) > MAX_RESPONSE_BYTES) {
+      throw new Error(`Market data payload too large (${contentLen} bytes)`);
+    }
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength > MAX_RESPONSE_BYTES) {
+      throw new Error(`Market data payload exceeded ${MAX_RESPONSE_BYTES} byte limit`);
+    }
+    return JSON.parse(new TextDecoder().decode(buf));
   }
 
   async listMarkets(venue: TerminalVenue | "all" = "all", limit = 16): Promise<VenueListResult> {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(Number.isFinite(limit) ? limit : 16)));
     const venues: TerminalVenue[] = venue === "all" ? ["base", "polymarket", "kalshi"] : [venue];
     const errors: VenueListResult["errors"] = {};
     const results = await Promise.all(
       venues.map(async (v) => {
         try {
-          if (v === "base") return await this.cached(`list:base:${limit}`, () => this.listBase(limit));
-          if (v === "polymarket") return await this.cached(`list:poly:${limit}`, () => this.listPolymarket(limit));
-          return await this.cached(`list:kalshi:${limit}`, () => this.listKalshi(limit));
+          if (v === "base") return await this.cached(`list:base:${safeLimit}`, () => this.listBase(safeLimit));
+          if (v === "polymarket") return await this.cached(`list:poly:${safeLimit}`, () => this.listPolymarket(safeLimit));
+          return await this.cached(`list:kalshi:${safeLimit}`, () => this.listKalshi(safeLimit));
         } catch (err) {
           errors[v] = err instanceof Error ? err.message : String(err);
           return [] as MarketRow[];
@@ -160,7 +183,7 @@ export class MarketDataClient {
         change24h: num(change.h24),
         volume24hUsd: num(vol.h24),
         liquidityUsd: num(a.reserve_in_usd),
-        url: `https://www.geckoterminal.com/base/pools/${poolAddress}`,
+        url: poolAddress ? `https://www.geckoterminal.com/base/pools/${encodeURIComponent(poolAddress)}` : undefined,
         endDate: typeof a.pool_created_at === "string" ? a.pool_created_at : null,
         ref: { poolAddress, tokenAddress },
       };
@@ -174,9 +197,18 @@ export class MarketDataClient {
     const body = (await this.getJson(
       `${GECKO}/networks/base/pools/${encodeURIComponent(pool)}/ohlcv/${spec.tf}?aggregate=${spec.agg}&limit=${spec.limit}&currency=usd`,
     )) as { data?: { attributes?: { ohlcv_list?: number[][] } } };
-    const list = body.data?.attributes?.ohlcv_list ?? [];
+    const list = Array.isArray(body.data?.attributes?.ohlcv_list) ? body.data.attributes.ohlcv_list : [];
     return list
-      .map((r) => ({ t: (r[0] ?? 0) * 1000, o: r[1] ?? 0, h: r[2] ?? 0, l: r[3] ?? 0, c: r[4] ?? 0, v: r[5] ?? 0 }))
+      .filter((r): r is number[] => Array.isArray(r) && r.length >= 5)
+      .map((r) => ({
+        t: (num(r[0]) ?? 0) * 1000,
+        o: num(r[1]) ?? 0,
+        h: num(r[2]) ?? 0,
+        l: num(r[3]) ?? 0,
+        c: num(r[4]) ?? 0,
+        v: num(r[5]) ?? 0,
+      }))
+      .filter((c) => c.t > 0)
       .sort((a, b) => a.t - b.t);
   }
 
@@ -200,7 +232,7 @@ export class MarketDataClient {
         change24h: num(m.oneDayPriceChange),
         volume24hUsd: num(m.volume24hr),
         liquidityUsd: num(m.liquidityNum ?? m.liquidity),
-        url: slug ? `https://polymarket.com/market/${slug}` : undefined,
+        url: slug ? `https://polymarket.com/market/${encodeURIComponent(slug)}` : undefined,
         endDate: typeof m.endDate === "string" ? m.endDate : null,
         ref: { clobTokenId: tokens[0] ?? "", slug },
       };
@@ -214,7 +246,10 @@ export class MarketDataClient {
     const body = (await this.getJson(
       `${CLOB}/prices-history?market=${encodeURIComponent(token)}&interval=${spec.interval}&fidelity=${spec.fidelity}`,
     )) as { history?: Array<{ t: number; p: number }> };
-    return (body.history ?? []).map((pt) => ({ t: pt.t * 1000, o: pt.p, h: pt.p, l: pt.p, c: pt.p, v: 0 }));
+    const hist = Array.isArray(body.history) ? body.history : [];
+    return hist
+      .filter((pt): pt is { t: number; p: number } => Boolean(pt && typeof pt === "object" && Number.isFinite(pt.t) && Number.isFinite(pt.p)))
+      .map((pt) => ({ t: pt.t * 1000, o: pt.p, h: pt.p, l: pt.p, c: pt.p, v: 0 }));
   }
 
   // ---------------- Kalshi ----------------

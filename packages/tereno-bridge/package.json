@@ -1,6 +1,6 @@
 {
   "name": "@tereno/nami-tereno-bridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Typed Tereno client bridge for NAMI supporting Tereno verification capabilities, x402 v2, prepaid USDC keys, Γρίφος quests, and $TERENO delegation",
   "type": "module",
   "license": "MIT",

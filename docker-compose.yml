@@ -1,9 +1,18 @@
 services:
   nami:
     build: .
-    image: ghcr.io/tereno-xyz/nami:0.1.0
+    image: ghcr.io/tereno-xyz/nami:0.2.1
     container_name: nami-agent
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
     env_file:
       - .env
     environment:

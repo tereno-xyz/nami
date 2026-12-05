@@ -167,6 +167,30 @@ export class FarcasterSocialConnector implements SocialConnector {
   }
 }
 
+const ALLOWED_DISCORD_WEBHOOK_HOSTS = new Set([
+  "discord.com",
+  "discordapp.com",
+  "canary.discord.com",
+  "ptb.discord.com",
+]);
+
+function isValidDiscordWebhookUrl(raw: string | undefined): boolean {
+  const trimmed = raw?.trim();
+  if (!trimmed) return false;
+  try {
+    const u = new URL(trimmed);
+    return (
+      u.protocol === "https:" &&
+      !u.username &&
+      !u.password &&
+      ALLOWED_DISCORD_WEBHOOK_HOSTS.has(u.hostname.toLowerCase()) &&
+      u.pathname.startsWith("/api/webhooks/")
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Discord Webhook Connector (publish-only; never accepts inbound commands). */
 export class DiscordSocialConnector implements SocialConnector {
   readonly channel = "discord" as const;
@@ -177,7 +201,7 @@ export class DiscordSocialConnector implements SocialConnector {
   ) {}
 
   isConfigured(): boolean {
-    return Boolean(this.env.NAMI_DISCORD_WEBHOOK_URL?.trim().startsWith("https://"));
+    return isValidDiscordWebhookUrl(this.env.NAMI_DISCORD_WEBHOOK_URL);
   }
 
   async publish(artifact: ShareableIntelligenceArtifact, dryRun: boolean): Promise<SocialPublishReceipt> {
@@ -191,13 +215,14 @@ export class DiscordSocialConnector implements SocialConnector {
         ok: false,
         dryRun: false,
         payloadPreview: content,
-        error: "NAMI_DISCORD_WEBHOOK_URL not configured.",
+        error: "NAMI_DISCORD_WEBHOOK_URL not configured or invalid Discord webhook URL.",
       };
     }
     const res = await this.fetchImpl(this.env.NAMI_DISCORD_WEBHOOK_URL!.trim(), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
@@ -236,27 +261,33 @@ export class TelegramSocialConnector implements SocialConnector {
     }
     const token = this.env.NAMI_TELEGRAM_BOT_TOKEN!.trim();
     const chatId = this.env.NAMI_TELEGRAM_CHAT_ID!.trim();
-    const res = await this.fetchImpl(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        disable_web_page_preview: true,
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: { message_id?: number } };
-    if (!res.ok || body.ok === false) {
-      return { channel: "telegram", ok: false, dryRun: false, payloadPreview: text, error: `Telegram HTTP ${res.status}` };
+    try {
+      const res = await this.fetchImpl(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          disable_web_page_preview: true,
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: { message_id?: number } };
+      if (!res.ok || body.ok === false) {
+        return { channel: "telegram", ok: false, dryRun: false, payloadPreview: text, error: `Telegram HTTP ${res.status}` };
+      }
+      const msgId = body.result?.message_id;
+      return {
+        channel: "telegram",
+        ok: true,
+        dryRun: false,
+        externalId: msgId !== undefined ? String(msgId) : undefined,
+        payloadPreview: text,
+      };
+    } catch (err) {
+      const safeErr = (err instanceof Error ? err.message : String(err)).replaceAll(token, "[REDACTED]");
+      return { channel: "telegram", ok: false, dryRun: false, payloadPreview: text, error: `Telegram network error: ${safeErr}` };
     }
-    const msgId = body.result?.message_id;
-    return {
-      channel: "telegram",
-      ok: true,
-      dryRun: false,
-      externalId: msgId !== undefined ? String(msgId) : undefined,
-      payloadPreview: text,
-    };
   }
 }

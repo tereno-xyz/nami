@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
 /**
@@ -21,10 +21,15 @@ export interface HostedMode {
 export const HOSTED_PROXY_HEADER = "x-nami-proxy-secret";
 const MIN_SECRET_LENGTH = 32;
 
+function isLoopbackHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return h === "127.0.0.1" || h === "localhost" || h === "::1";
+}
+
 function normalizeOrigin(raw: string): string | null {
   try {
     const u = new URL(raw.trim());
-    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (u.protocol !== "https:" && !(u.protocol === "http:" && isLoopbackHost(u.hostname))) return null;
     if (u.pathname !== "/" || u.search || u.hash || u.username || u.password) return null;
     return `${u.protocol}//${u.host}`.toLowerCase();
   } catch {
@@ -49,9 +54,9 @@ export function hostedModeFromEnv(env: Record<string, string | undefined>): Host
 }
 
 function safeEquals(a: string, b: string): boolean {
-  const x = Buffer.from(a, "utf8");
-  const y = Buffer.from(b, "utf8");
-  if (x.length !== y.length) return false;
+  // Hash both values to fixed 32-byte digests so comparison never leaks secret length
+  const x = createHash("sha256").update(a, "utf8").digest();
+  const y = createHash("sha256").update(b, "utf8").digest();
   return timingSafeEqual(x, y);
 }
 
@@ -59,9 +64,9 @@ function safeEquals(a: string, b: string): boolean {
 export function isHostedProxyRequest(req: IncomingMessage, hosted: HostedMode | null | undefined): boolean {
   if (!hosted) return false;
   const raw = req.headers[HOSTED_PROXY_HEADER];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof value !== "string" || !value) return false;
-  return safeEquals(value, hosted.proxySecret);
+  // Reject duplicate/array headers to prevent header smuggling
+  if (typeof raw !== "string" || !raw) return false;
+  return safeEquals(raw, hosted.proxySecret);
 }
 
 /** True when `origin` is exactly the configured public origin. */

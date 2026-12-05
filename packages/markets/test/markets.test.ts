@@ -284,7 +284,53 @@ describe("@tereno/nami-markets adapters & QuestWorker", () => {
       assert.equal(dryPlan.allowed, false);
       assert.equal(dryPlan.dryRun, true);
       assert.ok(dryPlan.approveTx?.data.startsWith("0x095ea7b3"));
-      assert.ok(dryPlan.swapTx?.data.startsWith("0x04e45aaf"));
+      // SwapRouter02 multicall(uint256 deadline, bytes[] data) wrapping exactInputSingle (04e45aaf)
+      assert.ok(dryPlan.swapTx?.data.startsWith("0x5ae401dc"));
+      assert.ok(dryPlan.swapTx?.data.includes("04e45aaf"));
+
+      // Zero slippage (minAmountOutUnits <= 0n) must be rejected
+      assert.throws(
+        () =>
+          executor.prepareGuardedSwap({
+            tokenOut: "0x4200000000000000000000000000000000000006",
+            amountInUsdc: 5,
+            minAmountOutUnits: 0n,
+            humanApproved: true,
+            turnId: "swap-zero-min",
+            auditReport: {
+              venue: "base",
+              subject: "0x4200000000000000000000000000000000000006",
+              overallVerdict: "allow",
+              reasonCodes: [],
+              totalPaidUsd: 0.02,
+              checks: [],
+              receiptUrls: [],
+              limitations: [],
+            },
+          }),
+        /minAmountOutUnits/,
+      );
+
+      // Audit report for a different token must NOT authorize swap preview
+      const mismatchedPlan = executor.prepareGuardedSwap({
+        tokenOut: "0x4200000000000000000000000000000000000006",
+        amountInUsdc: 5,
+        minAmountOutUnits: 1n,
+        humanApproved: true,
+        turnId: "swap-mismatch",
+        auditReport: {
+          venue: "base",
+          subject: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          overallVerdict: "allow",
+          reasonCodes: [],
+          totalPaidUsd: 0.02,
+          checks: [],
+          receiptUrls: [],
+          limitations: [],
+        },
+      });
+      assert.equal(mismatchedPlan.allowed, false);
+      assert.equal(mismatchedPlan.swapTx, undefined);
 
       // Watcher daemon respects kill switch and deduplicates identical polling ticks
       const bridge = new TerenoBridge({

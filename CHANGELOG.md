@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-04
+
+### Security Hardening (Web3, x402, Local & Hosted Console)
+- **Hardened x402 payment signing (`@tereno/nami-tereno-bridge`):** strictly enforces canonical Base/Base Sepolia USDC, EIP-3009 only (rejecting Permit2 and `erc20ApprovalGasSponsoring`/`maxUint256` auto-approvals), bounded `maxTimeoutSeconds` (≤ 300s), non-zero `payTo` (with optional `TERENO_ALLOWED_PAY_TO` allowlist), `redirect: "error"`, real `PAYMENT-SIGNATURE` persistence in the crash-safe WAL before transmission, and ledger debiting by the exact signed EIP-3009 USDC amount.
+- **Catalog, Policy & Ledger invariants (`@tereno/nami-economics`):** rejects negative/`NaN`/out-of-bounds catalog prices and ledger values, adds atomic synchronous `reserve()`/`commitReservation()`/`releaseReservation()` against concurrent TOCTOU budget races, cross-process ledger refresh, fail-closed Kill Switch checks across all EIP-712/SIWE signing methods, dual-wallet isolation checks on runtime `attachIntelSigner()`, and AES-256-GCM AAD + `scrypt N=2^17` (12+ char passphrase) in v2 keystores (backwards-compatible with v1).
+- **Web3 execution & inspection (`@tereno/nami-markets`):** wraps `SwapRouter02` swaps in `multicall(deadline, [exactInputSingle])`, enforces `minAmountOutUnits > 0n` against MEV sandwiching, binds `auditReport.subject`/venue/freshness to `tokenOut`, upgrades local `byo_compute` bytecode scanner with block pinning + proper `PUSH` skipping + proxy/`DELEGATECALL`/`SELFDESTRUCT` detection, and bounds watcher/market-data caches & tick re-entrancy.
+- **Dashboard, Core, CLI & Social hardening:** adds per-boot local session token auth (`HttpOnly; SameSite=Strict` + Bearer) on `/api/*` and `/api/companion-session`, global `try/catch` and symlink protection on `/character/*`, SSRF blocking (`baseRpcUrl`, `ollama` disabled in hosted mode, strict Discord webhook host check), CSP & full escaping in UI, indirect prompt-injection boundary for external watcher telemetry, paid-check approval gate in `NAMI_AUDIT_MARKET`, `x-goog-api-key` header for Gemini, stops auto-loading untrusted `cwd/.env`, adds `--passphrase-file` + masked TTY prompts, and strips ANSI/OSC sequences in CLI output.
+
 ## 0.2.0 — 2026-12-04
 
 ### Console

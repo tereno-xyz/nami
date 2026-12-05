@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { Command } from "commander";
@@ -11,6 +12,7 @@ import {
   readActivationRecord,
   readConsentStatus,
   recordActivationMilestone,
+  validateEndpointUrl,
   writeConsentRecord,
 } from "@tereno/nami-economics";
 import { inspectContractBytecodeLocally, NamiWatchDaemon } from "@tereno/nami-markets";
@@ -25,7 +27,55 @@ import {
   type SocialChannelId,
 } from "@tereno/nami-social";
 import { NAMI_CLIENT_VERSION } from "@tereno/nami-tereno-bridge";
-import { formatAuditReport, formatBudgetSummary, style } from "./format.js";
+import { formatAuditReport, formatBudgetSummary, stripTerminalControlChars, style } from "./format.js";
+
+function redactUrlForDisplay(raw: string): string {
+  try {
+    const u = new URL(raw);
+    const hasPathOrQuery = (u.pathname && u.pathname !== "/") || Boolean(u.search);
+    return `${u.protocol}//${u.host}${hasPathOrQuery ? "/…" : ""}`;
+  } catch {
+    return "[redacted-url]";
+  }
+}
+
+async function promptHiddenLine(promptText: string): Promise<string> {
+  if (!stdin.isTTY) return "";
+  stdout.write(promptText);
+  return await new Promise<string>((resolvePrompt) => {
+    const chars: string[] = [];
+    const wasRaw = Boolean((stdin as NodeJS.ReadStream).isRaw);
+    (stdin as NodeJS.ReadStream).setRawMode?.(true);
+    stdin.resume();
+    const onData = (buf: Buffer) => {
+      const s = buf.toString("utf8");
+      for (const ch of s) {
+        if (ch === "\r" || ch === "\n") {
+          stdin.removeListener("data", onData);
+          (stdin as NodeJS.ReadStream).setRawMode?.(wasRaw);
+          stdin.pause();
+          stdout.write("\n");
+          resolvePrompt(chars.join(""));
+          return;
+        }
+        if (ch === "\u0003") {
+          stdin.removeListener("data", onData);
+          (stdin as NodeJS.ReadStream).setRawMode?.(wasRaw);
+          stdin.pause();
+          stdout.write("\n");
+          resolvePrompt("");
+          return;
+        }
+        if (ch === "\u007f" || ch === "\b") {
+          chars.pop();
+        } else {
+          chars.push(ch);
+        }
+      }
+    };
+    stdin.on("data", onData);
+  });
+}
 import {
   intelKeystorePath,
   loadCliContext,
@@ -168,7 +218,8 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .option("--non-interactive", "Run without prompts using flags/defaults", false)
     .option("--provider <provider>", "LLM provider (none|ollama|openai|anthropic|gemini|gaib-kiosk)", "none")
     .option("--markets <list>", "Comma-separated market focus (base; polymarket,kalshi only with NAMI_ENABLE_PREDICTION_MARKETS=true)", "base")
-    .option("--passphrase <passphrase>", "Passphrase to encrypt local Intel Wallet keystore (min 8 chars)")
+    .option("--passphrase <passphrase>", "Passphrase to encrypt local Intel Wallet keystore (min 12 chars; prefer --passphrase-file)")
+    .option("--passphrase-file <path>", "Read keystore passphrase from a 0600 file instead of argv")
     .option("--no-wallet", "Skip creating a local Intel Wallet (Zero-USDC MCP trial / local mode)")
     .option("--daily-budget <usd>", "Daily Tereno USDC cap", "1.00")
     .option("--max-price <usd>", "Per-call Tereno USDC cap", "0.10")
@@ -180,7 +231,12 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
       const homeDir = ctx.config.homeDir;
 
       let provider = opts.provider as NamiSavedConfig["llmProvider"];
-      let passphrase: string | undefined = opts.passphrase;
+      let passphrase: string | undefined = opts.passphraseFile
+        ? readFileSync(String(opts.passphraseFile), "utf8").trim()
+        : opts.passphrase;
+      if (opts.passphrase && !opts.passphraseFile) {
+        printErr("Warning: --passphrase in argv may be visible in shell history/process list. Prefer --passphrase-file or interactive prompt.");
+      }
       let createWallet = opts.wallet !== false;
       let dailyBudget = Number(opts.dailyBudget);
       let maxPrice = Number(opts.maxPrice);
@@ -237,7 +293,8 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
               .trim()
               .toLowerCase();
             if (wAns === "y" || wAns === "yes") {
-              passphrase = (await rl.question("   Keystore passphrase (min 8 chars): ")).trim();
+              rl.pause();
+              passphrase = (await promptHiddenLine("   Keystore passphrase (min 12 chars, hidden): ")).trim();
             } else {
               createWallet = false;
             }
@@ -247,18 +304,24 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         }
       }
 
+      baseRpcUrl = validateEndpointUrl(baseRpcUrl, "--base-rpc");
+
       let walletAddress: `0x${string}` | undefined;
       let ksPath: string | undefined;
       if (createWallet) {
-        if (!passphrase || passphrase.length < 8) {
+        if (!passphrase || passphrase.trim().length < 12) {
           if (opts.nonInteractive) {
             createWallet = false;
           } else {
-            throw new Error("Passphrase must be at least 8 characters to create encrypted keystore.");
+            throw new Error("Passphrase must be at least 12 characters to create encrypted keystore.");
           }
         } else {
+          const targetKs = intelKeystorePath(homeDir);
+          if (existsSync(targetKs)) {
+            throw new Error(`Keystore already exists at ${targetKs}. Refusing to overwrite existing wallet.`);
+          }
           const created = createEncryptedKeystore({
-            filePath: intelKeystorePath(homeDir),
+            filePath: targetKs,
             passphrase,
             role: "intel",
           });
@@ -613,8 +676,8 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         distribution: ctx.distribution,
         homeDir: ctx.config.homeDir,
         network: ctx.config.network,
-        terenoApiUrl: ctx.config.terenoApiUrl,
-        baseRpcUrl: ctx.config.baseRpcUrl,
+        terenoApiUrl: redactUrlForDisplay(ctx.config.terenoApiUrl),
+        baseRpcUrl: redactUrlForDisplay(ctx.config.baseRpcUrl),
         intelWalletAddress: ctx.config.intelWalletAddress ?? null,
         prepaidKeyConfigured: Boolean(ctx.prepaidToken),
         dryRun: ctx.config.dryRun,
@@ -639,7 +702,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         print(`  Base RPC:     ${payload.baseRpcUrl} (byo_compute)`);
         print(`  Safety:       DRY_RUN=${payload.dryRun} · EXECUTION=${payload.executionEnabled} · PRIVATE_ONLY=${payload.privateOnly} · KILL=${summary.killSwitchActive}`);
         if (payload.news.length > 0) {
-          print(`  Tereno NEWS:  ${payload.news[0]?.title} (${payload.news[0]?.date})`);
+          print(`  Tereno NEWS:  ${stripTerminalControlChars(String(payload.news[0]?.title ?? ""))} (${stripTerminalControlChars(String(payload.news[0]?.date ?? ""))})`);
         }
       }
     });

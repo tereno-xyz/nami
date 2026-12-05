@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Bump when the owner notice changes materially; owners must accept the new version. */
@@ -62,7 +63,7 @@ export function readConsentStatus(homeDir: string): ConsentStatus {
         acks?: unknown;
       };
       const acks = Array.isArray(c.acks) ? c.acks.map(String) : [];
-      const hasAllAcks = acks.length === 0 || NAMI_NOTICE_ACKS.every((a) => acks.includes(a));
+      const hasAllAcks = NAMI_NOTICE_ACKS.every((a) => acks.includes(a));
       if (c.version === NAMI_NOTICE_VERSION && hasAllAcks) {
         return { accepted: true, version: NAMI_NOTICE_VERSION, acceptedAt: c.acceptedAt ?? null };
       }
@@ -90,6 +91,10 @@ export function writeConsentRecord(
     acceptedAt,
     client: clientVersion,
   };
-  writeFileSync(consentFilePath(homeDir), JSON.stringify(record, null, 2) + "\n", { mode: 0o600 });
+  const file = consentFilePath(homeDir);
+  const tmp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  writeFileSync(tmp, JSON.stringify(record, null, 2) + "\n", { mode: 0o600 });
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, file);
   return { accepted: true, version: NAMI_NOTICE_VERSION, acceptedAt };
 }

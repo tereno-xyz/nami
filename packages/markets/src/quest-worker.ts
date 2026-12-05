@@ -65,7 +65,12 @@ export class QuestWorker {
   } = {}): Promise<QuestSolveResult> {
     const open = await this.listOpenQuests();
     const candidate = options.questId
-      ? open.find((q) => q.questId === options.questId)
+      ? open.find(
+          (q) =>
+            q.questId === options.questId &&
+            q.type === "contract_investigation" &&
+            /^0x[a-fA-F0-9]{40}$/.test(q.target),
+        )
       : open.find((q) => q.type === "contract_investigation" && /^0x[a-fA-F0-9]{40}$/.test(q.target));
 
     if (!candidate) {
@@ -118,12 +123,14 @@ export class QuestWorker {
       submitResponse.reward && typeof submitResponse.reward === "object"
         ? (submitResponse.reward as Record<string, unknown>)
         : {};
-    const creditEarnedUsd =
+    const rawCredit =
       typeof rewardObj.creditAwardedUsd === "number"
         ? rewardObj.creditAwardedUsd
         : typeof submitResponse.creditAwardedUsd === "number"
           ? submitResponse.creditAwardedUsd
           : 0;
+    const creditEarnedUsd =
+      Number.isFinite(rawCredit) && rawCredit >= 0 && rawCredit <= 100 ? rawCredit : 0;
 
     if (creditEarnedUsd > 0) {
       this.ledger.record({

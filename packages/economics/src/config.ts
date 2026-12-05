@@ -59,6 +59,44 @@ function parseOptionalAddress(raw: string | undefined, label: string): Address |
   return getAddress(raw.trim());
 }
 
+function isLocalLoopbackHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]";
+}
+
+function isLinkLocalOrMetadataHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return (
+    h === "169.254.169.254" ||
+    h.startsWith("169.254.") ||
+    h === "metadata.google.internal" ||
+    h.startsWith("fe80:") ||
+    h === "0.0.0.0"
+  );
+}
+
+export function validateEndpointUrl(raw: string, label: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    throw new Error(`${label} must be a valid URL`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(`${label} must not contain embedded credentials`);
+  }
+  if (isLinkLocalOrMetadataHost(parsed.hostname)) {
+    throw new Error(`${label} cannot target link-local or cloud metadata hosts`);
+  }
+  if (parsed.protocol === "https:") {
+    return parsed.toString().replace(/\/+$/, "");
+  }
+  if (parsed.protocol === "http:" && isLocalLoopbackHost(parsed.hostname)) {
+    return parsed.toString().replace(/\/+$/, "");
+  }
+  throw new Error(`${label} must use https:// (plain http:// is only allowed for localhost/127.0.0.1)`);
+}
+
 export interface LoadEconomicConfigOverrides {
   intelWalletAddress?: Address;
   tradeWalletAddress?: Address;
@@ -84,9 +122,22 @@ export function loadEconomicConfig(
   const failMode: FailMode = rawFailMode;
 
   const intelWalletAddress =
-    overrides.intelWalletAddress ?? parseOptionalAddress(env.NAMI_INTEL_WALLET_ADDRESS, "NAMI_INTEL_WALLET_ADDRESS");
+    parseOptionalAddress(overrides.intelWalletAddress, "overrides.intelWalletAddress") ??
+    parseOptionalAddress(env.NAMI_INTEL_WALLET_ADDRESS, "NAMI_INTEL_WALLET_ADDRESS");
   const tradeWalletAddress =
-    overrides.tradeWalletAddress ?? parseOptionalAddress(env.NAMI_TRADE_WALLET_ADDRESS, "NAMI_TRADE_WALLET_ADDRESS");
+    parseOptionalAddress(overrides.tradeWalletAddress, "overrides.tradeWalletAddress") ??
+    parseOptionalAddress(env.NAMI_TRADE_WALLET_ADDRESS, "NAMI_TRADE_WALLET_ADDRESS");
+
+  const defaultBaseRpcUrl =
+    network === "eip155:84532" ? "https://sepolia.base.org" : "https://mainnet.base.org";
+  const terenoApiUrl = validateEndpointUrl(
+    env.TERENO_API_URL?.trim() || "https://www.tereno.xyz",
+    "TERENO_API_URL",
+  );
+  const baseRpcUrl = validateEndpointUrl(
+    env.NAMI_BASE_RPC_URL?.trim() || defaultBaseRpcUrl,
+    "NAMI_BASE_RPC_URL",
+  );
 
   const config: EconomicConfig = {
     homeDir,
@@ -94,8 +145,8 @@ export function loadEconomicConfig(
     ledgerPath: join(homeDir, "ledger.jsonl"),
     walDir: join(homeDir, "wal"),
     network,
-    terenoApiUrl: (env.TERENO_API_URL?.trim() || "https://www.tereno.xyz").replace(/\/+$/, ""),
-    baseRpcUrl: env.NAMI_BASE_RPC_URL?.trim() || "https://mainnet.base.org",
+    terenoApiUrl,
+    baseRpcUrl,
     maxPriceUsd: parseNumber(env.NAMI_MAX_PRICE_USD, DEFAULT_MAX_PRICE_USD, HARD_MAX_CALL_USD, "NAMI_MAX_PRICE_USD"),
     dailyIntelBudgetUsd: parseNumber(
       env.NAMI_DAILY_INTEL_BUDGET_USD,

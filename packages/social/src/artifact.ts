@@ -53,9 +53,9 @@ export function buildShareableArtifact(
     report.receiptUrls[0] ??
     (env.artifactId ? `https://www.tereno.xyz/evidence/${encodeURIComponent(env.artifactId)}` : "");
 
-  if (!publicEvidenceUrl) {
+  if (!publicEvidenceUrl || !/^https:\/\//i.test(publicEvidenceUrl)) {
     throw new Error(
-      "Refused to create shareable artifact: verifiable public receiptUrl or artifactId is required.",
+      "Refused to create shareable artifact: verifiable https:// public receiptUrl or artifactId is required.",
     );
   }
 
@@ -172,16 +172,22 @@ export function formatArtifactForChannel(
       .join("\n");
   }
 
-  // Discord (full structured markdown)
+  const sanitizeDiscord = (s: string): string =>
+    s
+      .replace(/@(everyone|here)/gi, "[mention]")
+      .replace(/<@[!&]?\d+>/g, "[mention]")
+      .replace(/\[([^\]]*)\]\(([^)]*)\)/g, "$1");
+
+  // Discord (full structured markdown, sanitized against mentions/link-spoofing)
   return [
-    `**[${artifact.verdict.toUpperCase()}] ${artifact.context}**`,
-    artifact.finding,
-    artifact.reasonCodes.length > 0 ? `• Reasons: \`${artifact.reasonCodes.join("`, `")}\`` : null,
+    `**[${artifact.verdict.toUpperCase()}] ${sanitizeDiscord(artifact.context)}**`,
+    sanitizeDiscord(artifact.finding),
+    artifact.reasonCodes.length > 0 ? `• Reasons: \`${artifact.reasonCodes.map((r) => r.replace(/`/g, "")).join("`, `")}\`` : null,
     `• Freshness: ${freshnessTag}${artifact.freshness.validUntilBlock ? ` (valid until block ${artifact.freshness.validUntilBlock})` : ""}`,
-    `• Limitations: ${artifact.limitations.join(" ; ")}`,
-    `• Evidence: ${artifact.publicEvidenceUrl}`,
+    `• Limitations: ${sanitizeDiscord(artifact.limitations.join(" ; "))}`,
+    `• Evidence: <${artifact.publicEvidenceUrl}>`,
     reproduceCmd ? `• Reproduce free: \`${reproduceCmd}\`` : null,
-    artifact.installLink ? `• Run NAMI locally: ${artifact.installLink}` : null,
+    artifact.installLink ? `• Run NAMI locally: <${artifact.installLink}>` : null,
     `_${artifact.attribution}_`,
   ]
     .filter(Boolean)

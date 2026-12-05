@@ -39,7 +39,7 @@ export interface DistributionManifest {
 
 const DEFAULT_DISTRIBUTION_ID = "nami";
 const DEFAULT_UPSTREAM = "tereno-xyz/nami";
-const DEFAULT_VERSION = "0.2.0";
+const DEFAULT_VERSION = "0.2.1";
 
 export function normalizeDistributionId(raw: string | undefined): string {
   const cleaned = (raw ?? "")
@@ -97,15 +97,19 @@ export function loadDistributionManifest(
   const upstream =
     (env.NAMI_UPSTREAM ?? (typeof fileData.upstream === "string" ? fileData.upstream : undefined))?.trim() ||
     DEFAULT_UPSTREAM;
-  const clientVersion =
+  const rawClientVersion =
     (env.NAMI_CLIENT_VERSION ?? (typeof fileData.clientVersion === "string" ? fileData.clientVersion : undefined))?.trim() ||
     fallbackVersion;
+  const clientVersion = /^[a-zA-Z0-9._+-]{1,32}$/.test(rawClientVersion) ? rawClientVersion : fallbackVersion;
   const erc8004AgentId = parseErc8004AgentId(
     env.NAMI_ERC8004_AGENT_ID ?? (typeof fileData.erc8004AgentId === "string" ? fileData.erc8004AgentId : undefined),
   );
   const telemetryMode = parseTelemetryMode(
     env.NAMI_TELEMETRY_MODE ??
-      (env.NAMI_TELEMETRY_OPT_OUT === "true" || env.NAMI_TELEMETRY_OPT_OUT === "1"
+      (env.NAMI_TELEMETRY === "off" ||
+      env.NAMI_TELEMETRY === "0" ||
+      env.NAMI_TELEMETRY_OPT_OUT === "true" ||
+      env.NAMI_TELEMETRY_OPT_OUT === "1"
         ? "off"
         : typeof fileData.telemetryMode === "string"
           ? fileData.telemetryMode

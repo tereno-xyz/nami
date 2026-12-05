@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { TerminalVenue } from "./market-data.js";
 
 /**
@@ -48,6 +48,7 @@ export interface MarkedPosition extends PaperPosition {
 }
 
 const MAX_ORDER_USD = 10_000;
+const MAX_OPEN_POSITIONS = 100;
 
 /** For predictions the stored market price is the YES probability; a NO share costs 1 - YES. */
 export function unitPrice(side: PaperSide, marketPrice: number): number {
@@ -75,8 +76,9 @@ export class PaperBook {
 
   private save(): void {
     mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
-    const tmp = `${this.filePath}.tmp`;
+    const tmp = `${this.filePath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
     writeFileSync(tmp, JSON.stringify(this.state, null, 2) + "\n", { mode: 0o600 });
+    chmodSync(tmp, 0o600);
     renameSync(tmp, this.filePath);
   }
 
@@ -98,9 +100,16 @@ export class PaperBook {
     if (!Number.isFinite(sizeUsd) || sizeUsd <= 0) throw new Error("Order size must be greater than $0.");
     if (sizeUsd > MAX_ORDER_USD) throw new Error(`Practice orders are capped at $${MAX_ORDER_USD}.`);
     if (sizeUsd > this.state.cashUsd + 1e-9) throw new Error(`Not enough practice cash ($${this.state.cashUsd.toFixed(2)} left).`);
+    if (this.state.positions.length >= MAX_OPEN_POSITIONS) {
+      throw new Error(`Maximum ${MAX_OPEN_POSITIONS} open practice positions reached.`);
+    }
     if (input.venue === "base" && input.side !== "long") throw new Error("Base tokens can only be bought (long) in practice mode.");
     if (input.venue !== "base" && input.side === "long") throw new Error("Prediction markets take a YES or NO side.");
-    const entry = unitPrice(input.side, Number(input.marketPrice));
+    const rawMarketPrice = Number(input.marketPrice);
+    if (input.venue !== "base" && (!Number.isFinite(rawMarketPrice) || rawMarketPrice <= 0 || rawMarketPrice >= 1)) {
+      throw new Error("Prediction market probability must be strictly between 0 and 1.");
+    }
+    const entry = unitPrice(input.side, rawMarketPrice);
     if (!Number.isFinite(entry) || entry <= 0) throw new Error("No usable price for this market right now.");
     const pos: PaperPosition = {
       id: randomUUID(),

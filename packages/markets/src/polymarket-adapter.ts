@@ -71,9 +71,10 @@ export class PolymarketAdapter implements MarketAdapter<PolymarketAuditInput> {
   }
 
   async discover(query?: string, limit = 8): Promise<DiscoveredOpportunity[]> {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(Number.isFinite(limit) ? limit : 8)));
     const url = query?.trim()
-      ? `${GAMMA_BASE_URL}/public-search?q=${encodeURIComponent(query.trim())}&limit_per_type=${limit}&keep_closed_markets=0&events_status=active`
-      : `${GAMMA_BASE_URL}/events?active=true&closed=false&limit=${limit}&order=volume&ascending=false`;
+      ? `${GAMMA_BASE_URL}/public-search?q=${encodeURIComponent(query.trim())}&limit_per_type=${safeLimit}&keep_closed_markets=0&events_status=active`
+      : `${GAMMA_BASE_URL}/events?active=true&closed=false&limit=${safeLimit}&order=volume&ascending=false`;
     const response = await this.fetchImpl(url, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(8_000),
@@ -95,7 +96,7 @@ export class PolymarketAdapter implements MarketAdapter<PolymarketAuditInput> {
         id: String(rec.id ?? slug ?? idx),
         title,
         subject: title,
-        url: slug ? `https://polymarket.com/event/${slug}` : undefined,
+        url: slug ? `https://polymarket.com/event/${encodeURIComponent(slug)}` : undefined,
         metrics: { volume: rec.volume, active: rec.active, endDate: rec.endDate },
       };
     });

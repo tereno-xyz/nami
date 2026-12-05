@@ -3,6 +3,14 @@ import type { MarketAuditReport } from "@tereno/nami-markets";
 
 const USE_COLOR = !process.env.NO_COLOR && process.stdout.isTTY;
 
+/** Strips ANSI CSI/OSC escape sequences and C0/C1 control characters from untrusted external text. */
+export function stripTerminalControlChars(raw: string): string {
+  return String(raw ?? "")
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+    .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+}
+
 function paint(code: string, text: string): string {
   return USE_COLOR ? `\x1b[${code}m${text}\x1b[0m` : text;
 }
@@ -24,36 +32,37 @@ export function formatVerdictBadge(verdict: MarketAuditReport["overallVerdict"])
 }
 
 export function formatAuditReport(report: MarketAuditReport): string {
+  const clean = stripTerminalControlChars;
   const lines = [
-    `${style.vermilion("■")} ${style.bold("NAMI // PRE-ACTION AUDIT")} ${style.dim(`[${report.venue}]`)}`,
-    `  Subject:  ${report.subject}`,
+    `${style.vermilion("■")} ${style.bold("NAMI // PRE-ACTION AUDIT")} ${style.dim(`[${clean(report.venue)}]`)}`,
+    `  Subject:  ${clean(report.subject)}`,
     `  Verdict:  ${formatVerdictBadge(report.overallVerdict)}`,
     `  Cost:     $${report.totalPaidUsd.toFixed(4)} USDC`,
   ];
 
   if (report.reasonCodes.length > 0) {
-    lines.push(`  Reasons:  ${report.reasonCodes.join(", ")}`);
+    lines.push(`  Reasons:  ${report.reasonCodes.map(clean).join(", ")}`);
   }
 
   for (const check of report.checks) {
     const env = check.outcome.envelope;
     const tag = check.outcome.ok
-      ? `${env?.verdict.toUpperCase() ?? "OK"} · ${env?.cacheStatus ?? "unknown"} · $${check.outcome.paidUsd.toFixed(4)} (${check.outcome.rail})`
-      : `FAILED (${check.outcome.policyReasonCode ?? check.outcome.error ?? "error"})`;
-    lines.push(`  Check:    ${check.capabilityId} -> ${tag}`);
-    if (env?.summary) lines.push(`            ${env.summary}`);
+      ? `${clean(env?.verdict.toUpperCase() ?? "OK")} · ${clean(env?.cacheStatus ?? "unknown")} · $${check.outcome.paidUsd.toFixed(4)} (${clean(check.outcome.rail)})`
+      : `FAILED (${clean(check.outcome.policyReasonCode ?? check.outcome.error ?? "error")})`;
+    lines.push(`  Check:    ${clean(check.capabilityId)} -> ${tag}`);
+    if (env?.summary) lines.push(`            ${clean(env.summary)}`);
   }
 
   if (report.receiptUrls.length > 0) {
-    lines.push(`  Receipts: ${report.receiptUrls.join(" | ")}`);
+    lines.push(`  Receipts: ${report.receiptUrls.map(clean).join(" | ")}`);
   }
 
   if (report.eligibility) {
-    lines.push(`  Venue:    ${report.eligibility.reason}`);
+    lines.push(`  Venue:    ${clean(report.eligibility.reason)}`);
   }
 
   if (report.limitations.length > 0) {
-    lines.push(`  Limits:   ${report.limitations.slice(0, 3).join(" ; ")}`);
+    lines.push(`  Limits:   ${report.limitations.slice(0, 3).map(clean).join(" ; ")}`);
   }
 
   return lines.join("\n");

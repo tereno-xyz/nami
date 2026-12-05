@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 /**
  * Owner approval queue ("Needs you").
@@ -41,7 +41,9 @@ export class ApprovalQueue {
     if (existsSync(filePath)) {
       try {
         const raw = JSON.parse(readFileSync(filePath, "utf8")) as { items?: ApprovalRecord[] };
-        if (Array.isArray(raw.items)) this.items = raw.items;
+        if (Array.isArray(raw.items)) {
+          this.items = raw.items.filter((i) => i && typeof i.id === "string" && /^[0-9a-f-]{36}$/i.test(i.id));
+        }
       } catch {
         this.items = [];
       }
@@ -51,8 +53,9 @@ export class ApprovalQueue {
 
   private save(): void {
     mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
-    const tmp = `${this.filePath}.tmp`;
+    const tmp = `${this.filePath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
     writeFileSync(tmp, JSON.stringify({ version: 1, items: this.items.slice(0, KEEP) }, null, 2) + "\n", { mode: 0o600 });
+    chmodSync(tmp, 0o600);
     renameSync(tmp, this.filePath);
   }
 

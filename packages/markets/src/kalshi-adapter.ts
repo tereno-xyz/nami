@@ -58,9 +58,10 @@ export class KalshiAdapter implements MarketAdapter<KalshiAuditInput> {
   }
 
   async discover(_query?: string, limit = 10): Promise<DiscoveredOpportunity[]> {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(Number.isFinite(limit) ? limit : 10)));
     const urls = [
-      `${KALSHI_PRIMARY_API}/events?status=open&with_nested_markets=true&limit=${limit}`,
-      `${KALSHI_FALLBACK_API}/events?status=open&with_nested_markets=true&limit=${limit}`,
+      `${KALSHI_PRIMARY_API}/events?status=open&with_nested_markets=true&limit=${safeLimit}`,
+      `${KALSHI_FALLBACK_API}/events?status=open&with_nested_markets=true&limit=${safeLimit}`,
     ];
 
     let body: { events?: Array<Record<string, unknown>> } | null = null;

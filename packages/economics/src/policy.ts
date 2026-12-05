@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { EconomicLedger } from "./ledger.js";
 import type { ActionIntent, ChannelOrigin, EconomicConfig, PolicyDecision } from "./types.js";
@@ -10,14 +11,27 @@ const PUBLIC_ORIGINS = new Set<ChannelOrigin>([
   "farcaster_public",
 ]);
 
+const MAX_TRACKED_TURNS = 500;
+const MAX_TRACKED_COOLDOWNS = 2_000;
+
+interface ActiveReservation {
+  id: string;
+  kind: "paid_capability" | "llm_inference";
+  turnId: string;
+  amountUsd: number;
+  subjectKey?: string;
+}
+
 /**
  * Deterministic policy enforcement gate owned outside the LLM runtime.
  * Every paid Tereno call, metered LLM call, and financial execution intent must
- * pass `evaluate()` before any key or payment rail is invoked.
+ * pass `evaluate()` (or atomic `reserve()`) before any key or payment rail is invoked.
  */
 export class PolicyGuard {
   private readonly turnCallCounts = new Map<string, number>();
   private readonly subjectCooldownUntilMs = new Map<string, number>();
+  private readonly activeReservations = new Map<string, ActiveReservation>();
+  private readonly inFlightSubjects = new Set<string>();
 
   constructor(
     private readonly config: EconomicConfig,
@@ -26,7 +40,15 @@ export class PolicyGuard {
   ) {}
 
   isKillSwitchActive(): boolean {
-    return existsSync(this.config.killSwitchPath);
+    try {
+      lstatSync(this.config.killSwitchPath);
+      return true;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      if (code === "ENOENT") return false;
+      // Fail closed on unexpected filesystem/permission errors
+      return true;
+    }
   }
 
   engageKillSwitch(reason = "operator_halt"): void {
@@ -44,14 +66,123 @@ export class PolicyGuard {
     }
   }
 
+  private pruneMaps(): void {
+    const nowMs = this.now();
+    if (this.subjectCooldownUntilMs.size > MAX_TRACKED_COOLDOWNS) {
+      for (const [k, until] of this.subjectCooldownUntilMs) {
+        if (until <= nowMs) this.subjectCooldownUntilMs.delete(k);
+      }
+      while (this.subjectCooldownUntilMs.size > MAX_TRACKED_COOLDOWNS) {
+        const oldest = this.subjectCooldownUntilMs.keys().next().value;
+        if (oldest === undefined) break;
+        this.subjectCooldownUntilMs.delete(oldest);
+      }
+    }
+    while (this.turnCallCounts.size > MAX_TRACKED_TURNS) {
+      const oldest = this.turnCallCounts.keys().next().value;
+      if (oldest === undefined) break;
+      this.turnCallCounts.delete(oldest);
+    }
+  }
+
+  private pendingIntelUsd(): number {
+    let sum = 0;
+    for (const r of this.activeReservations.values()) {
+      if (r.kind === "paid_capability") sum += r.amountUsd;
+    }
+    return sum;
+  }
+
+  private pendingLlmUsd(): number {
+    let sum = 0;
+    for (const r of this.activeReservations.values()) {
+      if (r.kind === "llm_inference") sum += r.amountUsd;
+    }
+    return sum;
+  }
+
+  private pendingCallsForTurn(turnId: string): number {
+    let count = 0;
+    for (const r of this.activeReservations.values()) {
+      if (r.turnId === turnId) count += 1;
+    }
+    return count;
+  }
+
+  remainingDailyIntelBudgetUsd(): number {
+    const spent = this.ledger.intelSpentForDay() + this.pendingIntelUsd();
+    return Number(Math.max(0, this.config.dailyIntelBudgetUsd - spent).toFixed(6));
+  }
+
   markTurnCallExecuted(turnId: string): void {
     this.turnCallCounts.set(turnId, (this.turnCallCounts.get(turnId) ?? 0) + 1);
+    this.pruneMaps();
   }
 
   markSubjectAudited(capabilityId: string, subject: string, ttlSeconds: number): void {
-    if (ttlSeconds <= 0) return;
+    if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) return;
     const key = `${capabilityId}:${subject.trim().toLowerCase()}`;
     this.subjectCooldownUntilMs.set(key, this.now() + ttlSeconds * 1000);
+    this.pruneMaps();
+  }
+
+  /**
+   * Atomically evaluates and reserves budget + turn slot + subject in-flight lock
+   * synchronously before any async network/signing I/O to prevent TOCTOU races.
+   */
+  reserve(intent: ActionIntent): { decision: PolicyDecision; reservationId?: string } {
+    const decision = this.evaluate(intent);
+    if (!decision.allowed) {
+      return { decision };
+    }
+    if (intent.kind === "paid_capability") {
+      const id = randomUUID();
+      const subjectKey = `${intent.capabilityId}:${intent.subject.trim().toLowerCase()}`;
+      this.activeReservations.set(id, {
+        id,
+        kind: "paid_capability",
+        turnId: intent.turnId,
+        amountUsd: intent.quotedPriceUsd,
+        subjectKey: intent.quotedPriceUsd > 0 ? subjectKey : undefined,
+      });
+      if (intent.quotedPriceUsd > 0) {
+        this.inFlightSubjects.add(subjectKey);
+      }
+      return { decision, reservationId: id };
+    }
+    if (intent.kind === "llm_inference") {
+      const id = randomUUID();
+      this.activeReservations.set(id, {
+        id,
+        kind: "llm_inference",
+        turnId: intent.turnId,
+        amountUsd: intent.estimatedCostUsd,
+      });
+      return { decision, reservationId: id };
+    }
+    return { decision };
+  }
+
+  commitReservation(reservationId: string, ttlSeconds?: number): void {
+    const res = this.activeReservations.get(reservationId);
+    if (!res) return;
+    this.activeReservations.delete(reservationId);
+    if (res.subjectKey) {
+      this.inFlightSubjects.delete(res.subjectKey);
+      if (ttlSeconds && Number.isFinite(ttlSeconds) && ttlSeconds > 0) {
+        this.subjectCooldownUntilMs.set(res.subjectKey, this.now() + ttlSeconds * 1000);
+      }
+    }
+    this.markTurnCallExecuted(res.turnId);
+  }
+
+  releaseReservation(reservationId: string): void {
+    const res = this.activeReservations.get(reservationId);
+    if (!res) return;
+    this.activeReservations.delete(reservationId);
+    if (res.subjectKey) {
+      this.inFlightSubjects.delete(res.subjectKey);
+    }
   }
 
   evaluate(intent: ActionIntent): PolicyDecision {
@@ -79,7 +210,8 @@ export class PolicyGuard {
       };
     }
 
-    const callsInTurn = this.turnCallCounts.get(intent.turnId) ?? 0;
+    const callsInTurn =
+      (this.turnCallCounts.get(intent.turnId) ?? 0) + this.pendingCallsForTurn(intent.turnId);
     if (callsInTurn >= this.config.maxCallsPerTurn) {
       return {
         allowed: false,
@@ -98,6 +230,13 @@ export class PolicyGuard {
       }
 
       const subjectKey = `${intent.capabilityId}:${intent.subject.trim().toLowerCase()}`;
+      if (intent.quotedPriceUsd > 0 && this.inFlightSubjects.has(subjectKey)) {
+        return {
+          allowed: false,
+          reasonCode: "SUBJECT_COOLDOWN_ACTIVE",
+          reason: `Concurrent duplicate paid call for ${subjectKey} blocked while another call is in flight.`,
+        };
+      }
       const cooldownUntil = this.subjectCooldownUntilMs.get(subjectKey) ?? 0;
       if (cooldownUntil > this.now()) {
         const remainingSec = Math.ceil((cooldownUntil - this.now()) / 1000);
@@ -116,7 +255,14 @@ export class PolicyGuard {
         };
       }
 
-      const spentToday = this.ledger.intelSpentForDay();
+      const spentToday = this.ledger.intelSpentForDay() + this.pendingIntelUsd();
+      if (this.ledger.hasCorruption() && intent.quotedPriceUsd > 0) {
+        return {
+          allowed: false,
+          reasonCode: "DAILY_INTEL_BUDGET_EXCEEDED",
+          reason: "Fail-closed: ledger corruption detected; refusing paid intel spend until repaired.",
+        };
+      }
       if (spentToday + intent.quotedPriceUsd > this.config.dailyIntelBudgetUsd) {
         return {
           allowed: false,
@@ -136,7 +282,7 @@ export class PolicyGuard {
           reason: `Invalid estimated LLM cost: ${intent.estimatedCostUsd}`,
         };
       }
-      const llmSpentToday = this.ledger.llmSpentForDay();
+      const llmSpentToday = this.ledger.llmSpentForDay() + this.pendingLlmUsd();
       if (llmSpentToday + intent.estimatedCostUsd > this.config.dailyLlmBudgetUsd) {
         return {
           allowed: false,

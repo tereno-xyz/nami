@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -51,6 +52,21 @@ export function sanitizeKeyValue(spec: KeySpec, raw: unknown): string {
     }
     if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("Use an http or https address.");
     if (u.username || u.password) throw new Error("Do not put a username or password in the address.");
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (
+      host === "169.254.169.254" ||
+      host.startsWith("169.254.") ||
+      host === "metadata.google.internal" ||
+      host.startsWith("fe80:") ||
+      host === "0.0.0.0"
+    ) {
+      throw new Error("Blocked link-local or cloud metadata address.");
+    }
+    // For local Ollama, restrict plain http:// strictly to loopback
+    const isLoopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
+    if (u.protocol === "http:" && !isLoopback) {
+      throw new Error("Use https:// for remote endpoints (plain http:// is allowed only for localhost/127.0.0.1).");
+    }
     return u.origin;
   }
   if (spec.prefix && !value.startsWith(spec.prefix)) throw new Error(`This key should start with ${spec.prefix}`);
@@ -88,7 +104,7 @@ export async function testKey(
     case "openai":
       return attempt("https://api.openai.com/v1/models", { authorization: `Bearer ${value}` });
     case "gemini":
-      return attempt(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(value)}`, {});
+      return attempt("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { "x-goog-api-key": value });
     case "gaib":
       return attempt("https://api-token-kiosk.gaib.ai/v1/models", { authorization: `Bearer ${value}` });
     case "ollama":
@@ -121,7 +137,7 @@ export function writeEnvVar(homeDir: string, name: string, value: string | null)
   });
   while (kept.length && kept[kept.length - 1]!.trim() === "") kept.pop();
   if (value !== null) kept.push(`${name}=${value}`);
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
   writeFileSync(tmp, kept.join("\n") + "\n", { mode: 0o600 });
   chmodSync(tmp, 0o600);
   renameSync(tmp, file);
@@ -133,9 +149,19 @@ export function keyStatus(env: Record<string, string | undefined>): Record<KeyKi
   const out = {} as Record<KeyKind, { configured: boolean; last4: string | null; label: string }>;
   for (const spec of Object.values(KEY_SPECS)) {
     const v = env[spec.envName]?.trim();
+    let display: string | null = null;
+    if (spec.isUrl && v) {
+      try {
+        display = new URL(v).origin;
+      } catch {
+        display = "[configured]";
+      }
+    } else {
+      display = last4(v);
+    }
     out[spec.kind] = {
       configured: Boolean(v),
-      last4: spec.isUrl ? (v ? v : null) : last4(v),
+      last4: display,
       label: spec.label,
     };
   }

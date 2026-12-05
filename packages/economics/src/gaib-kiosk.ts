@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { PolicyGuard } from "./policy.js";
 import type { SignerHandle } from "./types.js";
 
 /**
@@ -10,6 +11,8 @@ import type { SignerHandle } from "./types.js";
  */
 export const GAIB_TOKEN_KIOSK_BASE_URL = "https://api-token-kiosk.gaib.ai/v1";
 export const GAIB_DEFAULT_FAST_MODEL = "llama-3.1-8b-instruct";
+const ALLOWED_GAIB_HOSTS = new Set(["api-token-kiosk.gaib.ai"]);
+const SIWE_EXPIRATION_MS = 5 * 60 * 1000;
 
 export interface GaibModelRate {
   inputPerMillionUsd: number;
@@ -41,14 +44,23 @@ export function buildGaibSiweMessage(params: {
   chainId?: number;
   nonce?: string;
   issuedAt?: string;
+  expirationTime?: string;
   domain?: string;
   uri?: string;
-}): { message: string; nonce: string; issuedAt: string } {
-  const domain = params.domain ?? "api-token-kiosk.gaib.ai";
+}): { message: string; nonce: string; issuedAt: string; expirationTime: string } {
   const uri = params.uri ?? `${GAIB_TOKEN_KIOSK_BASE_URL}/auth/keys`;
+  let derivedDomain = "api-token-kiosk.gaib.ai";
+  try {
+    derivedDomain = new URL(uri).host;
+  } catch {
+    // keep default
+  }
+  const domain = params.domain ?? derivedDomain;
   const chainId = params.chainId ?? 8453;
   const nonce = params.nonce ?? randomBytes(12).toString("hex");
   const issuedAt = params.issuedAt ?? new Date().toISOString();
+  const expirationTime =
+    params.expirationTime ?? new Date(Date.parse(issuedAt) + SIWE_EXPIRATION_MS).toISOString();
 
   const message = [
     `${domain} wants you to sign in with your Ethereum account:`,
@@ -61,9 +73,10 @@ export function buildGaibSiweMessage(params: {
     `Chain ID: ${chainId}`,
     `Nonce: ${nonce}`,
     `Issued At: ${issuedAt}`,
+    `Expiration Time: ${expirationTime}`,
   ].join("\n");
 
-  return { message, nonce, issuedAt };
+  return { message, nonce, issuedAt, expirationTime };
 }
 
 /**
@@ -74,12 +87,31 @@ export async function mintGaibApiKeyDirect(params: {
   signer: SignerHandle;
   chainId?: number;
   baseUrl?: string;
+  allowCustomHost?: boolean;
+  policyGuard?: PolicyGuard;
   fetchImpl?: typeof fetch;
 }): Promise<{ apiKey: string; baseUrl: string }> {
-  const baseUrl = (params.baseUrl ?? GAIB_TOKEN_KIOSK_BASE_URL).replace(/\/+$/, "");
+  if (params.policyGuard?.isKillSwitchActive()) {
+    throw new Error("Refusing GAIB Token Kiosk SIWE signing while Kill Switch is active");
+  }
+  const rawBaseUrl = (params.baseUrl ?? GAIB_TOKEN_KIOSK_BASE_URL).replace(/\/+$/, "");
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(rawBaseUrl);
+  } catch {
+    throw new Error("Invalid GAIB Token Kiosk baseUrl");
+  }
+  if (parsedUrl.protocol !== "https:") {
+    throw new Error("GAIB Token Kiosk baseUrl must use https://");
+  }
+  if (!params.allowCustomHost && !ALLOWED_GAIB_HOSTS.has(parsedUrl.hostname.toLowerCase())) {
+    throw new Error(`GAIB Token Kiosk host "${parsedUrl.hostname}" is not in the allowed host list`);
+  }
+  const baseUrl = parsedUrl.toString().replace(/\/+$/, "");
   const { message } = buildGaibSiweMessage({
     address: params.signer.address,
     chainId: params.chainId ?? 8453,
+    domain: parsedUrl.host,
     uri: `${baseUrl}/auth/keys`,
   });
   const signature = await params.signer.signMessage(message);
@@ -89,6 +121,8 @@ export async function mintGaibApiKeyDirect(params: {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ message, signature }),
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {

@@ -53,8 +53,11 @@ export interface WatchDaemonOptions {
  * discoveries (new Base launches, verdict state transitions, newly opened quests,
  * or verified quest solves) and respects PolicyGuard kill-switch on every cycle.
  */
+const MAX_SEEN_ENTRIES = 5_000;
+
 export class NamiWatchDaemon {
   private timer: ReturnType<typeof setInterval> | null = null;
+  private tickInFlight = false;
   private intervalMs: number;
   private autoSolveQuests: boolean;
   private paused = false;
@@ -67,6 +70,22 @@ export class NamiWatchDaemon {
   private tickCount = 0;
   private lastTickAt: string | null = null;
   private lastKillSwitchHalted = false;
+
+  private capMap<K, V>(map: Map<K, V>): void {
+    while (map.size > MAX_SEEN_ENTRIES) {
+      const oldest = map.keys().next().value;
+      if (oldest === undefined) break;
+      map.delete(oldest);
+    }
+  }
+
+  private capSet<T>(set: Set<T>): void {
+    while (set.size > MAX_SEEN_ENTRIES) {
+      const oldest = set.values().next().value;
+      if (oldest === undefined) break;
+      set.delete(oldest);
+    }
+  }
 
   constructor(private readonly options: WatchDaemonOptions) {
     this.intervalMs = Math.max(5_000, options.intervalMs ?? 60_000);
@@ -124,122 +143,139 @@ export class NamiWatchDaemon {
   }
 
   async runTick(): Promise<WatchEvent[]> {
-    this.tickCount += 1;
-    this.lastTickAt = new Date().toISOString();
-    const tickEvents: WatchEvent[] = [];
-    const push = (ev: WatchEvent) => {
-      this.emit(ev);
-      tickEvents.push(ev);
-    };
-
-    if (this.options.policyGuard.isKillSwitchActive()) {
-      if (!this.lastKillSwitchHalted) {
-        this.lastKillSwitchHalted = true;
-        push({
-          at: this.lastTickAt,
-          kind: "kill_switch_halt",
-          severity: "alert",
-          summary: "Watch paused: Kill Switch is ACTIVE.",
-        });
-      }
-      return tickEvents;
+    if (this.tickInFlight) {
+      return [];
     }
-    this.lastKillSwitchHalted = false;
-
-    if (this.paused) {
-      return tickEvents;
-    }
-
-    // 1. Free Base launches feed (/api/v1/launches — $0 LLM, $0 USDC)
+    this.tickInFlight = true;
     try {
-      const launches = await this.options.baseAdapter.discover(undefined, 12);
-      this.latestLaunches = launches;
-      for (const launch of launches) {
-        const verdict = launch.verdict ?? "unknown";
-        const prevVerdict = this.launchVerdicts.get(launch.id);
-        if (prevVerdict === undefined) {
-          this.launchVerdicts.set(launch.id, verdict);
+      this.tickCount += 1;
+      this.lastTickAt = new Date().toISOString();
+      const tickEvents: WatchEvent[] = [];
+      const push = (ev: WatchEvent) => {
+        this.emit(ev);
+        tickEvents.push(ev);
+      };
+
+      if (this.options.policyGuard.isKillSwitchActive()) {
+        if (!this.lastKillSwitchHalted) {
+          this.lastKillSwitchHalted = true;
           push({
-            at: new Date().toISOString(),
-            kind: "launch_observed",
-            severity: verdict === "block" ? "alert" : verdict === "review" ? "warn" : "info",
-            summary: `New Base launch ${launch.title} · verdict=${verdict.toUpperCase()}`,
-            subject: launch.subject,
-            verdict,
-            actionHint: launch.subject ? `investigate:base:${launch.subject}` : undefined,
-          });
-        } else if (prevVerdict !== verdict) {
-          this.launchVerdicts.set(launch.id, verdict);
-          push({
-            at: new Date().toISOString(),
-            kind: "launch_verdict_changed",
-            severity: verdict === "block" ? "alert" : "warn",
-            summary: `State change on ${launch.title}: ${prevVerdict.toUpperCase()} -> ${verdict.toUpperCase()}`,
-            subject: launch.subject,
-            verdict,
-            actionHint: launch.subject ? `investigate:base:${launch.subject}` : undefined,
+            at: this.lastTickAt,
+            kind: "kill_switch_halt",
+            severity: "alert",
+            summary: "Watch paused: Kill Switch is ACTIVE.",
           });
         }
+        return tickEvents;
       }
-    } catch (err) {
-      push({
-        at: new Date().toISOString(),
-        kind: "tick_error",
-        severity: "warn",
-        summary: `Launches poll failed: ${err instanceof Error ? err.message : String(err)}`,
-      });
-    }
+      this.lastKillSwitchHalted = false;
 
-    // 2. Open Γρίφος quests (deduplicated by questId — never repeats identical polling noise)
-    try {
-      const quests = await this.options.questWorker.listOpenQuests();
-      this.latestQuests = quests;
-      const newlyDiscovered = quests.filter((q) => !this.seenQuestIds.has(q.questId));
-      for (const q of newlyDiscovered) {
-        this.seenQuestIds.add(q.questId);
+      if (this.paused) {
+        return tickEvents;
+      }
+
+      // 1. Free Base launches feed (/api/v1/launches — $0 LLM, $0 USDC)
+      try {
+        const launches = await this.options.baseAdapter.discover(undefined, 12);
+        this.latestLaunches = launches;
+        for (const launch of launches) {
+          const verdict = launch.verdict ?? "unknown";
+          const prevVerdict = this.launchVerdicts.get(launch.id);
+          if (prevVerdict === undefined) {
+            this.launchVerdicts.set(launch.id, verdict);
+            this.capMap(this.launchVerdicts);
+            push({
+              at: new Date().toISOString(),
+              kind: "launch_observed",
+              severity: verdict === "block" ? "alert" : verdict === "review" ? "warn" : "info",
+              summary: `New Base launch ${launch.title} · verdict=${verdict.toUpperCase()}`,
+              subject: launch.subject,
+              verdict,
+              actionHint: launch.subject ? `investigate:base:${launch.subject}` : undefined,
+            });
+          } else if (prevVerdict !== verdict) {
+            this.launchVerdicts.set(launch.id, verdict);
+            push({
+              at: new Date().toISOString(),
+              kind: "launch_verdict_changed",
+              severity: verdict === "block" ? "alert" : "warn",
+              summary: `State change on ${launch.title}: ${prevVerdict.toUpperCase()} -> ${verdict.toUpperCase()}`,
+              subject: launch.subject,
+              verdict,
+              actionHint: launch.subject ? `investigate:base:${launch.subject}` : undefined,
+            });
+          }
+        }
+      } catch (err) {
         push({
           at: new Date().toISOString(),
-          kind: "quest_discovered",
-          severity: "info",
-          summary: `New Γρίφος quest [${q.type}]: ${q.title}`,
-          subject: q.target,
-          actionHint: `work:quest:${q.questId}`,
+          kind: "tick_error",
+          severity: "warn",
+          summary: `Launches poll failed: ${err instanceof Error ? err.message : String(err)}`,
         });
       }
 
-      const solvable = quests.filter(
-        (q) =>
-          q.type === "contract_investigation" &&
-          /^0x[a-fA-F0-9]{40}$/.test(q.target) &&
-          !this.attemptedQuestIds.has(q.questId),
-      );
+      // 2. Open Γρίφος quests (deduplicated by questId — never repeats identical polling noise)
+      try {
+        const quests = await this.options.questWorker.listOpenQuests();
+        this.latestQuests = quests;
+        const newlyDiscovered = quests.filter((q) => !this.seenQuestIds.has(q.questId));
+        for (const q of newlyDiscovered) {
+          this.seenQuestIds.add(q.questId);
+          this.capSet(this.seenQuestIds);
+          push({
+            at: new Date().toISOString(),
+            kind: "quest_discovered",
+            severity: "info",
+            summary: `New Γρίφος quest [${q.type}]: ${q.title}`,
+            subject: q.target,
+            actionHint: `work:quest:${q.questId}`,
+          });
+        }
 
-      if (this.autoSolveQuests && solvable.length > 0 && (this.options.canAutoSolve?.() ?? true)) {
-        const nextQuest = solvable[0]!;
-        const solved = await this.options.questWorker.solveContractQuest({
-          questId: nextQuest.questId,
-          dryRun: false,
-        });
-        this.attemptedQuestIds.add(nextQuest.questId);
+        const solvable = quests.filter(
+          (q) =>
+            q.type === "contract_investigation" &&
+            /^0x[a-fA-F0-9]{40}$/.test(q.target) &&
+            !this.attemptedQuestIds.has(q.questId),
+        );
+
+        if (
+          this.autoSolveQuests &&
+          solvable.length > 0 &&
+          !this.options.policyGuard.isKillSwitchActive() &&
+          (this.options.canAutoSolve?.() ?? true)
+        ) {
+          const nextQuest = solvable[0]!;
+          // Mark attempted BEFORE solving to prevent infinite failing signing loops
+          this.attemptedQuestIds.add(nextQuest.questId);
+          this.capSet(this.attemptedQuestIds);
+          const solved = await this.options.questWorker.solveContractQuest({
+            questId: nextQuest.questId,
+            dryRun: false,
+          });
+          push({
+            at: new Date().toISOString(),
+            kind: "quest_solved",
+            severity: "info",
+            summary: `Verified quest ${solved.questId} via byo_compute (+$${solved.creditEarnedUsd.toFixed(4)} credit).`,
+            subject: solved.target,
+            verdict: solved.localInspection.verdict,
+          });
+        }
+      } catch (err) {
         push({
           at: new Date().toISOString(),
-          kind: "quest_solved",
-          severity: "info",
-          summary: `Verified quest ${solved.questId} via byo_compute (+$${solved.creditEarnedUsd.toFixed(4)} credit).`,
-          subject: solved.target,
-          verdict: solved.localInspection.verdict,
+          kind: "tick_error",
+          severity: "warn",
+          summary: `Quest poll failed: ${err instanceof Error ? err.message : String(err)}`,
         });
       }
-    } catch (err) {
-      push({
-        at: new Date().toISOString(),
-        kind: "tick_error",
-        severity: "warn",
-        summary: `Quest poll failed: ${err instanceof Error ? err.message : String(err)}`,
-      });
-    }
 
-    return tickEvents;
+      return tickEvents;
+    } finally {
+      this.tickInFlight = false;
+    }
   }
 
   start(): void {

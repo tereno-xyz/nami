@@ -1,13 +1,24 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NamiChatSession } from "@tereno/nami-core";
 import {
   createEncryptedKeystore,
   readKeystoreAddress,
   unlockEncryptedKeystore,
+  validateEndpointUrl,
   HARD_MAX_CALL_USD,
   HARD_MAX_DAILY_INTEL_USD,
   HARD_MAX_DAILY_LLM_USD,
@@ -105,6 +116,8 @@ export interface RunningDashboard {
   server: Server;
   url: string;
   port: number;
+  localToken: string;
+  localTokenPath: string;
   companionWsUrl: string;
   companionTokenPath: string;
   broadcastCompanionEvent(event: CompanionEvent): void;
@@ -174,6 +187,59 @@ function isTrustedLocalRequest(req: IncomingMessage, hosted?: HostedMode | null)
   return true;
 }
 
+const LOCAL_SESSION_COOKIE = "nami_local_sid";
+
+function safeTokenEq(a: string, b: string): boolean {
+  const x = createHash("sha256").update(a, "utf8").digest();
+  const y = createHash("sha256").update(b, "utf8").digest();
+  return timingSafeEqual(x, y);
+}
+
+function readCookieValue(header: string | undefined, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    if (part.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function hasValidLocalSession(req: IncomingMessage, expectedToken: string): boolean {
+  const cookieVal = readCookieValue(req.headers.cookie, LOCAL_SESSION_COOKIE);
+  if (cookieVal && safeTokenEq(cookieVal, expectedToken)) return true;
+  const auth = req.headers.authorization;
+  if (typeof auth === "string") {
+    const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+    if (m && safeTokenEq(m[1]!.trim(), expectedToken)) return true;
+  }
+  return false;
+}
+
+function redactRpcUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    const hasExtra = (u.pathname && u.pathname !== "/") || Boolean(u.search);
+    return `${u.protocol}//${u.host}${hasExtra ? "/…" : ""}`;
+  } catch {
+    return "[redacted]";
+  }
+}
+
+function atomicWritePrivateJson(target: string, data: unknown): void {
+  mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+  const tmp = `${target}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode: 0o600 });
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, target);
+}
+
 function setSecurityHeaders(res: ServerResponse): void {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -185,23 +251,52 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolveBody, rejectBody) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    req.on("data", (chunk: Buffer) => {
+    let settled = false;
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      rejectBody(err);
+    };
+    const onData = (chunk: Buffer) => {
+      if (settled) return;
       size += chunk.length;
       if (size > 8192) {
-        rejectBody(new Error("Payload too large"));
+        req.removeListener("data", onData);
+        req.removeListener("end", onEnd);
+        req.pause();
+        req.destroy();
+        fail(new Error("Payload too large"));
         return;
       }
       chunks.push(chunk);
-    });
-    req.on("end", () => {
+    };
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
       try {
         const text = Buffer.concat(chunks).toString("utf8").trim();
-        resolveBody(text ? (JSON.parse(text) as Record<string, unknown>) : {});
+        if (!text) {
+          resolveBody({});
+          return;
+        }
+        const ct = String(req.headers["content-type"] ?? "").toLowerCase();
+        if (!ct.includes("application/json")) {
+          rejectBody(new Error("Content-Type must be application/json"));
+          return;
+        }
+        const parsed = JSON.parse(text) as unknown;
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          rejectBody(new Error("JSON body must be an object"));
+          return;
+        }
+        resolveBody(parsed as Record<string, unknown>);
       } catch (err) {
-        rejectBody(err);
+        rejectBody(err instanceof Error ? err : new Error(String(err)));
       }
-    });
-    req.on("error", rejectBody);
+    };
+    req.on("data", onData);
+    req.on("end", onEnd);
+    req.on("error", (err) => fail(err instanceof Error ? err : new Error(String(err))));
   });
 }
 
@@ -262,6 +357,12 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const emitCompanion = (ev: CompanionEvent) => companion?.broadcast(ev);
 
   const homeDir = options.config.homeDir;
+  const localToken = randomBytes(32).toString("hex");
+  mkdirSync(homeDir, { recursive: true, mode: 0o700 });
+  const localTokenPath = join(homeDir, "dashboard.token");
+  writeFileSync(localTokenPath, localToken + "\n", { mode: 0o600 });
+  chmodSync(localTokenPath, 0o600);
+  const unlockFailures: number[] = [];
   const brandRoot = resolve(options.brandDir ?? defaultBrandDir());
   const marketData = options.marketData ?? new MarketDataClient();
   const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
@@ -312,21 +413,28 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
 
   function persistSavedConfig(patch: Record<string, unknown>): void {
     const cfgPath = join(homeDir, "config.json");
-    const existing = existsSync(cfgPath)
-      ? (JSON.parse(readFileSync(cfgPath, "utf8")) as Record<string, unknown>)
-      : {
-          version: 1,
-          createdAt: new Date().toISOString(),
-          terenoApiUrl: options.config.terenoApiUrl,
-          network: options.config.network,
-          baseRpcUrl: options.config.baseRpcUrl,
-          maxPriceUsd: options.config.maxPriceUsd,
-          dailyIntelBudgetUsd: options.config.dailyIntelBudgetUsd,
-          dailyLlmBudgetUsd: options.config.dailyLlmBudgetUsd,
-          llmProvider: "none",
-        };
-    mkdirSync(homeDir, { recursive: true, mode: 0o700 });
-    writeFileSync(cfgPath, JSON.stringify({ ...existing, ...patch }, null, 2) + "\n", { mode: 0o600 });
+    let existing: Record<string, unknown> = {
+      version: 1,
+      createdAt: new Date().toISOString(),
+      terenoApiUrl: options.config.terenoApiUrl,
+      network: options.config.network,
+      baseRpcUrl: options.config.baseRpcUrl,
+      maxPriceUsd: options.config.maxPriceUsd,
+      dailyIntelBudgetUsd: options.config.dailyIntelBudgetUsd,
+      dailyLlmBudgetUsd: options.config.dailyLlmBudgetUsd,
+      llmProvider: "none",
+    };
+    if (existsSync(cfgPath)) {
+      try {
+        const parsed = JSON.parse(readFileSync(cfgPath, "utf8")) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          existing = parsed as Record<string, unknown>;
+        }
+      } catch {
+        // overwrite corrupt config cleanly
+      }
+    }
+    atomicWritePrivateJson(cfgPath, { ...existing, ...patch });
   }
 
   function consentStatus(): { accepted: boolean; version: string; acceptedAt: string | null } {
@@ -397,14 +505,19 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       };
     },
     checkConsent: () => consentStatus(),
-    requestPaidCheckApproval: ({ address, baseMode }) => {
-      const body = { market: "base", rail: "paid", address, baseMode };
+    requestPaidCheckApproval: ({ address, baseMode, market, question, ticker }) => {
+      const targetMarket = market ?? "base";
+      const body: Record<string, unknown> =
+        targetMarket === "base"
+          ? { market: "base", rail: "paid", address, baseMode }
+          : { market: targetMarket, rail: "paid", question: question ?? address, ...(ticker ? { ticker } : {}) };
       if (canAutoApprovePaidCheck(body)) return null;
+      const ceiling = Math.min(options.config.maxPriceUsd * 3, estimateCheckCeilingUsd(body));
       const rec = requestApproval({
         kind: "paid_check",
         title: `Paid check · ${describeInvestigation(body)}`,
-        detail: `Requested via chat. Spends up to $${options.config.maxPriceUsd.toFixed(2)} USDC on Base (x402 or prepaid key). Shared results cost less. Checks are automated and can be wrong.`,
-        amountUsd: options.config.maxPriceUsd,
+        detail: `Requested via chat. Spends up to $${ceiling.toFixed(2)} USDC (${targetMarket}, x402 or prepaid key). Shared results cost less. Checks are automated and can be wrong.`,
+        amountUsd: ceiling,
         payload: body,
       });
       return { id: rec.id, title: rec.title, amountUsd: rec.amountUsd };
@@ -577,16 +690,57 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     }
   }
 
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => {
+    void handleHttpRequest(req, res).catch((err) => {
+      if (!res.headersSent) {
+        sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : "Internal server error" });
+      } else {
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
+      }
+    });
+  });
+
+  async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     setSecurityHeaders(res);
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (url.pathname.startsWith("/api/") && !isTrustedLocalRequest(req, options.hosted)) {
-      sendJson(res, 403, { ok: false, error: "Requests to NAMI must come from the local dashboard." });
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", "http://127.0.0.1");
+    } catch {
+      sendJson(res, 400, { ok: false, error: "Malformed request URL." });
       return;
     }
 
+    // In hosted mode, EVERY route (including static HTML/assets) must come through the authenticated gateway.
+    if (options.hosted && !isHostedProxyRequest(req, options.hosted)) {
+      sendJson(res, 403, { ok: false, error: "Requests to NAMI must come from the authenticated gateway." });
+      return;
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      if (!isTrustedLocalRequest(req, options.hosted)) {
+        sendJson(res, 403, { ok: false, error: "Requests to NAMI must come from the local dashboard." });
+        return;
+      }
+      if (!options.hosted && !hasValidLocalSession(req, localToken)) {
+        sendJson(res, 401, { ok: false, error: "Local dashboard session authentication required." });
+        return;
+      }
+    }
+
     if (req.method === "GET" && url.pathname === "/") {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      const htmlHeaders: Record<string, string> = {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy":
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      };
+      if (!options.hosted) {
+        htmlHeaders["set-cookie"] = `${LOCAL_SESSION_COOKIE}=${localToken}; Path=/; HttpOnly; SameSite=Strict`;
+      }
+      res.writeHead(200, htmlHeaders);
       res.end(renderAgentDashboardHtml());
       return;
     }
@@ -602,10 +756,16 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
-    // Serve declarative Open Character Format (.nami) assets safely (read-only, zero path traversal)
+    // Serve declarative Open Character Format (.nami) assets safely (read-only, zero path traversal / symlink escape)
     if (req.method === "GET" && url.pathname.startsWith("/character/")) {
-      const rel = decodeURIComponent(url.pathname.slice("/character/".length));
-      if (!rel || rel.includes("..") || rel.includes("\\") || rel.startsWith("/")) {
+      let rel: string;
+      try {
+        rel = decodeURIComponent(url.pathname.slice("/character/".length));
+      } catch {
+        sendJson(res, 400, { error: "Malformed character asset path." });
+        return;
+      }
+      if (!rel || rel.includes("..") || rel.includes("\\") || rel.startsWith("/") || rel.includes("\0")) {
         sendJson(res, 400, { error: "Invalid character asset path." });
         return;
       }
@@ -615,7 +775,26 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         return;
       }
       const target = resolve(characterRoot, rel);
-      if (!target.startsWith(characterRoot + "/") || !existsSync(target)) {
+      if (!target.startsWith(characterRoot + sep) || !existsSync(target)) {
+        res.writeHead(404);
+        res.end("Character asset not found");
+        return;
+      }
+      try {
+        const st = lstatSync(target);
+        if (!st.isFile() || st.isSymbolicLink() || st.size > 10 * 1024 * 1024) {
+          res.writeHead(403);
+          res.end("Forbidden character asset");
+          return;
+        }
+        const realRoot = realpathSync(characterRoot);
+        const realTarget = realpathSync(target);
+        if (!realTarget.startsWith(realRoot + sep)) {
+          res.writeHead(403);
+          res.end("Forbidden character asset");
+          return;
+        }
+      } catch {
         res.writeHead(404);
         res.end("Character asset not found");
         return;
@@ -633,7 +812,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     }
 
     if (req.method === "GET" && url.pathname === "/api/companion-session") {
-      // Strictly localhost same-origin bootstrap for the embedded companion rig in the dashboard
+      // Strictly same-origin authenticated bootstrap for the embedded companion rig in the dashboard
       if (
         req.headers.origin &&
         !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.origin) &&
@@ -666,8 +845,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       sendJson(res, 200, {
         version: NAMI_CLIENT_VERSION,
         network: options.config.network,
-        baseRpcUrl: options.config.baseRpcUrl,
-        killSwitchPath: options.config.killSwitchPath,
+        baseRpcUrl: redactRpcUrl(options.config.baseRpcUrl),
+        killSwitchPath: options.hosted ? null : options.config.killSwitchPath,
         intelWalletAddress: options.config.intelWalletAddress ?? null,
         prepaidKeyConfigured: options.config.prepaidTokenConfigured,
         caps: {
@@ -800,11 +979,12 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
             sendJson(res, out.status, { ...out.payload, autoApproved: true });
             return;
           }
+          const ceiling = estimateCheckCeilingUsd(body);
           const approval = requestApproval({
             kind: "paid_check",
             title: `Paid check · ${describeInvestigation(body)}`,
-            detail: `Spends up to $${options.config.maxPriceUsd.toFixed(2)} USDC on Base (x402 or prepaid key). Shared results cost less. Checks are automated and can be wrong.`,
-            amountUsd: options.config.maxPriceUsd,
+            detail: `Spends up to $${ceiling.toFixed(2)} USDC (x402 or prepaid key). Shared results cost less. Checks are automated and can be wrong.`,
+            amountUsd: ceiling,
             payload: body,
           });
           sendJson(res, 202, { ok: true, pending: true, approval });
@@ -1057,11 +1237,20 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const maxPriceUsd = Number(body.maxPriceUsd);
         const dailyIntelBudgetUsd = Number(body.dailyIntelBudgetUsd);
         const dailyLlmBudgetUsd = Number(body.dailyLlmBudgetUsd);
-        const baseRpcUrl = typeof body.baseRpcUrl === "string" ? body.baseRpcUrl.trim() : options.config.baseRpcUrl;
+        const rawBaseRpcUrl = typeof body.baseRpcUrl === "string" ? body.baseRpcUrl.trim() : options.config.baseRpcUrl;
+        const baseRpcUrl = validateEndpointUrl(rawBaseRpcUrl, "baseRpcUrl");
+        if (options.hosted && /^http:\/\//i.test(baseRpcUrl)) {
+          sendJson(res, 400, { ok: false, error: "Hosted mode requires an https:// Base RPC URL." });
+          return;
+        }
         const llmProvider = String(body.llmProvider ?? "none");
 
         if (!["none", "ollama", "gaib-kiosk", "openai", "anthropic", "gemini"].includes(llmProvider)) {
           sendJson(res, 400, { ok: false, error: "Unsupported llmProvider." });
+          return;
+        }
+        if (options.hosted && llmProvider === "ollama") {
+          sendJson(res, 403, { ok: false, error: "Local Ollama provider is disabled in hosted mode." });
           return;
         }
         if (!Number.isFinite(maxPriceUsd) || maxPriceUsd <= 0 || maxPriceUsd > HARD_MAX_CALL_USD) {
@@ -1078,12 +1267,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         }
 
         const cfgPath = join(options.config.homeDir, "config.json");
-        const existing = existsSync(cfgPath)
-          ? (JSON.parse(readFileSync(cfgPath, "utf8")) as Record<string, unknown>)
-          : { version: 1, createdAt: new Date().toISOString() };
-
-        const nextConfig = {
-          ...existing,
+        persistSavedConfig({
           llmProvider,
           terenoApiUrl: options.config.terenoApiUrl,
           network: options.config.network,
@@ -1091,9 +1275,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           maxPriceUsd,
           dailyIntelBudgetUsd,
           dailyLlmBudgetUsd,
-        };
-        mkdirSync(options.config.homeDir, { recursive: true, mode: 0o700 });
-        writeFileSync(cfgPath, JSON.stringify(nextConfig, null, 2) + "\n", { mode: 0o600 });
+        });
 
         // Update live in-memory caps immediately (still strictly within hard ceilings)
         options.config.maxPriceUsd = maxPriceUsd;
@@ -1103,7 +1285,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         autonomy.autoApproveChecksUpToUsd = Math.min(autonomy.autoApproveChecksUpToUsd, maxPriceUsd);
         options.chatSession?.reconfigure({ provider: llmProvider as never });
 
-        sendJson(res, 200, { ok: true, path: cfgPath, brain: brainView(), autonomy: autonomyView() });
+        sendJson(res, 200, { ok: true, path: options.hosted ? null : cfgPath, brain: brainView(), autonomy: autonomyView() });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
@@ -1162,6 +1344,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       try {
         const body = await readJsonBody(req);
         if (!isKeyKind(body.kind)) throw new Error("Unknown key type.");
+        if (options.hosted && body.kind === "ollama") {
+          sendJson(res, 403, { ok: false, error: "Custom Ollama endpoints are disabled in hosted mode." });
+          return;
+        }
         const spec = KEY_SPECS[body.kind];
         const value = sanitizeKeyValue(spec, body.value);
         const test = await testKey(spec, value, keyFetch, {
@@ -1250,9 +1436,17 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const body = await readJsonBody(req);
         const passphrase = typeof body.passphrase === "string" ? body.passphrase : "";
         const creating = url.pathname.endsWith("/create");
+        if (!creating) {
+          const cutoff = Date.now() - 5 * 60_000;
+          while (unlockFailures.length > 0 && unlockFailures[0]! < cutoff) unlockFailures.shift();
+          if (unlockFailures.length >= 5) {
+            sendJson(res, 429, { ok: false, error: "Too many failed unlock attempts. Wait a few minutes." });
+            return;
+          }
+        }
         if (creating) {
           if (existsSync(keystoreFile)) throw new Error("A work wallet already exists. Unlock it with its password.");
-          if (passphrase.length < 12) throw new Error("Use a password with at least 12 characters.");
+          if (passphrase.trim().length < 12) throw new Error("Use a password with at least 12 characters.");
           createEncryptedKeystore({ filePath: keystoreFile, passphrase, role: "intel" });
         } else if (!existsSync(keystoreFile)) {
           throw new Error("There is no work wallet yet.");
@@ -1261,8 +1455,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         try {
           signer = unlockEncryptedKeystore({ filePath: keystoreFile, passphrase, expectedRole: "intel" });
         } catch {
+          if (!creating) unlockFailures.push(Date.now());
           throw new Error("Wrong password.");
         }
+        unlockFailures.length = 0;
         options.bridge.attachIntelSigner(signer);
         options.config.intelWalletAddress = signer.address;
         persistSavedConfig({ intelWalletAddress: signer.address, intelKeystorePath: keystoreFile });
@@ -1387,6 +1583,9 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         if (!options.config.dryRun && options.config.executionEnabled) {
           throw new Error("Live order execution is not available in this version. Practice mode only.");
         }
+        const price = Number(body.price);
+        if (!Number.isFinite(price) || price <= 0) throw new Error("price must be a positive finite number.");
+        if (venue !== "base" && price >= 1) throw new Error("Prediction price must be between 0 and 1.");
         const title = String(body.title ?? body.marketId ?? "").slice(0, 160);
         const approval = requestApproval({
           kind: "paper_order",
@@ -1400,7 +1599,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
             title,
             side,
             sizeUsd,
-            price: Number(body.price),
+            price,
             checkVerdict: typeof body.checkVerdict === "string" ? body.checkVerdict : null,
           },
         });
@@ -1434,7 +1633,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     }
 
     sendJson(res, 404, { error: "Not found" });
-  });
+  }
+
+  server.headersTimeout = 30_000;
+  server.requestTimeout = 60_000;
 
   await new Promise<void>((resolveListen, rejectListen) => {
     server.once("error", rejectListen);
@@ -1447,6 +1649,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     server,
     port: addr.port,
     url: `http://127.0.0.1:${addr.port}`,
+    localToken,
+    localTokenPath,
     companionWsUrl: companion.wsUrl,
     companionTokenPath: companion.tokenPath,
     broadcastCompanionEvent: (ev) => companion?.broadcast(ev),

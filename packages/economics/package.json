@@ -1,6 +1,6 @@
 {
   "name": "@tereno/nami-economics",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Deterministic economic execution plane, encrypted keystore, policy guard, crash-safe x402 WAL, and cost ledger for NAMI (zero LLM access to keys)",
   "type": "module",
   "license": "MIT",

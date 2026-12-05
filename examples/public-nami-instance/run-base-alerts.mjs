@@ -74,9 +74,20 @@ function isHighSignalRisk(launch) {
   return false;
 }
 
+function sanitizeAlertText(raw, maxLen = 40) {
+  return String(raw ?? "")
+    .replace(/[\r\n\t\x00-\x1f\x7f]/g, " ")
+    .replace(/https?:\/\/\S+/gi, "[link]")
+    .replace(/@(everyone|here)/gi, "[mention]")
+    .replace(/[<@>[\]()*_`~]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
 function buildFindingSummary(launch) {
   const c = launch.check;
-  const sym = c.symbol ? `$${c.symbol}` : launch.address.slice(0, 10);
+  const rawSym = typeof c.symbol === "string" ? c.symbol.trim() : "";
+  const safeSym = /^[A-Za-z0-9._-]{1,16}$/.test(rawSym) ? `$${rawSym}` : launch.address.slice(0, 10);
   const parts = [];
   if (c.canSell === false) parts.push("sell exit simulation failed (potential honeypot)");
   if (typeof c.sellTaxBps === "number" && c.sellTaxBps >= 500) {
@@ -90,9 +101,14 @@ function buildFindingSummary(launch) {
     parts.push(`top-10 concentration ${c.top10ConcentrationPct.toFixed(1)}%`);
   }
   if (parts.length === 0) {
-    parts.push(`flagged ${(c.reasonCodes || []).slice(0, 3).join(", ") || "risk signals"}`);
+    const safeCodes = (Array.isArray(c.reasonCodes) ? c.reasonCodes : [])
+      .slice(0, 3)
+      .map((code) => sanitizeAlertText(code, 32))
+      .filter(Boolean);
+    parts.push(`flagged ${safeCodes.join(", ") || "risk signals"}`);
   }
-  return `Base launch ${sym} (${launch.signal || "new pool"}): ${parts.join("; ")}.`;
+  const safeSignal = sanitizeAlertText(launch.signal || "new pool", 32) || "new pool";
+  return `Base launch ${safeSym} (${safeSignal}): ${parts.join("; ")}.`;
 }
 
 function launchToAuditReport(launch) {
@@ -131,40 +147,52 @@ function launchToAuditReport(launch) {
   };
 }
 
+let tickInFlight = false;
 async function runTick() {
-  const res = await fetch(`${terenoBase}/api/v1/launches?limit=50&via=nami`, {
-    headers: { accept: "application/json", "x-tereno-client": "nami-public-alerts/0.2.0" },
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!res.ok) throw new Error(`Tereno /api/v1/launches returned HTTP ${res.status}`);
-  const data = await res.json();
-  const launches = Array.isArray(data.launches) ? data.launches : [];
-  const flagged = launches.filter(isHighSignalRisk);
-
-  console.log(
-    `[${new Date().toISOString()}] Scanned ${launches.length} checked Base launches (${data.verdicts?.block ?? 0} block, ${data.verdicts?.review ?? 0} review, ${data.highSellTax ?? 0} highSellTax) -> ${flagged.length} alert candidate(s).`,
-  );
-
-  const forceDryRun = socialPolicy.dryRun || !socialPolicy.enabled;
-  for (const launch of flagged.slice(0, socialPolicy.maxPostsPerDay)) {
-    const artifact = buildShareableArtifact(launchToAuditReport(launch), {
-      includeInstallLink: process.env.NAMI_SOCIAL_INCLUDE_INSTALL_LINK !== "false",
-      installUrl: process.env.NAMI_SOCIAL_INSTALL_URL || "https://github.com/tereno-xyz/nami",
+  if (tickInFlight) return;
+  if (policyGuard.isKillSwitchActive()) {
+    console.log(`[${new Date().toISOString()}] Kill Switch active — skipping alert tick.`);
+    return;
+  }
+  tickInFlight = true;
+  try {
+    const res = await fetch(`${terenoBase}/api/v1/launches?limit=50&via=nami`, {
+      headers: { accept: "application/json", "x-tereno-client": "nami-public-alerts/0.2.1" },
+      signal: AbortSignal.timeout(12_000),
     });
-    const out = await publisher.publish(artifact, channels, { forceDryRun });
-    if (!out.allowed) {
-      console.log(`  [SKIPPED] ${launch.address}: ${out.reason}`);
-      continue;
-    }
-    for (const r of out.receipts) {
-      if (r.dryRun) {
-        console.log(`\n--- [DRY-RUN PREVIEW · ${r.channel.toUpperCase()}] ---\n${r.payloadPreview}\n----------------------------------------`);
-      } else if (r.ok) {
-        console.log(`  [PUBLISHED · ${r.channel}] ${launch.address} ${r.url || r.externalId || ""}`);
-      } else {
-        console.log(`  [SKIP/ERR · ${r.channel}] ${launch.address}: ${r.error}`);
+    if (!res.ok) throw new Error(`Tereno /api/v1/launches returned HTTP ${res.status}`);
+    const data = await res.json();
+    const launches = Array.isArray(data.launches) ? data.launches : [];
+    const flagged = launches.filter(isHighSignalRisk);
+
+    console.log(
+      `[${new Date().toISOString()}] Scanned ${launches.length} checked Base launches (${data.verdicts?.block ?? 0} block, ${data.verdicts?.review ?? 0} review, ${data.highSellTax ?? 0} highSellTax) -> ${flagged.length} alert candidate(s).`,
+    );
+
+    const forceDryRun = socialPolicy.dryRun || !socialPolicy.enabled;
+    for (const launch of flagged.slice(0, socialPolicy.maxPostsPerDay)) {
+      if (policyGuard.isKillSwitchActive()) break;
+      const artifact = buildShareableArtifact(launchToAuditReport(launch), {
+        includeInstallLink: process.env.NAMI_SOCIAL_INCLUDE_INSTALL_LINK !== "false",
+        installUrl: process.env.NAMI_SOCIAL_INSTALL_URL || "https://github.com/tereno-xyz/nami",
+      });
+      const out = await publisher.publish(artifact, channels, { forceDryRun });
+      if (!out.allowed) {
+        console.log(`  [SKIPPED] ${launch.address}: ${out.reason}`);
+        continue;
+      }
+      for (const r of out.receipts) {
+        if (r.dryRun) {
+          console.log(`\n--- [DRY-RUN PREVIEW · ${r.channel.toUpperCase()}] ---\n${r.payloadPreview}\n----------------------------------------`);
+        } else if (r.ok) {
+          console.log(`  [PUBLISHED · ${r.channel}] ${launch.address} ${r.url || r.externalId || ""}`);
+        } else {
+          console.log(`  [SKIP/ERR · ${r.channel}] ${launch.address}: ${r.error}`);
+        }
       }
     }
+  } finally {
+    tickInFlight = false;
   }
 }
 

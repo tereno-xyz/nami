@@ -1,7 +1,8 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { EconomicConfig, PolicyGuard } from "@tereno/nami-economics";
-import type { ShareableIntelligenceArtifact, SocialChannelId } from "./artifact.js";
+import { formatArtifactForChannel, type ShareableIntelligenceArtifact, type SocialChannelId } from "./artifact.js";
 import type { SocialConnector, SocialPublishReceipt } from "./connectors.js";
 
 export const HARD_MAX_SOCIAL_POSTS_PER_DAY = 12;
@@ -32,6 +33,9 @@ const SECRET_LEAK_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   [/0x[a-fA-F0-9]{64}/, "raw_64hex_secret"],
   [/trno_live_[a-zA-Z0-9_-]{10,}/, "tereno_prepaid_token"],
   [/sk-[a-zA-Z0-9_-]{16,}/, "llm_api_key"],
+  [/AIza[0-9A-Za-z_-]{35}/, "google_api_key"],
+  [/https?:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[a-zA-Z0-9_-]+/i, "discord_webhook"],
+  [/\b\d{8,12}:[a-zA-Z0-9_-]{30,}\b/, "telegram_bot_token"],
   [/Bearer\s+[a-zA-Z0-9._-]{16,}/i, "bearer_token"],
 ];
 
@@ -117,8 +121,10 @@ export class SocialPublisher {
     const history = this.readHistory();
     history.push(record);
     mkdirSync(dirname(this.policy.historyPath), { recursive: true, mode: 0o700 });
-    writeFileSync(this.policy.historyPath, JSON.stringify(history.slice(-500), null, 2) + "\n", { mode: 0o600 });
-    chmodSync(this.policy.historyPath, 0o600);
+    const tmp = `${this.policy.historyPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+    writeFileSync(tmp, JSON.stringify(history.slice(-500), null, 2) + "\n", { mode: 0o600 });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, this.policy.historyPath);
   }
 
   getPublishedCountToday(): number {
@@ -156,7 +162,7 @@ export class SocialPublisher {
 
     const history = this.readHistory();
     const today = new Date(this.now()).toISOString().slice(0, 10);
-    const countToday = history.filter((h) => h.dayUtc === today).length;
+    let countToday = history.filter((h) => h.dayUtc === today).length;
     if (!dryRun && countToday >= this.policy.maxPostsPerDay) {
       return {
         allowed: false,
@@ -169,6 +175,28 @@ export class SocialPublisher {
     const receipts: SocialPublishReceipt[] = [];
 
     for (const ch of channels) {
+      if (!dryRun && countToday >= this.policy.maxPostsPerDay) {
+        receipts.push({
+          channel: ch,
+          ok: false,
+          dryRun,
+          payloadPreview: "",
+          error: `DAILY_SOCIAL_CAP_REACHED: reached ${this.policy.maxPostsPerDay} posts today.`,
+        });
+        continue;
+      }
+      const formatted = formatArtifactForChannel(artifact, ch);
+      const formattedPrivacy = SECRET_LEAK_PATTERNS.find(([re]) => re.test(formatted));
+      if (formattedPrivacy) {
+        receipts.push({
+          channel: ch,
+          ok: false,
+          dryRun,
+          payloadPreview: "",
+          error: `Privacy guard blocked formatted payload (${formattedPrivacy[1]}).`,
+        });
+        continue;
+      }
       const connector = this.connectors.get(ch);
       if (!connector) {
         receipts.push({
@@ -202,13 +230,16 @@ export class SocialPublisher {
       const receipt = await connector.publish(artifact, dryRun);
       receipts.push(receipt);
       if (receipt.ok && !dryRun) {
-        this.appendHistory({
+        const rec: PublishedHistoryRecord = {
           at: new Date(this.now()).toISOString(),
           dayUtc: today,
           channel: ch,
           contentHash: artifact.contentHash,
           subject: artifact.subject,
-        });
+        };
+        history.push(rec);
+        countToday += 1;
+        this.appendHistory(rec);
       }
     }
 

@@ -12,16 +12,85 @@ import {
 
 const EIP1967_IMPL_SLOT =
   "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc" as Hex;
+const EIP1967_BEACON_SLOT =
+  "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50" as Hex;
 
 const PAUSED_ABI = parseAbi(["function paused() view returns (bool)"]);
 
-const RISK_SELECTORS: Array<{ selector: string; flag: string }> = [
-  { selector: "40c10f19", flag: "mint_selector" },
-  { selector: "f9f92be4", flag: "blacklist_selector" },
-  { selector: "8456cb59", flag: "pause_selector" },
-  { selector: "e47d6060", flag: "is_blacklisted_selector" },
-  { selector: "3bbac579", flag: "is_bot_selector" },
-];
+const RISK_SELECTORS = new Map<string, string>([
+  ["40c10f19", "mint_selector"],
+  ["f9f92be4", "blacklist_selector"],
+  ["8456cb59", "pause_selector"],
+  ["e47d6060", "is_blacklisted_selector"],
+  ["3bbac579", "is_bot_selector"],
+]);
+
+/**
+ * Lightweight EVM bytecode scanner that properly skips PUSH1..PUSH32 immediate
+ * data (avoiding false positives in metadata/constants) while detecting:
+ * - EIP-1167 minimal proxy clones
+ * - DELEGATECALL (0xf4), CALLCODE (0xf2), SELFDESTRUCT (0xff)
+ * - PUSH4 dispatch selectors matching RISK_SELECTORS
+ */
+function scanEvmBytecode(cleanHex: string): {
+  detectedRiskSelectors: string[];
+  hasDelegatecall: boolean;
+  hasSelfdestruct: boolean;
+  isEip1167Clone: boolean;
+} {
+  const hex = cleanHex.startsWith("0x") ? cleanHex.slice(2).toLowerCase() : cleanHex.toLowerCase();
+  const isEip1167Clone = hex.startsWith("363d3d373d3d3d363d73") && hex.includes("5af43d82803e903d91602b57fd5bf3");
+
+  const bytes = Buffer.from(hex, "hex");
+  // Strip trailing Solidity CBOR metadata if well-formed
+  let codeEnd = bytes.length;
+  if (bytes.length >= 2) {
+    const metaLen = (bytes[bytes.length - 2]! << 8) | bytes[bytes.length - 1]!;
+    if (metaLen > 0 && metaLen + 2 < bytes.length && bytes[bytes.length - 2 - metaLen] === 0xa2) {
+      codeEnd = bytes.length - 2 - metaLen;
+    }
+  }
+
+  const flags = new Set<string>();
+  let hasDelegatecall = isEip1167Clone;
+  let hasSelfdestruct = false;
+
+  for (let i = 0; i < codeEnd; ) {
+    const op = bytes[i]!;
+    if (op === 0xf4 || op === 0xf2) {
+      hasDelegatecall = true;
+      i += 1;
+      continue;
+    }
+    if (op === 0xff) {
+      hasSelfdestruct = true;
+      i += 1;
+      continue;
+    }
+    if (op >= 0x60 && op <= 0x7f) {
+      const pushBytes = op - 0x5f;
+      if (op === 0x63 && i + 4 < codeEnd) {
+        const sel = bytes.subarray(i + 1, i + 5).toString("hex");
+        const flag = RISK_SELECTORS.get(sel);
+        if (flag) flags.add(flag);
+      }
+      i += 1 + pushBytes;
+      continue;
+    }
+    i += 1;
+  }
+
+  if (isEip1167Clone) flags.add("eip1167_minimal_proxy");
+  if (hasDelegatecall) flags.add("delegatecall_opcode");
+  if (hasSelfdestruct) flags.add("selfdestruct_opcode");
+
+  return {
+    detectedRiskSelectors: [...flags],
+    hasDelegatecall,
+    hasSelfdestruct,
+    isEip1167Clone,
+  };
+}
 
 export interface BaseAuditInput {
   address: string;
@@ -44,8 +113,8 @@ export interface LocalContractInspection {
 
 /**
  * Operator-local `byo_compute` Base contract inspector (Option B + D).
- * Runs against the operator's own RPC (defaulting to public https://mainnet.base.org)
- * so Γρίφος quest solving adds zero load to Tereno's Alchemy Free Tier.
+ * Pins all RPC reads to the same blockNumber, disassembles bytecode properly,
+ * and fails closed on storage read errors.
  */
 export async function inspectContractBytecodeLocally(params: {
   address: string;
@@ -59,10 +128,18 @@ export async function inspectContractBytecodeLocally(params: {
   const chain = params.network === "eip155:84532" ? baseSepolia : base;
   const client = createPublicClient({ chain, transport: http(params.rpcUrl, { timeout: 12_000 }) });
 
-  const [blockNumber, bytecode, implRaw] = await Promise.all([
-    client.getBlockNumber(),
-    client.getCode({ address }),
-    client.getStorageAt({ address, slot: EIP1967_IMPL_SLOT }).catch(() => undefined),
+  // Pin all reads to a consistent block snapshot
+  const blockNumber = await client.getBlockNumber();
+  const [bytecode, implRes, beaconRes] = await Promise.all([
+    client.getCode({ address, blockNumber }),
+    client
+      .getStorageAt({ address, slot: EIP1967_IMPL_SLOT, blockNumber })
+      .then((v) => ({ ok: true as const, value: v }))
+      .catch(() => ({ ok: false as const, value: undefined })),
+    client
+      .getStorageAt({ address, slot: EIP1967_BEACON_SLOT, blockNumber })
+      .then((v) => ({ ok: true as const, value: v }))
+      .catch(() => ({ ok: false as const, value: undefined })),
   ]);
 
   const cleanCode = bytecode && bytecode !== "0x" ? bytecode : null;
@@ -70,33 +147,38 @@ export async function inspectContractBytecodeLocally(params: {
   const bytecodeHash = cleanCode ? keccak256(cleanCode) : null;
 
   let eip1967Implementation: Address | null = null;
-  if (implRaw && /^0x[0-9a-fA-F]{64}$/.test(implRaw)) {
-    const candidate = `0x${implRaw.slice(-40)}`;
+  if (implRes.ok && implRes.value && /^0x[0-9a-fA-F]{64}$/.test(implRes.value)) {
+    const candidate = `0x${implRes.value.slice(-40)}`;
     if (candidate !== "0x0000000000000000000000000000000000000000" && isAddress(candidate)) {
       eip1967Implementation = getAddress(candidate);
     }
   }
+  const hasBeacon =
+    beaconRes.ok &&
+    beaconRes.value &&
+    /^0x[0-9a-fA-F]{64}$/.test(beaconRes.value) &&
+    `0x${beaconRes.value.slice(-40)}` !== "0x0000000000000000000000000000000000000000";
 
   let paused: boolean | null = null;
   if (cleanCode) {
     try {
-      paused = await client.readContract({ address, abi: PAUSED_ABI, functionName: "paused" });
+      paused = await client.readContract({ address, abi: PAUSED_ABI, functionName: "paused", blockNumber });
     } catch {
       paused = null;
     }
   }
 
-  const lowerCode = (cleanCode ?? "").toLowerCase();
-  const detectedRiskSelectors = cleanCode
-    ? RISK_SELECTORS.filter((item) => lowerCode.includes(item.selector)).map((item) => item.flag)
-    : [];
+  const scan = cleanCode
+    ? scanEvmBytecode(cleanCode)
+    : { detectedRiskSelectors: [], hasDelegatecall: false, hasSelfdestruct: false, isEip1167Clone: false };
+  const detectedRiskSelectors = [...scan.detectedRiskSelectors];
+  if (hasBeacon) detectedRiskSelectors.push("eip1967_beacon_proxy");
+  if (!implRes.ok || !beaconRes.ok) detectedRiskSelectors.push("storage_read_failed");
 
+  // Static local inspection never asserts full safety ("allow") without dynamic exit simulation:
+  // block if EOA/paused/selfdestruct; otherwise "review" (fail-closed)
   const verdict: "allow" | "review" | "block" =
-    !cleanCode || paused === true
-      ? "block"
-      : eip1967Implementation !== null || detectedRiskSelectors.length > 0
-        ? "review"
-        : "allow";
+    !cleanCode || paused === true || scan.hasSelfdestruct ? "block" : "review";
 
   return {
     address,
