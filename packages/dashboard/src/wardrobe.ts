@@ -4,10 +4,15 @@ import { dirname } from "node:path";
 import type { ProgressClass, ProgressView } from "./progress.js";
 
 /**
- * NAMI's wardrobe: looks she earns by working. Cosmetic only: an item never
- * changes verdicts, limits, approvals, XP or Trust. In this version every item
- * is free and unlocked by progress; paid items come later, and the rule stays
- * "you can buy looks, never Trust".
+ * NAMI's wardrobe: looks she earns by working, and looks from the shop.
+ * Cosmetic only: an item never changes verdicts, limits, approvals, XP or
+ * Trust. Earned looks cannot be bought; shop looks cannot be earned. The rule
+ * is "you can buy looks, never Trust".
+ *
+ * Shop looks are sold by Tereno (fixed prices; ids shared with
+ * tereno src/lib/nami-shop/shop.ts) and unlocked here only when Tereno lists
+ * them as owned by NAMI's wallet. listPriceUsd is a fallback for display;
+ * the price charged is the one Tereno quotes and the owner confirms.
  *
  * The art is drawn in code by both rigs (apps/companion nami_wardrobe.gd and
  * the console's canvas rig), keyed by item id.
@@ -22,7 +27,9 @@ export interface WardrobeItem {
   slot: WardrobeSlot;
   rarity: WardrobeRarity;
   blurb: string;
-  unlock: { level?: number; classLevel?: { cls: ProgressClass; level: number }; streakDays?: number };
+  unlock: { level?: number; classLevel?: { cls: ProgressClass; level: number }; streakDays?: number; shop?: true };
+  /** Shop looks only. */
+  listPriceUsd?: number;
 }
 
 export const WARDROBE_CATALOG: readonly WardrobeItem[] = [
@@ -32,7 +39,16 @@ export const WARDROBE_CATALOG: readonly WardrobeItem[] = [
   { id: "ears-fox", name: "Fox ears", slot: "head", rarity: "rare", blurb: "Seven days on watch in a row.", unlock: { streakDays: 7 } },
   { id: "pet-byte", name: "Byte", slot: "pet", rarity: "epic", blurb: "A tiny drone that keeps her company.", unlock: { level: 4 } },
   { id: "visor-sentinel", name: "Sentinel visor", slot: "face", rarity: "epic", blurb: "For a Sentinel who has seen a few traps.", unlock: { classLevel: { cls: "sentinel", level: 3 } } },
+  // Shop looks (Season 1). Same ids as Tereno's catalog.
+  { id: "clip-base", name: "Base charm", slot: "hair", rarity: "common", blurb: "A small blue charm for her hair.", unlock: { shop: true }, listPriceUsd: 0.5 },
+  { id: "scarf-winter", name: "Winter scarf", slot: "chest", rarity: "common", blurb: "For long night watches.", unlock: { shop: true }, listPriceUsd: 0.99 },
+  { id: "glasses-holo", name: "Holo glasses", slot: "face", rarity: "rare", blurb: "Scan lines run while she checks.", unlock: { shop: true }, listPriceUsd: 1.99 },
+  { id: "pet-kit", name: "Kit the fox", slot: "pet", rarity: "rare", blurb: "Perks his ears when she finds a trap.", unlock: { shop: true }, listPriceUsd: 2.99 },
 ];
+
+export function isShopItem(item: WardrobeItem): boolean {
+  return item.unlock.shop === true;
+}
 
 const SLOTS: readonly WardrobeSlot[] = ["head", "face", "hair", "chest", "pet"];
 
@@ -48,6 +64,11 @@ export interface WardrobeItemView extends WardrobeItem {
   requirement: string;
   /** 0..100 toward the unlock, for locked items. */
   progressPct: number;
+  /** "earned" or "shop". */
+  source: "earned" | "shop";
+  /** Shop looks: the price to show (Tereno's quote when known). */
+  priceUsd?: number;
+  priceBrl?: number;
 }
 
 export interface WardrobeView {
@@ -63,6 +84,7 @@ function requirementText(item: WardrobeItem): string {
   if (u.level) return u.level <= 1 ? "Starter" : `Level ${u.level}`;
   if (u.classLevel) return `${CLASS_NAMES[u.classLevel.cls]} level ${u.classLevel.level}`;
   if (u.streakDays) return `${u.streakDays}-day streak`;
+  if (u.shop) return "Shop";
   return "Special";
 }
 
@@ -77,6 +99,8 @@ function progressToward(item: WardrobeItem, p: ProgressView): number {
 
 export function meetsUnlock(item: WardrobeItem, p: ProgressView): boolean {
   const u = item.unlock;
+  // Shop looks are never earned by progress.
+  if (u.shop) return false;
   if (u.level && p.level < u.level) return false;
   if (u.classLevel && (p.classes.find((c) => c.id === u.classLevel!.cls)?.level ?? 1) < u.classLevel.level) return false;
   if (u.streakDays && p.streakDays < u.streakDays) return false;
@@ -101,6 +125,16 @@ export class WardrobeStore {
     return fresh;
   }
 
+  /** Unlocks shop looks Tereno lists as owned by NAMI's wallet. Returns the new ones. */
+  grantOwned(itemIds: readonly string[]): WardrobeItem[] {
+    const owned = new Set(itemIds);
+    const fresh = WARDROBE_CATALOG.filter((i) => isShopItem(i) && owned.has(i.id) && !this.record.unlocked.includes(i.id));
+    if (fresh.length === 0) return [];
+    this.record.unlocked.push(...fresh.map((i) => i.id));
+    this.save();
+    return fresh;
+  }
+
   /** Puts an unlocked item on, or clears a slot when itemId is null. */
   equip(slot: WardrobeSlot, itemId: string | null): { ok: true } | { ok: false; error: string } {
     if (!SLOTS.includes(slot)) return { ok: false, error: "Unknown slot." };
@@ -121,18 +155,21 @@ export class WardrobeStore {
     return { ...this.record.equipped };
   }
 
-  view(p: ProgressView): WardrobeView {
+  view(p: ProgressView, quotes: ReadonlyMap<string, { priceUsd: number; priceBrl: number }> = new Map()): WardrobeView {
     return {
       slots: SLOTS,
       equipped: this.equipped(),
       items: WARDROBE_CATALOG.map((i) => {
         const unlocked = this.record.unlocked.includes(i.id);
+        const quote = quotes.get(i.id);
         return {
           ...i,
           unlocked,
           equipped: this.record.equipped[i.slot] === i.id,
           requirement: requirementText(i),
           progressPct: unlocked ? 100 : progressToward(i, p),
+          source: isShopItem(i) ? "shop" as const : "earned" as const,
+          ...(isShopItem(i) ? { priceUsd: quote?.priceUsd ?? i.listPriceUsd, ...(quote ? { priceBrl: quote.priceBrl } : {}) } : {}),
         };
       }),
     };

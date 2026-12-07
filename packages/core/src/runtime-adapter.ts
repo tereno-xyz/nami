@@ -110,6 +110,7 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
       const recentLedger = deps.ledger.allEntries().slice(-5).map((e) => {
         if (e.type === "capability_spend") return `${e.at.slice(11, 19)} ${e.capabilityId} (${e.cacheStatus}, $${e.netPaidUsd.toFixed(4)} via ${e.rail})`;
         if (e.type === "credit_earned") return `${e.at.slice(11, 19)} credit +$${e.amountUsd.toFixed(4)} (${e.source})`;
+        if (e.type === "cosmetic_purchase") return `${e.at.slice(11, 19)} look ${e.itemId} ($${e.amountUsd.toFixed(2)}, cosmetic)`;
         return `${e.at.slice(11, 19)} llm ${e.provider}/${e.model} ($${e.estimatedCostUsd.toFixed(5)})`;
       });
       const text = [

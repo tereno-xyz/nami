@@ -170,6 +170,12 @@ export function renderAgentDashboardHtml(): string {
   .wd-card { display: flex; flex-direction: column; gap: 10px; }
   .wd-card.locked { opacity: 0.72; }
   .wd-card.worn { border-color: var(--gain); }
+  .shop-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .shop-price { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--bone); }
+  .shop-confirm { margin-top: 14px; padding: 16px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2); display: grid; gap: 12px; }
+  .shop-confirm[hidden] { display: none !important; }
+  .shop-confirm .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .shop-confirm .fine { font-size: 12px; color: var(--muted); }
   .wd-swatch { height: 96px; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #F4F1EA, #CFC8BA); display: grid; place-items: center; }
   .wd-swatch canvas { width: 96px; height: 96px; }
   .rar { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -1047,8 +1053,20 @@ export function renderAgentDashboardHtml(): string {
       </div>
       <div class="wd-grid" id="wardrobeGrid"></div>
       <section class="card" aria-labelledby="shopTitle">
-        <div class="card-head"><h2 class="card-title" id="shopTitle">Shop</h2><span class="pill">Not live yet</span></div>
-        <p class="stat-sub">Paid looks and pets come later, at fixed prices, with no loot boxes. You can buy looks, never Trust.</p>
+        <div class="shop-head">
+          <h2 class="card-title" id="shopTitle">Shop · Season 1</h2>
+          <span class="pill" id="shopPill">Checking…</span>
+        </div>
+        <p class="stat-sub" id="shopNote">Fixed prices, no random packs. Looks only: they never change XP, Trust, verdicts, limits or approvals. You can buy looks, never Trust.</p>
+        <div class="wd-grid" id="shopGrid" style="margin-top:12px;"></div>
+        <div class="shop-confirm" id="shopConfirm" role="dialog" aria-labelledby="shopConfirmTitle" hidden>
+          <div class="card-head" style="margin:0;"><h3 class="card-title" id="shopConfirmTitle">Get this look?</h3><span class="shop-price" id="shopConfirmPrice"></span></div>
+          <p class="stat-sub" id="shopConfirmText"></p>
+          <div class="row" id="shopConfirmRails"></div>
+          <div class="fine" id="shopConfirmFine">Yours to keep. A receipt is stored on Tereno and becomes a collectible you can move to your own wallet later.</div>
+          <div class="row"><button type="button" class="btn secondary sm" id="shopConfirmCancel">Cancel</button></div>
+          <div class="stat-sub" id="shopConfirmStatus" role="status" aria-live="polite"></div>
+        </div>
       </section>
     </section>
 
@@ -1354,6 +1372,84 @@ document.getElementById('trustIdentityBtn').addEventListener('click', async (e) 
   btn.textContent = label;
   btn.disabled = false;
 });
+// ---- Shop (server: /api/shop*, sold by Tereno) ----
+let lastShop = null;
+function renderShop(sh) {
+  if (!sh) return;
+  lastShop = sh;
+  const pill = document.getElementById('shopPill');
+  const rails = [];
+  if (sh.rails.usdc) rails.push('USDC');
+  if (sh.rails.card) rails.push('card');
+  if (sh.rails.pix) rails.push('Pix');
+  pill.textContent = !sh.enabled ? 'Not open yet' : rails.length ? 'Open · ' + rails.join(' · ') : 'Open';
+  const note = document.getElementById('shopNote');
+  const base = 'Fixed prices, no random packs. Looks only: they never change XP, Trust, verdicts, limits or approvals. You can buy looks, never Trust.';
+  note.textContent = !sh.walletReady ? base + ' Set up her work wallet first: looks are kept on it.' : base;
+}
+let shopPending = null;
+function closeShopConfirm() {
+  shopPending = null;
+  document.getElementById('shopConfirm').hidden = true;
+}
+function openShopConfirm(itemId) {
+  const item = lastWardrobe && lastWardrobe.items.find(i => i.id === itemId);
+  if (!item || !lastShop) return;
+  shopPending = { itemId: item.id, priceUsd: item.priceUsd };
+  document.getElementById('shopConfirmTitle').textContent = 'Get ' + item.name + '?';
+  document.getElementById('shopConfirmPrice').textContent = '$' + Number(item.priceUsd).toFixed(2);
+  document.getElementById('shopConfirmText').textContent = item.blurb + ' Changes how she looks, nothing else.';
+  const btns = [];
+  if (lastShop.rails.usdc) {
+    btns.push('<button type="button" class="btn sm" data-shop-pay="usdc"' + (lastShop.signerUnlocked ? '' : ' disabled title="Unlock her work wallet in Settings first"') + '>Pay ' + Number(item.priceUsd).toFixed(2) + ' USDC from her wallet</button>');
+  }
+  if (lastShop.rails.card) btns.push('<button type="button" class="btn secondary sm" data-shop-pay="card">Pay $' + Number(item.priceUsd).toFixed(2) + ' by card</button>');
+  if (lastShop.rails.pix && item.priceBrl) btns.push('<button type="button" class="btn secondary sm" data-shop-pay="pix">Pay R$ ' + Number(item.priceBrl).toFixed(2).replace('.', ',') + ' with Pix</button>');
+  document.getElementById('shopConfirmRails').innerHTML = btns.join('') || '<span class="stat-sub">No payment option is open yet.</span>';
+  document.getElementById('shopConfirmStatus').textContent = lastShop.rails.usdc && !lastShop.signerUnlocked ? 'USDC is paid from her work wallet, which is locked right now.' : '';
+  const panel = document.getElementById('shopConfirm');
+  panel.hidden = false;
+  panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+document.getElementById('shopConfirmCancel').addEventListener('click', closeShopConfirm);
+document.getElementById('shopConfirmRails').addEventListener('click', async (e) => {
+  const btn = e.target instanceof Element ? e.target.closest('[data-shop-pay]') : null;
+  if (!btn || !shopPending) return;
+  const rail = btn.dataset.shopPay;
+  const status = document.getElementById('shopConfirmStatus');
+  document.querySelectorAll('#shopConfirmRails button').forEach(b => { b.disabled = true; });
+  status.textContent = rail === 'usdc' ? 'Paying…' : 'Opening checkout…';
+  try {
+    if (rail === 'usdc') {
+      const res = await fetch('/api/shop/buy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ itemId: shopPending.itemId, priceUsd: shopPending.priceUsd }) });
+      const data = await res.json();
+      if (data && data.ok) {
+        renderWardrobe(data.wardrobe);
+        if (typeof window.__namiSetWardrobe === 'function') window.__namiSetWardrobe(data.wardrobe.equipped);
+        closeShopConfirm();
+        return;
+      }
+      status.textContent = (data && data.error) || 'Nothing was charged.';
+    } else {
+      const res = await fetch('/api/shop/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ itemId: shopPending.itemId, method: rail }) });
+      const data = await res.json();
+      if (data && data.ok && typeof data.checkoutUrl === 'string' && data.checkoutUrl.startsWith('https://checkout.stripe.com/')) {
+        window.open(data.checkoutUrl, '_blank', 'noopener,noreferrer');
+        status.textContent = 'Finish paying in the new tab. The look arrives here a moment after payment (Pix can take a few minutes).';
+        setTimeout(() => { fetch('/api/shop?refresh=1').then(r => r.json()).then(d => { if (d && d.ok) { renderShop(d.shop); renderWardrobe(d.wardrobe); } }).catch(() => {}); }, 20000);
+        return;
+      }
+      status.textContent = (data && data.error) || 'Checkout is unavailable. Nothing was charged.';
+    }
+  } catch {
+    status.textContent = 'Could not reach the console. Nothing was charged.';
+  }
+  document.querySelectorAll('#shopConfirmRails button').forEach(b => { b.disabled = false; });
+});
+document.getElementById('shopGrid').addEventListener('click', (e) => {
+  const btn = e.target instanceof Element ? e.target.closest('[data-buy-item]') : null;
+  if (btn) openShopConfirm(btn.dataset.buyItem);
+});
 // ---- Wardrobe (server: src/wardrobe.ts) ----
 let lastWardrobe = null;
 function renderWardrobe(w) {
@@ -1370,24 +1466,38 @@ function renderWardrobe(w) {
     try { localStorage.setItem(seenKey, String(unlocked)); } catch {}
     badge.textContent = '';
   }
-  document.getElementById('wardrobeGrid').innerHTML = w.items.map(i => {
-    const action = !i.unlocked
-      ? '<div style="display:flex;align-items:center;gap:10px;"><span class="xp-bar"><div style="width:' + i.progressPct + '%"></div></span><span class="nw-xp-num">' + esc(i.requirement) + '</span></div>'
-      : i.equipped
-        ? '<button type="button" class="btn secondary sm" data-wear-slot="' + esc(i.slot) + '" data-wear-item="">Take off</button>'
-        : '<button type="button" class="btn sm" data-wear-slot="' + esc(i.slot) + '" data-wear-item="' + esc(i.id) + '">Wear</button>';
-    return '<section class="card wd-card' + (i.unlocked ? '' : ' locked') + (i.equipped ? ' worn' : '') + '">'
+  const card = (i) => {
+    const wear = i.equipped
+      ? '<button type="button" class="btn secondary sm" data-wear-slot="' + esc(i.slot) + '" data-wear-item="">Take off</button>'
+      : '<button type="button" class="btn sm" data-wear-slot="' + esc(i.slot) + '" data-wear-item="' + esc(i.id) + '">Wear</button>';
+    let action;
+    let status;
+    if (i.unlocked) {
+      action = wear;
+      status = i.equipped ? 'wearing' : (i.source === 'shop' ? 'yours' : 'unlocked');
+    } else if (i.source === 'shop') {
+      const open = lastShop && lastShop.enabled;
+      action = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><span class="shop-price">$' + Number(i.priceUsd || 0).toFixed(2) + '</span>'
+        + '<button type="button" class="btn sm" data-buy-item="' + esc(i.id) + '"' + (open ? '' : ' disabled title="The shop is not open yet"') + '>Get it</button></div>';
+      status = 'in the shop';
+    } else {
+      action = '<div style="display:flex;align-items:center;gap:10px;"><span class="xp-bar"><div style="width:' + i.progressPct + '%"></div></span><span class="nw-xp-num">' + esc(i.requirement) + '</span></div>';
+      status = 'locked · ' + esc(i.requirement);
+    }
+    return '<section class="card wd-card' + (i.unlocked || i.source === 'shop' ? '' : ' locked') + (i.equipped ? ' worn' : '') + '">'
       + '<div class="wd-swatch"><canvas width="192" height="192" data-swatch="' + esc(i.id) + '" aria-hidden="true"></canvas></div>'
       + '<div class="card-head" style="margin:0;"><h2 class="card-title">' + esc(i.name) + '</h2><span class="rar ' + esc(i.rarity) + '">' + esc(i.rarity) + '</span></div>'
       + '<p class="stat-sub">' + esc(i.blurb) + '</p>'
-      + '<div class="stat-sub">' + esc(i.slot) + ' · ' + (i.unlocked ? (i.equipped ? 'wearing' : 'unlocked') : 'locked · ' + esc(i.requirement)) + '</div>'
+      + '<div class="stat-sub">' + esc(i.slot) + ' · ' + status + '</div>'
       + action + '</section>';
-  }).join('');
+  };
+  document.getElementById('wardrobeGrid').innerHTML = w.items.filter(i => i.source !== 'shop').map(card).join('');
+  document.getElementById('shopGrid').innerHTML = w.items.filter(i => i.source === 'shop').map(card).join('');
   document.querySelectorAll('canvas[data-swatch]').forEach(c => {
     if (typeof window.__namiDrawSwatch === 'function') window.__namiDrawSwatch(c, c.dataset.swatch);
   });
 }
-document.getElementById('wardrobeGrid').addEventListener('click', async (e) => {
+async function onWearClick(e) {
   const btn = e.target instanceof Element ? e.target.closest('[data-wear-slot]') : null;
   if (!btn) return;
   btn.disabled = true;
@@ -1401,7 +1511,9 @@ document.getElementById('wardrobeGrid').addEventListener('click', async (e) => {
       btn.disabled = false;
     }
   } catch { btn.disabled = false; }
-});
+}
+document.getElementById('wardrobeGrid').addEventListener('click', onWearClick);
+document.getElementById('shopGrid').addEventListener('click', onWearClick);
 
 document.getElementById('namiXp').addEventListener('click', (e) => { e.stopPropagation(); switchView('profile'); });
 
@@ -2375,6 +2487,7 @@ async function refreshState() {
 
   if (typeof window.__namiSyncState === 'function') window.__namiSyncState(s);
   renderProgress(s.progress);
+  renderShop(s.shop);
   renderWardrobe(s.wardrobe);
   renderTrust(s.trust);
   renderBrainSettings(s);
@@ -3369,6 +3482,52 @@ document.addEventListener('visibilitychange', () => {
       ctx.fillStyle = W_INK; ctx.fillRect(cx - 22, cy - 12, 44, 24);
       wCircle(cx + lx * 8 - 8, cy + ly * 4, 4, W_BLUE); wCircle(cx + lx * 8 + 8, cy + ly * 4, 4, W_BLUE);
       ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 35, cy + 6); ctx.lineTo(cx - 48, cy + 14); ctx.moveTo(cx + 35, cy + 6); ctx.lineTo(cx + 48, cy + 14); ctx.stroke();
+    } else if (id === 'clip-base') {
+      // Shop: a small Base-blue charm on the right side of her hair.
+      ctx.beginPath(); ctx.moveTo(640, 168); ctx.lineTo(652, 186); ctx.strokeStyle = '#C9C4BB'; ctx.lineWidth = 3; ctx.stroke();
+      wCircle(652, 204, 22, '#FFFFFF'); wCircle(652, 204, 19, '#0052FF');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(633, 201, 25, 6);
+    } else if (id === 'scarf-winter') {
+      // Shop: a knit scarf wrapped around her neck, one tail hanging down.
+      wPoly([[548, 548], [584, 548], [598, 650], [560, 650]], '#A8262F', '#7E1C24', 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(554, 600, 38, 5); ctx.fillRect(556, 614, 38, 5);
+      ctx.strokeStyle = '#7E1C24'; ctx.lineWidth = 2;
+      for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(564 + k * 10, 650); ctx.lineTo(564 + k * 10, 664); ctx.stroke(); }
+      wPoly([[452, 498], [468, 501], [484, 504], [501, 505], [517, 506], [533, 505], [550, 504], [566, 501], [582, 498], [604, 552], [582, 557], [560, 562], [538, 565], [516, 566], [494, 565], [472, 562], [450, 557], [428, 552]], '#C8323C', '#7E1C24', 3);
+      ctx.strokeStyle = 'rgba(126,28,36,0.55)'; ctx.lineWidth = 2;
+      for (let x = 462; x <= 594; x += 16) { ctx.beginPath(); ctx.moveTo(x, 504); ctx.lineTo(x + (x - 516) * 0.12, 556); ctx.stroke(); }
+    } else if (id === 'glasses-holo') {
+      // Shop: two holo lenses with a scan line that runs while she watches.
+      const lens = (x, y) => {
+        ctx.beginPath(); ctx.roundRect(x - 46, y - 26, 92, 52, 14);
+        ctx.fillStyle = 'rgba(126,232,255,0.26)'; ctx.fill();
+        ctx.strokeStyle = '#7EE8FF'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.save(); ctx.clip();
+        const sy = y - 26 + ((t * 36) % 52);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x - 46, sy, 92, 3);
+        ctx.restore();
+      };
+      lens(448, 332); lens(580, 336);
+      ctx.beginPath(); ctx.moveTo(494, 330); ctx.quadraticCurveTo(514, 322, 534, 332); ctx.strokeStyle = '#7EE8FF'; ctx.lineWidth = 3; ctx.stroke();
+    } else if (id === 'pet-kit') {
+      // Shop: Kit the fox floats next to her and watches what she watches.
+      const cx = 860 + Math.sin(t * 0.8) * 8, cy = 610 + Math.sin(t * 1.9) * 10;
+      ctx.beginPath(); ctx.ellipse(860, 700, 30, 6, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill();
+      // tail
+      wPoly([[cx + 26, cy + 18], [cx + 72, cy - 6], [cx + 60, cy + 30]], '#F08A3D', W_INK, 3);
+      wPoly([[cx + 72, cy - 6], [cx + 62, cy + 6], [cx + 66, cy + 16]], '#FFFFFF');
+      // body and head
+      ctx.beginPath(); ctx.ellipse(cx, cy + 22, 30, 22, 0, 0, Math.PI * 2); ctx.fillStyle = '#F08A3D'; ctx.fill(); ctx.strokeStyle = W_INK; ctx.lineWidth = 3; ctx.stroke();
+      wCircle(cx, cy - 12, 30, W_INK); wCircle(cx, cy - 12, 27, '#F08A3D');
+      // ears
+      wPoly([[cx - 26, cy - 24], [cx - 20, cy - 62], [cx - 4, cy - 36]], '#F08A3D', W_INK, 3);
+      wPoly([[cx + 26, cy - 24], [cx + 20, cy - 62], [cx + 4, cy - 36]], '#F08A3D', W_INK, 3);
+      // white muzzle
+      wPoly([[cx - 18, cy - 4], [cx + 18, cy - 4], [cx, cy + 14]], '#FFF4EA');
+      wCircle(cx, cy + 6, 4, W_INK);
+      // eyes follow the cursor like hers
+      wCircle(cx - 10 + lx * 4, cy - 16 + ly * 3, 4, W_INK);
+      wCircle(cx + 10 + lx * 4, cy - 16 + ly * 3, 4, W_INK);
     }
     ctx.restore();
   }
@@ -3377,6 +3536,7 @@ document.addEventListener('visibilitychange', () => {
   const SWATCH_BOX = {
     'pin-tereno': [380, 650, 80], 'clip-star': [332, 150, 80], 'ears-cat': [370, 0, 284],
     'ears-fox': [370, -10, 284], 'visor-sentinel': [370, 210, 290], 'pet-byte': [790, 520, 150],
+    'clip-base': [606, 150, 96], 'scarf-winter': [336, 400, 360], 'glasses-holo': [384, 270, 260], 'pet-kit': [710, 455, 340],
   };
   window.__namiDrawSwatch = function(c, id) {
     const box = SWATCH_BOX[id];

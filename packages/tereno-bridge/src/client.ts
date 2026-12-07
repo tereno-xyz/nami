@@ -56,6 +56,66 @@ async function readJsonCapped<T = Record<string, unknown>>(response: Response): 
   return JSON.parse(text) as T;
 }
 
+/** Hard ceiling for one shop item, whatever Tereno asks. */
+export const SHOP_MAX_ITEM_USD = 6;
+const SHOP_ITEM_ID = /^[a-z0-9-]{1,40}$/;
+
+export interface TerenoShopItem {
+  id: string;
+  name: string;
+  slot: string;
+  rarity: string;
+  blurb: string;
+  priceUsd: number;
+  priceBrl: number;
+}
+
+export interface TerenoShopView {
+  enabled: boolean;
+  rails: { usdc: boolean; card: boolean; pix: boolean };
+  items: TerenoShopItem[];
+  owned: Array<{ itemId: string; purchaseId: string; receiptUrl: string; purchasedAt: string }>;
+}
+
+export type ShopBuyOutcome =
+  | { ok: true; paidUsd: number; purchaseId?: string; receiptUrl?: string; txHash?: string }
+  | { ok: false; error: string; owned?: boolean; pending?: boolean };
+
+/** Strict parse of Tereno's shop answer: anything malformed is dropped, prices are bounded. */
+export function parseShopView(body: Record<string, unknown>): TerenoShopView {
+  const rails = (body.rails && typeof body.rails === "object" ? body.rails : {}) as Record<string, unknown>;
+  const items: TerenoShopItem[] = [];
+  for (const raw of Array.isArray(body.items) ? body.items : []) {
+    const i = raw as Record<string, unknown>;
+    if (typeof i.id !== "string" || !SHOP_ITEM_ID.test(i.id)) continue;
+    const priceUsd = Number(i.priceUsd);
+    const priceBrl = Number(i.priceBrl);
+    if (!(priceUsd > 0) || priceUsd > SHOP_MAX_ITEM_USD || !Number.isFinite(priceBrl)) continue;
+    items.push({
+      id: i.id,
+      name: String(i.name ?? i.id).slice(0, 60),
+      slot: String(i.slot ?? ""),
+      rarity: String(i.rarity ?? "common"),
+      blurb: String(i.blurb ?? "").slice(0, 160),
+      priceUsd,
+      priceBrl,
+    });
+  }
+  const owned: TerenoShopView["owned"] = [];
+  for (const raw of Array.isArray(body.owned) ? body.owned : []) {
+    const o = raw as Record<string, unknown>;
+    if (typeof o.itemId !== "string" || !SHOP_ITEM_ID.test(o.itemId) || typeof o.purchaseId !== "string") continue;
+    const receiptUrl = typeof o.receiptUrl === "string" && /^https?:\/\//.test(o.receiptUrl) ? o.receiptUrl : "";
+    owned.push({ itemId: o.itemId, purchaseId: o.purchaseId.slice(0, 64), receiptUrl, purchasedAt: String(o.purchasedAt ?? "") });
+  }
+  return {
+    enabled: body.enabled === true,
+    rails: { usdc: rails.usdc === true, card: rails.card === true, pix: rails.pix === true },
+    items,
+    owned,
+  };
+}
+
 function usdToMicros(usd: number): bigint {
   return BigInt(Math.max(0, Math.round(usd * 1_000_000)));
 }
@@ -643,113 +703,11 @@ export class TerenoBridge {
         throw new Error("Kill switch activated before x402 payment signing.");
       }
 
-      const prHeader = unpaid.headers.get("payment-required");
-      if (!prHeader) {
-        throw new Error("402 challenge missing PAYMENT-REQUIRED header.");
-      }
-      const paymentRequired = JSON.parse(Buffer.from(prHeader, "base64").toString("utf8")) as {
-        x402Version?: number;
-        resource?: unknown;
-        accepts?: Array<Record<string, unknown>>;
-        extensions?: Record<string, unknown>;
-      };
-
-      // Reject dangerous gas-sponsoring / Permit2 auto-approval extensions
-      if (
-        paymentRequired.extensions &&
-        ("erc20ApprovalGasSponsoring" in paymentRequired.extensions ||
-          "eip2612GasSponsoring" in paymentRequired.extensions)
-      ) {
-        throw new Error("x402 security policy rejected challenge advertising ERC-20 approval sponsoring extension.");
-      }
-
-      const network = this.options.config.network;
-      const canonicalUsdc = CANONICAL_USDC[network].toLowerCase();
-      const allowedPayTo = parseAllowedPayTo();
-      // Compute dynamic per-call cap including remaining daily budget (+ this call's own reservation)
       const effectiveMaxUsd = Math.min(
         this.options.config.maxPriceUsd,
         this.options.policyGuard.remainingDailyIntelBudgetUsd() + estimatedPriceUsd,
       );
-      const maxAmountMicros = usdToMicros(effectiveMaxUsd);
-
-      const accepts = Array.isArray(paymentRequired.accepts) ? paymentRequired.accepts : [];
-      const validAccept = accepts.find((item) => {
-        if (item.scheme !== "exact" || item.network !== network) return false;
-        const asset = typeof item.asset === "string" ? item.asset.toLowerCase() : "";
-        if (asset !== canonicalUsdc) return false;
-        const extra = (item.extra && typeof item.extra === "object" ? item.extra : {}) as Record<string, unknown>;
-        if (extra.assetTransferMethod && extra.assetTransferMethod !== "eip3009") return false;
-        const payTo = typeof item.payTo === "string" ? item.payTo : "";
-        if (!isAddress(payTo) || payTo.toLowerCase() === zeroAddress) return false;
-        if (allowedPayTo && !allowedPayTo.has(payTo.toLowerCase())) return false;
-        const rawAmt = item.amount ?? item.maxAmountRequired;
-        if (typeof rawAmt !== "string" || !/^\d+$/.test(rawAmt)) return false;
-        const amt = BigInt(rawAmt);
-        if (amt <= 0n || amt > maxAmountMicros) return false;
-        const timeoutSec = Number(item.maxTimeoutSeconds ?? 60);
-        if (!Number.isFinite(timeoutSec) || timeoutSec < 1 || timeoutSec > 3600) return false;
-        return true;
-      });
-
-      if (!validAccept) {
-        throw new Error(
-          `x402 security policy rejected 402 challenge (requires exact canonical USDC on ${network}, eip3009 only, valid payTo, bounded timeout, and amount <= $${effectiveMaxUsd.toFixed(4)}).`,
-        );
-      }
-
-      const rawAmount = String(validAccept.amount ?? validAccept.maxAmountRequired);
-      const signedAmountMicros = BigInt(rawAmount);
-      const actualSignedUsd = Number((Number(signedAmountMicros) / 1_000_000).toFixed(6));
-      const payTo = getAddress(String(validAccept.payTo));
-      const chainId = Number(network.split(":")[1]);
-      const extra = (validAccept.extra && typeof validAccept.extra === "object"
-        ? validAccept.extra
-        : {}) as Record<string, unknown>;
-      const tokenName = typeof extra.name === "string" && extra.name.trim() ? extra.name.trim() : "USD Coin";
-      const tokenVersion = typeof extra.version === "string" && extra.version.trim() ? extra.version.trim() : "2";
-      const nowSec = Math.floor(Date.now() / 1000);
-      const validAfter = BigInt(Math.max(0, nowSec - 60));
-      const boundedTimeout = Math.min(MAX_X402_TIMEOUT_SECONDS, Math.max(15, Math.floor(Number(validAccept.maxTimeoutSeconds ?? 60))));
-      const validBefore = BigInt(nowSec + boundedTimeout);
-      const nonce = (`0x${randomBytes(32).toString("hex")}`) as Hex;
-
-      const signature = await signer.signTypedData({
-        domain: {
-          name: tokenName,
-          version: tokenVersion,
-          chainId,
-          verifyingContract: CANONICAL_USDC[network],
-        },
-        types: EIP3009_TYPES,
-        primaryType: "TransferWithAuthorization",
-        message: {
-          from: signer.address,
-          to: payTo,
-          value: signedAmountMicros,
-          validAfter,
-          validBefore,
-          nonce,
-        },
-      });
-
-      const paymentPayload = {
-        x402Version: paymentRequired.x402Version ?? 2,
-        ...(paymentRequired.resource !== undefined ? { resource: paymentRequired.resource } : {}),
-        accepted: validAccept,
-        payload: {
-          signature,
-          authorization: {
-            from: signer.address,
-            to: payTo,
-            value: signedAmountMicros.toString(),
-            validAfter: validAfter.toString(),
-            validBefore: validBefore.toString(),
-            nonce,
-          },
-        },
-      };
-      const paymentSignatureHeader = Buffer.from(JSON.stringify(paymentPayload), "utf8").toString("base64");
+      const { paymentSignatureHeader, actualSignedUsd, validBefore } = await this.signX402Challenge(unpaid, signer, effectiveMaxUsd);
 
       // Persist the REAL signed PAYMENT-SIGNATURE to WAL atomically BEFORE transmitting
       const pendingWal = this.wal.recordPending({
@@ -768,48 +726,7 @@ export class TerenoBridge {
         "payment-signature": paymentSignatureHeader,
       };
 
-      let paidResponse: Response | null = null;
-      let paidBody: Record<string, unknown> = {};
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        if (this.options.policyGuard.isKillSwitchActive()) {
-          throw new TerenoPaymentPendingError(
-            "Kill switch activated during x402 settlement.",
-            async () => {
-              throw new Error("Resume via `nami recover` after releasing Kill Switch.");
-            },
-          );
-        }
-        try {
-          paidResponse = await this.fetchImpl(req.url, {
-            method: req.method,
-            headers: paidHeaders,
-            body: req.body,
-            redirect: "error",
-            signal: AbortSignal.timeout(15_000),
-          });
-          paidBody = await readJsonCapped<Record<string, unknown>>(paidResponse).catch(() => ({}));
-          if (![409, 502, 503, 504].includes(paidResponse.status)) break;
-        } catch {
-          if (attempt === 2) {
-            throw new TerenoPaymentPendingError(
-              "Payment outcome unknown; replay persisted WAL authorization.",
-              async () => {
-                throw new Error("Resume via `nami recover`.");
-              },
-            );
-          }
-        }
-        if (attempt === 2) {
-          throw new TerenoPaymentPendingError(
-            "Payment still processing; replay persisted WAL authorization.",
-            async () => {
-              throw new Error("Resume via `nami recover`.");
-            },
-          );
-        }
-        const retryAfter = Math.min(5000, Math.max(250, Number(paidResponse?.headers.get("retry-after") ?? 1) * 1000));
-        await new Promise((r) => setTimeout(r, retryAfter));
-      }
+      const { paidResponse, paidBody } = await this.sendPaidWithRetries(req, paidHeaders);
 
       if (!paidResponse || !paidResponse.ok) {
         if (pendingWalId) this.wal.markAborted(pendingWalId);
@@ -873,6 +790,280 @@ export class TerenoBridge {
         error: err instanceof Error ? err.message : String(err),
       };
     }
+  }
+
+  /** Free: shop catalog, live payment rails and the looks `wallet` owns. */
+  async fetchShop(wallet?: string): Promise<TerenoShopView> {
+    const q = wallet && isAddress(wallet) ? `?wallet=${wallet.toLowerCase()}` : "";
+    const res = await this.fetchImpl(`${this.baseUrl}/api/v1/nami/shop${q}`, {
+      method: "GET",
+      headers: this.defaultHeaders({ accept: "application/json" }),
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(res).catch(() => ({} as Record<string, unknown>));
+    if (!res.ok) throw new Error(`Tereno shop answered ${res.status}`);
+    return parseShopView(body);
+  }
+
+  /** Card or Pix: asks Tereno for a hosted checkout URL. Pays nothing and signs nothing here. */
+  async createShopCheckout(input: { itemId: string; wallet: string; method: "card" | "pix" }): Promise<{ checkoutUrl: string }> {
+    if (!SHOP_ITEM_ID.test(input.itemId) || !isAddress(input.wallet)) throw new Error("Invalid item or wallet.");
+    const res = await this.fetchImpl(`${this.baseUrl}/api/v1/nami/shop/checkout`, {
+      method: "POST",
+      headers: this.defaultHeaders({ "content-type": "application/json" }),
+      body: JSON.stringify({ itemId: input.itemId, wallet: input.wallet.toLowerCase(), method: input.method }),
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(res).catch(() => ({} as Record<string, unknown>));
+    const url = typeof body.checkoutUrl === "string" ? body.checkoutUrl : "";
+    if (!res.ok || !/^https:\/\/checkout\.stripe\.com\//.test(url)) {
+      throw new Error(typeof body.error === "string" ? body.error.slice(0, 160) : `Checkout unavailable (${res.status}).`);
+    }
+    return { checkoutUrl: url };
+  }
+
+  /**
+   * Buys one look for NAMI in USDC over x402 from the Intel Wallet. The owner
+   * confirms each purchase in the console first. The signed amount must equal
+   * the catalog price exactly and never exceed SHOP_MAX_ITEM_USD; the kill
+   * switch stops it; the authorization is written to the WAL before sending.
+   */
+  async buyShopItem(input: { itemId: string; wallet: string; expectedPriceUsd: number }): Promise<ShopBuyOutcome> {
+    if (!SHOP_ITEM_ID.test(input.itemId)) return { ok: false, error: "Unknown item." };
+    if (!isAddress(input.wallet)) return { ok: false, error: "NAMI's wallet address is invalid." };
+    if (!(input.expectedPriceUsd > 0) || input.expectedPriceUsd > SHOP_MAX_ITEM_USD) {
+      return { ok: false, error: `Shop items cost at most $${SHOP_MAX_ITEM_USD}.` };
+    }
+    const signer = this.options.intelSigner;
+    if (!signer) return { ok: false, error: "Unlock NAMI's work wallet first (Settings → Wallets)." };
+    if (signer.address.toLowerCase() !== input.wallet.toLowerCase()) {
+      return { ok: false, error: "The look must go to NAMI's own work wallet." };
+    }
+    if (this.options.policyGuard.isKillSwitchActive()) return { ok: false, error: "Stop all is on. Nothing was bought." };
+
+    const url = `${this.baseUrl}/api/v1/nami/shop/items/${input.itemId}/purchase?wallet=${input.wallet.toLowerCase()}`;
+    const req = { url, method: "POST" };
+    const baseHeaders = this.defaultHeaders({ "x-agent-wallet": signer.address });
+    let pendingWalId: string | null = null;
+    try {
+      const unpaid = await this.fetchImpl(url, { method: "POST", headers: baseHeaders, redirect: "error", signal: AbortSignal.timeout(15_000) });
+      if (unpaid.status === 409) return { ok: false, owned: true, error: "Already hers. Nothing was charged." };
+      if (unpaid.status !== 402) {
+        const body = await readJsonCapped<Record<string, unknown>>(unpaid).catch(() => ({} as Record<string, unknown>));
+        return { ok: false, error: typeof body.error === "string" ? body.error.slice(0, 160) : `Tereno answered ${unpaid.status}.` };
+      }
+      const { paymentSignatureHeader, actualSignedUsd, validBefore } = await this.signX402Challenge(
+        unpaid, signer, input.expectedPriceUsd, usdToMicros(input.expectedPriceUsd),
+      );
+      pendingWalId = this.wal.recordPending({
+        method: "POST",
+        url,
+        body: undefined,
+        wallet: signer.address,
+        amountUsd: actualSignedUsd,
+        paymentSignatureHeader,
+        priceValidUntil: new Date(Number(validBefore) * 1000).toISOString(),
+      }).id;
+      const { paidResponse, paidBody } = await this.sendPaidWithRetries(req, { ...baseHeaders, "payment-signature": paymentSignatureHeader });
+      if (!paidResponse || !paidResponse.ok) {
+        if (pendingWalId) this.wal.markAborted(pendingWalId);
+        return { ok: false, error: `Purchase failed (${paidResponse?.status ?? "network"}). Nothing was charged.` };
+      }
+      const purchaseId = typeof paidBody.purchaseId === "string" ? paidBody.purchaseId : undefined;
+      const receiptUrl = typeof paidBody.receiptUrl === "string" ? paidBody.receiptUrl : undefined;
+      const txHash = typeof paidBody.txHash === "string" ? paidBody.txHash : undefined;
+      this.wal.markSettled(pendingWalId, purchaseId);
+      this.options.ledger.record({
+        type: "cosmetic_purchase",
+        at: new Date().toISOString(),
+        itemId: input.itemId,
+        rail: "x402",
+        amountUsd: actualSignedUsd,
+        ...(purchaseId ? { purchaseId } : {}),
+        ...(receiptUrl ? { receiptUrl } : {}),
+        ...(txHash ? { txHash } : {}),
+      });
+      return { ok: true, paidUsd: actualSignedUsd, ...(purchaseId ? { purchaseId } : {}), ...(receiptUrl ? { receiptUrl } : {}), ...(txHash ? { txHash } : {}) };
+    } catch (err) {
+      if (err instanceof TerenoPaymentPendingError) {
+        return { ok: false, pending: true, error: `Payment still settling. WAL entry ${pendingWalId ?? "n/a"} kept; run \`nami recover\`, do not buy again.` };
+      }
+      if (pendingWalId) this.wal.markAborted(pendingWalId);
+      return { ok: false, error: err instanceof Error ? err.message.slice(0, 200) : String(err) };
+    }
+  }
+
+  /**
+   * Validates a 402 challenge against NAMI's x402 policy (exact scheme, canonical
+   * USDC on the configured network, EIP-3009 only, valid payTo, bounded timeout,
+   * amount <= maxUsd, and == exactAmountMicros when given) and signs it.
+   * Shared by every paid call so the policy lives in one place.
+   */
+  private async signX402Challenge(
+    unpaid: Response,
+    signer: SignerHandle,
+    effectiveMaxUsd: number,
+    exactAmountMicros?: bigint,
+  ): Promise<{ paymentSignatureHeader: string; actualSignedUsd: number; validBefore: bigint }> {
+    if (this.options.policyGuard.isKillSwitchActive()) {
+      throw new Error("Kill switch activated before x402 payment signing.");
+    }
+    const prHeader = unpaid.headers.get("payment-required");
+    if (!prHeader) {
+      throw new Error("402 challenge missing PAYMENT-REQUIRED header.");
+    }
+    const paymentRequired = JSON.parse(Buffer.from(prHeader, "base64").toString("utf8")) as {
+      x402Version?: number;
+      resource?: unknown;
+      accepts?: Array<Record<string, unknown>>;
+      extensions?: Record<string, unknown>;
+    };
+
+    // Reject dangerous gas-sponsoring / Permit2 auto-approval extensions
+    if (
+      paymentRequired.extensions &&
+      ("erc20ApprovalGasSponsoring" in paymentRequired.extensions ||
+        "eip2612GasSponsoring" in paymentRequired.extensions)
+    ) {
+      throw new Error("x402 security policy rejected challenge advertising ERC-20 approval sponsoring extension.");
+    }
+
+    const network = this.options.config.network;
+    const canonicalUsdc = CANONICAL_USDC[network].toLowerCase();
+    const allowedPayTo = parseAllowedPayTo();
+    const maxAmountMicros = usdToMicros(effectiveMaxUsd);
+
+    const accepts = Array.isArray(paymentRequired.accepts) ? paymentRequired.accepts : [];
+    const validAccept = accepts.find((item) => {
+      if (item.scheme !== "exact" || item.network !== network) return false;
+      const asset = typeof item.asset === "string" ? item.asset.toLowerCase() : "";
+      if (asset !== canonicalUsdc) return false;
+      const extra = (item.extra && typeof item.extra === "object" ? item.extra : {}) as Record<string, unknown>;
+      if (extra.assetTransferMethod && extra.assetTransferMethod !== "eip3009") return false;
+      const payTo = typeof item.payTo === "string" ? item.payTo : "";
+      if (!isAddress(payTo) || payTo.toLowerCase() === zeroAddress) return false;
+      if (allowedPayTo && !allowedPayTo.has(payTo.toLowerCase())) return false;
+      const rawAmt = item.amount ?? item.maxAmountRequired;
+      if (typeof rawAmt !== "string" || !/^\d+$/.test(rawAmt)) return false;
+      const amt = BigInt(rawAmt);
+      if (amt <= 0n || amt > maxAmountMicros) return false;
+      if (exactAmountMicros !== undefined && amt !== exactAmountMicros) return false;
+      const timeoutSec = Number(item.maxTimeoutSeconds ?? 60);
+      if (!Number.isFinite(timeoutSec) || timeoutSec < 1 || timeoutSec > 3600) return false;
+      return true;
+    });
+
+    if (!validAccept) {
+      throw new Error(
+        `x402 security policy rejected 402 challenge (requires exact canonical USDC on ${network}, eip3009 only, valid payTo, bounded timeout, and amount <= $${effectiveMaxUsd.toFixed(4)}).`,
+      );
+    }
+
+    const rawAmount = String(validAccept.amount ?? validAccept.maxAmountRequired);
+    const signedAmountMicros = BigInt(rawAmount);
+    const actualSignedUsd = Number((Number(signedAmountMicros) / 1_000_000).toFixed(6));
+    const payTo = getAddress(String(validAccept.payTo));
+    const chainId = Number(network.split(":")[1]);
+    const extra = (validAccept.extra && typeof validAccept.extra === "object"
+      ? validAccept.extra
+      : {}) as Record<string, unknown>;
+    const tokenName = typeof extra.name === "string" && extra.name.trim() ? extra.name.trim() : "USD Coin";
+    const tokenVersion = typeof extra.version === "string" && extra.version.trim() ? extra.version.trim() : "2";
+    const nowSec = Math.floor(Date.now() / 1000);
+    const validAfter = BigInt(Math.max(0, nowSec - 60));
+    const boundedTimeout = Math.min(MAX_X402_TIMEOUT_SECONDS, Math.max(15, Math.floor(Number(validAccept.maxTimeoutSeconds ?? 60))));
+    const validBefore = BigInt(nowSec + boundedTimeout);
+    const nonce = (`0x${randomBytes(32).toString("hex")}`) as Hex;
+
+    const signature = await signer.signTypedData({
+      domain: {
+        name: tokenName,
+        version: tokenVersion,
+        chainId,
+        verifyingContract: CANONICAL_USDC[network],
+      },
+      types: EIP3009_TYPES,
+      primaryType: "TransferWithAuthorization",
+      message: {
+        from: signer.address,
+        to: payTo,
+        value: signedAmountMicros,
+        validAfter,
+        validBefore,
+        nonce,
+      },
+    });
+
+    const paymentPayload = {
+      x402Version: paymentRequired.x402Version ?? 2,
+      ...(paymentRequired.resource !== undefined ? { resource: paymentRequired.resource } : {}),
+      accepted: validAccept,
+      payload: {
+        signature,
+        authorization: {
+          from: signer.address,
+          to: payTo,
+          value: signedAmountMicros.toString(),
+          validAfter: validAfter.toString(),
+          validBefore: validBefore.toString(),
+          nonce,
+        },
+      },
+    };
+    const paymentSignatureHeader = Buffer.from(JSON.stringify(paymentPayload), "utf8").toString("base64");
+    return { paymentSignatureHeader, actualSignedUsd, validBefore };
+  }
+
+  /** Sends a signed payment, retrying only on statuses Tereno uses for "still settling". */
+  private async sendPaidWithRetries(
+    req: { url: string; method: string; body?: string },
+    paidHeaders: Record<string, string>,
+  ): Promise<{ paidResponse: Response | null; paidBody: Record<string, unknown> }> {
+    let paidResponse: Response | null = null;
+    let paidBody: Record<string, unknown> = {};
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (this.options.policyGuard.isKillSwitchActive()) {
+        throw new TerenoPaymentPendingError(
+          "Kill switch activated during x402 settlement.",
+          async () => {
+            throw new Error("Resume via `nami recover` after releasing Kill Switch.");
+          },
+        );
+      }
+      try {
+        paidResponse = await this.fetchImpl(req.url, {
+          method: req.method,
+          headers: paidHeaders,
+          body: req.body,
+          redirect: "error",
+          signal: AbortSignal.timeout(15_000),
+        });
+        paidBody = await readJsonCapped<Record<string, unknown>>(paidResponse).catch(() => ({}));
+        if (![409, 502, 503, 504].includes(paidResponse.status)) break;
+      } catch {
+        if (attempt === 2) {
+          throw new TerenoPaymentPendingError(
+            "Payment outcome unknown; replay persisted WAL authorization.",
+            async () => {
+              throw new Error("Resume via `nami recover`.");
+            },
+          );
+        }
+      }
+      if (attempt === 2) {
+        throw new TerenoPaymentPendingError(
+          "Payment still processing; replay persisted WAL authorization.",
+          async () => {
+            throw new Error("Resume via `nami recover`.");
+          },
+        );
+      }
+      const retryAfter = Math.min(5000, Math.max(250, Number(paidResponse?.headers.get("retry-after") ?? 1) * 1000));
+      await new Promise((r) => setTimeout(r, retryAfter));
+    }
+    return { paidResponse, paidBody };
   }
 
   /** Signs EIP-712 AgentAction headers matching Tereno's agent-request-auth.ts domain. */

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { buildProgress, type ProgressRecord } from "../src/progress.js";
-import { meetsUnlock, WARDROBE_CATALOG, WardrobeStore } from "../src/wardrobe.js";
+import { isShopItem, meetsUnlock, WARDROBE_CATALOG, WardrobeStore } from "../src/wardrobe.js";
 
 const record = (days: string[]): ProgressRecord => ({ version: 1, activeDays: days, flagged: {}, announcedLevel: 1 });
 const today = new Date("2026-12-07T12:00:00Z");
@@ -62,5 +62,34 @@ describe("wardrobe", () => {
     assert.equal(view.items.find((i) => i.id === "visor-sentinel")!.requirement, "Sentinel level 3");
     assert.equal(view.items.find((i) => i.id === "ears-fox")!.requirement, "7-day streak");
     assert.ok(WARDROBE_CATALOG.every((i) => typeof meetsUnlock(i, p) === "boolean"));
+  });
+  it("never unlocks shop looks by progress; only Tereno's ownership list does", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nami-wardrobe-"));
+    try {
+      const store = new WardrobeStore(join(dir, "wardrobe.json"));
+      const maxed = buildProgress([], record(Array.from({ length: 400 }, (_, k) => new Date(Date.UTC(2025, 10, 1 + k)).toISOString().slice(0, 10))), today);
+      const shopIds = WARDROBE_CATALOG.filter(isShopItem).map((i) => i.id);
+      assert.ok(shopIds.length >= 4);
+      for (const id of shopIds) assert.equal(meetsUnlock(WARDROBE_CATALOG.find((i) => i.id === id)!, maxed), false);
+      const earned = store.unlockFrom(maxed).map((i) => i.id);
+      assert.ok(earned.every((id) => !shopIds.includes(id)));
+      assert.equal(store.equip("pet", "pet-kit").ok, false, "not bought yet");
+
+      const granted = store.grantOwned(["pet-kit", "ears-cat", "made-up"]).map((i) => i.id);
+      assert.deepEqual(granted, ["pet-kit"], "only shop looks can be granted, and only known ones");
+      assert.deepEqual(store.grantOwned(["pet-kit"]), [], "granting twice is a no-op");
+      assert.equal(store.equip("pet", "pet-kit").ok, true);
+
+      const view = store.view(maxed, new Map([["scarf-winter", { priceUsd: 1.25, priceBrl: 6.9 }]]));
+      const scarf = view.items.find((i) => i.id === "scarf-winter")!;
+      assert.equal(scarf.source, "shop");
+      assert.equal(scarf.priceUsd, 1.25, "Tereno's quote wins over the list price");
+      assert.equal(scarf.priceBrl, 6.9);
+      assert.equal(view.items.find((i) => i.id === "clip-base")!.priceUsd, 0.5, "list price as fallback");
+      assert.equal(view.items.find((i) => i.id === "ears-cat")!.source, "earned");
+      assert.equal(view.items.find((i) => i.id === "ears-cat")!.priceUsd, undefined, "earned looks have no price");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

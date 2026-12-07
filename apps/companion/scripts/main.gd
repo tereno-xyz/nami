@@ -58,6 +58,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_W: rig.apply_event({"state": "greeting", "gesture": "wave"})
 		KEY_O: rig.set_wardrobe({"head": "ears-cat", "chest": "pin-tereno", "hair": "clip-star", "pet": "pet-byte"})
 		KEY_P: rig.set_wardrobe({"head": "ears-fox", "face": "visor-sentinel", "chest": "pin-tereno"})
+		KEY_L: rig.set_wardrobe({"hair": "clip-base", "face": "glasses-holo", "chest": "scarf-winter", "pet": "pet-kit"})
 		KEY_0: rig.set_wardrobe({})
 		KEY_T: rig.apply_event({"type": "chat_reply", "state": "speaking", "text": "Checked it. Looks clean, but the owner can still mint more."})
 
@@ -78,6 +79,7 @@ func _capture(dir: String) -> void:
 		["sleep", {"state": "sleeping"}, Vector2.ZERO],
 		["wardrobe_cat_byte", {"type": "cosmetic", "details": {"wardrobe": {"head": "ears-cat", "chest": "pin-tereno", "hair": "clip-star", "pet": "pet-byte"}}}, Vector2(0.6, 0)],
 		["wardrobe_fox_visor", {"type": "cosmetic", "details": {"wardrobe": {"head": "ears-fox", "face": "visor-sentinel", "chest": "pin-tereno"}}}, Vector2(-0.8, 0)],
+		["wardrobe_shop", {"type": "cosmetic", "details": {"wardrobe": {"hair": "clip-base", "face": "glasses-holo", "chest": "scarf-winter", "pet": "pet-kit"}}}, Vector2(0.4, 0.1)],
 	]
 	for p in poses:
 		rig.reset(false)

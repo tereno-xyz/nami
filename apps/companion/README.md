@@ -27,6 +27,9 @@ godot --path . -- --offline         # no server, for art and motion work
 ```
 
 Keys: `1` calm · `2` working · `3` alert · `4` waiting · `5` happy · `6` sleep · `W` wave · `T` talk.
+Looks: `O` and `P` try earned looks, `L` tries the Season 1 shop looks, `0` takes everything off.
+Wardrobe art is drawn in code in `scripts/nami_wardrobe.gd` and must stay in step with
+`drawWardrobeItem` in `packages/dashboard/src/ui.ts` (same texture-space shapes).
 She follows the cursor.
 
 ## Visual regression sheet
