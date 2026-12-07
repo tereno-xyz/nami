@@ -101,6 +101,8 @@ export function renderAgentDashboardHtml(): string {
     transition: background-color 0.35s ease;
   }
   .nw-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+  .nw-stage iframe.nw-godot { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; z-index: 1; background: transparent; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+  .nw-stage iframe.nw-godot.ready { opacity: 1; }
   .nw-stage img.fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; display: none; z-index: 1; }
   .fx { position: absolute; pointer-events: none; display: none; }
   .nami-window[data-mood="found"] .fx-bang, .nami-window[data-mood="risk"] .fx-bang { display: block; }
@@ -130,6 +132,48 @@ export function renderAgentDashboardHtml(): string {
   .nw-actions { display: none; gap: 8px; }
   .nw-actions.visible { display: flex; }
   .nw-foot { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .nw-lvl { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--bg); background: var(--money); border-radius: 6px; padding: 2px 6px; letter-spacing: 0.02em; }
+  .nw-xp { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 0 -2px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; color: inherit; font: inherit; text-align: left; width: calc(100% + 4px); }
+  .nw-xp:hover { border-color: var(--line-2); }
+  .nw-xp-class { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .nw-xp-bar, .xp-bar { flex: 1; height: 6px; border-radius: 3px; background: #2A2925; overflow: hidden; min-width: 40px; }
+  .nw-xp-bar > div, .xp-bar > div { height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--money), #FFD98A); transition: width 0.8s ease; }
+  .nw-xp-num { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .prof-hero { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; }
+  .prof-level { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; text-align: center; background: conic-gradient(var(--money) calc(var(--pct, 0) * 1%), #2A2925 0); position: relative; }
+  .prof-level::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--surface); }
+  .prof-level > div { position: relative; }
+  .prof-level .num { font-size: 40px; font-weight: 700; line-height: 1; }
+  .prof-level .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
+  .prof-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .class-card { display: flex; flex-direction: column; gap: 10px; }
+  .trust-card { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
+  .trust-dial { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+    background: conic-gradient(var(--trust-c, #6EA8FE) calc(var(--pct, 0) * 1%), #2A2925 0); position: relative; }
+  .trust-dial::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--surface); }
+  .trust-dial > div { position: relative; }
+  .trust-dial .num { font-size: 30px; font-weight: 700; line-height: 1; }
+  .trust-dial .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
+  .trust-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+  .trust-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; }
+  .trust-links a { color: var(--muted); }
+  .trust-links [hidden] { display: none !important; }
+  @media (max-width: 640px) { .trust-card { grid-template-columns: 1fr; justify-items: start; } }
+  .class-card .lv { font-family: var(--mono); font-size: 12px; color: var(--money); }
+  .class-card.main { border-color: var(--money); }
+  .xp-row { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .xp-row:last-child { border-bottom: 0; }
+  .xp-row .n { font-family: var(--mono); color: var(--muted); }
+  .xp-row .x { font-family: var(--mono); color: var(--money); min-width: 70px; text-align: right; }
+  @media (max-width: 720px) { .prof-hero { grid-template-columns: 1fr; } }
+  .wd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .wd-card { display: flex; flex-direction: column; gap: 10px; }
+  .wd-card.locked { opacity: 0.72; }
+  .wd-card.worn { border-color: var(--gain); }
+  .wd-swatch { height: 96px; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #F4F1EA, #CFC8BA); display: grid; place-items: center; }
+  .wd-swatch canvas { width: 96px; height: 96px; }
+  .rar { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .rar.common { color: var(--muted); } .rar.rare { color: var(--info); } .rar.epic { color: var(--you); }
   .nw-now { display: flex; align-items: center; gap: 10px; }
   .nw-now .eyebrow { font-size: 11px; }
   .nw-task { flex: 1; min-width: 0; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -473,6 +517,7 @@ export function renderAgentDashboardHtml(): string {
         <div class="nw-id">
           <span class="nw-dot" id="presenceDot"></span>
           <span class="nw-name">NAMI</span>
+          <span class="nw-lvl" id="namiLevel" title="Level">L1</span>
           <span class="nw-label" id="presenceLabel">Ready</span>
           <span class="nw-ver" id="verTag">v0.2.1</span>
         </div>
@@ -504,6 +549,11 @@ export function renderAgentDashboardHtml(): string {
       <div class="nw-foot">
         <div class="nw-now"><span class="eyebrow">Now</span><span class="nw-task" id="namiTaskText">Starting up</span><span class="nw-pct" id="namiTaskPct"></span></div>
         <div class="nw-progress"><div id="namiTaskBar"></div></div>
+        <button type="button" class="nw-xp" id="namiXp" aria-label="Open NAMI's profile">
+          <span class="nw-xp-class" id="namiXpClass">Level 1</span>
+          <span class="nw-xp-bar"><div id="namiXpBar"></div></span>
+          <span class="nw-xp-num" id="namiXpNum">0 XP</span>
+        </button>
       </div>
       <form class="nw-ask" id="namiAskForm" autocomplete="off">
         <label class="sr-only" for="namiAskInput">Talk to NAMI</label>
@@ -527,6 +577,8 @@ export function renderAgentDashboardHtml(): string {
       <button type="button" class="nav-btn" data-view="work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span class="nav-label">Missions</span><span class="nav-badge" id="navWorkBadge"></span></button>
       <button type="button" class="nav-btn" data-view="investigate"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span class="nav-label">Investigate</span><span class="nav-badge" id="navMarketsBadge"></span></button>
       <button type="button" class="nav-btn" data-view="economy"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16" cy="13.5" r="1.3"/></svg><span class="nav-label">Wallet</span><span class="nav-badge" id="navEconBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="profile"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 16.8 6.1 20l1.3-6.5L2.5 8.9l6.6-.8z"/></svg><span class="nav-label">Profile</span><span class="nav-badge" id="navProfileBadge"></span></button>
+      <button type="button" class="nav-btn" data-view="wardrobe"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a2 2 0 0 1 2 2c0 1.5-2 2-2 3.5M12 9.5 3 17h18z"/></svg><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
       <button type="button" class="nav-btn" data-view="settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-label">Settings</span></button>
       <div class="rail-sep"></div>
       <button type="button" class="nav-btn kill-btn" id="killBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="nav-label" id="killBtnLabel">Stop everything</span></button>
@@ -927,6 +979,79 @@ export function renderAgentDashboardHtml(): string {
     </section>
 
     <!-- SETTINGS -->
+    <section class="view" id="view-profile" aria-labelledby="profileTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow">Profile</div>
+          <h1 class="view-title" id="profileTitle">Level and record</h1>
+          <p class="view-sub">XP counts real work only. It never goes down and it cannot be bought.</p>
+        </div>
+      </div>
+
+      <section class="card" aria-label="Level">
+        <div class="prof-hero">
+          <div class="prof-level" id="profLevelRing"><div><div class="num" id="profLevel">1</div><div class="lbl">LEVEL</div></div></div>
+          <div>
+            <div class="eyebrow" id="profMainClass">Sentinel</div>
+            <div style="font-size:22px;font-weight:600;margin:4px 0 12px;" id="profHeadline">Getting started</div>
+            <div style="display:flex;align-items:center;gap:12px;"><span class="xp-bar"><div id="profXpBar"></div></span><span class="nw-xp-num" id="profXpNum">0 / 100 XP</span></div>
+            <div class="prof-stats">
+              <span class="pill" id="profTotalXp">0 XP total</span>
+              <span class="pill" id="profStreak">Streak 0 days</span>
+              <span class="pill" id="profDays">0 days on watch</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid-3" id="profClasses"></div>
+
+      <div class="row">
+        <section class="card grow-1" aria-labelledby="xpFromTitle">
+          <div class="card-head"><h2 class="card-title" id="xpFromTitle">Where the XP came from</h2></div>
+          <div id="profLines"></div>
+        </section>
+        <section class="card grow-1" aria-labelledby="xpRulesTitle">
+          <div class="card-head"><h2 class="card-title" id="xpRulesTitle">How XP works</h2></div>
+          <div id="profRules" class="stat-sub" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="trustTitle">
+        <div class="card-head"><h2 class="card-title" id="trustTitle">Trust</h2><span class="pill" id="trustPill">Onchain · ERC-8004</span></div>
+        <div class="trust-card">
+          <div class="trust-dial" id="trustDial" role="img" aria-label="Trust score"><div><div class="num" id="trustScore">–</div><div class="lbl">OF 1000</div></div></div>
+          <div>
+            <div class="stat-value" style="font-size:20px;" id="trustTier">Not rated yet</div>
+            <div class="trust-meta" id="trustMeta"></div>
+            <p class="stat-sub" id="trustNote">Reading Base…</p>
+            <div class="trust-links">
+              <button type="button" class="btn secondary sm" id="trustIdentityBtn" hidden>Check for her free identity</button>
+              <a id="trustIdentityLink" target="_blank" rel="noopener noreferrer" hidden>Identity on Basescan</a>
+              <a id="trustRegistryLink" target="_blank" rel="noopener noreferrer">Reputation Registry</a>
+            </div>
+          </div>
+        </div>
+        <p class="stat-sub" style="margin-top:14px;">Tereno checks her quest work and writes one score a week to Base. Trust is the average weekly pass rate × 10, reaching full weight after 8 weeks. XP, levels and looks never count. You can buy looks, never Trust.</p>
+      </section>
+    </section>
+
+    <section class="view" id="view-wardrobe" aria-labelledby="wardrobeTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow">Wardrobe</div>
+          <h1 class="view-title" id="wardrobeTitle">Looks she earned</h1>
+          <p class="view-sub">Every look here is free and unlocked by her work. Looks never change verdicts, limits or approvals. Try one on and watch her window.</p>
+        </div>
+        <span class="pill" id="wardrobeCount">0 / 0 unlocked</span>
+      </div>
+      <div class="wd-grid" id="wardrobeGrid"></div>
+      <section class="card" aria-labelledby="shopTitle">
+        <div class="card-head"><h2 class="card-title" id="shopTitle">Shop</h2><span class="pill">Not live yet</span></div>
+        <p class="stat-sub">Paid looks and pets come later, at fixed prices, with no loot boxes. You can buy looks, never Trust.</p>
+      </section>
+    </section>
+
     <section class="view" id="view-settings" aria-labelledby="settingsTitle">
       <div class="view-head">
         <div>
@@ -941,6 +1066,19 @@ export function renderAgentDashboardHtml(): string {
         <p class="stat-sub" style="margin-bottom:14px;">Optional. Checks, quests and watching work without an LLM. Pick one, paste its key, and NAMI switches right away — no restart.</p>
         <div class="prov-grid" role="radiogroup" aria-label="Chat brain" id="provGrid"></div>
         <div id="provKeyArea" style="margin-top:16px;"></div>
+      </section>
+
+      <section class="card" aria-labelledby="motionTitle">
+        <div class="card-head"><h2 class="card-title" id="motionTitle">Motion</h2><span class="pill" id="motionPill">—</span></div>
+        <p class="stat-sub" style="margin-bottom:12px;">How NAMI moves in her window. Saved in this browser.</p>
+        <div class="field">
+          <label for="motionSel">Motion level</label>
+          <select id="motionSel">
+            <option value="full">Full — Godot rig, smoothest motion</option>
+            <option value="light">Light — built-in canvas rig, lowest CPU</option>
+            <option value="still">Still — no movement</option>
+          </select>
+        </div>
       </section>
 
       <div class="row">
@@ -1120,6 +1258,153 @@ function icon(name, size) {
 
 // ---------- Navigation ----------
 const VIEW_ALIAS = { today: 'home', markets: 'investigate', wallets: 'economy', wallet: 'economy', watch: 'work', missions: 'work', economy: 'economy' };
+// ---- XP and levels (server: src/progress.ts) ----
+const CLASS_BLURB = {
+  sentinel: 'Watches new Base launches and flags traps.',
+  bodyguard: 'Checks a token or contract before you act.',
+  worker: 'Does verified work on the Tereno network.',
+};
+function renderProgress(p) {
+  if (!p) return;
+  const cls = p.classes.find(c => c.id === p.mainClass) || p.classes[0];
+  const clsName = p.xp > 0 ? cls.name : 'Rookie';
+  document.getElementById('namiLevel').textContent = 'L' + p.level;
+  document.getElementById('namiLevel').title = 'Level ' + p.level + ' · ' + p.xp + ' XP';
+  document.getElementById('namiXpClass').textContent = clsName + ' · L' + p.level;
+  document.getElementById('namiXpBar').style.width = p.pct + '%';
+  document.getElementById('namiXpNum').textContent = p.levelXp + ' / ' + p.nextLevelXp + ' XP';
+
+  document.getElementById('profLevel').textContent = String(p.level);
+  document.getElementById('profLevelRing').style.setProperty('--pct', String(p.pct));
+  document.getElementById('profMainClass').textContent = clsName;
+  document.getElementById('profHeadline').textContent = p.xp > 0
+    ? (p.nextLevelXp - p.levelXp) + ' XP to level ' + (p.level + 1)
+    : 'Her first XP comes from her first day on watch.';
+  document.getElementById('profXpBar').style.width = p.pct + '%';
+  document.getElementById('profXpNum').textContent = p.levelXp + ' / ' + p.nextLevelXp + ' XP';
+  document.getElementById('profTotalXp').textContent = p.xp + ' XP total';
+  document.getElementById('profStreak').textContent = 'Streak ' + p.streakDays + ' day' + (p.streakDays === 1 ? '' : 's');
+  document.getElementById('profDays').textContent = p.daysOnWatch + ' day' + (p.daysOnWatch === 1 ? '' : 's') + ' on watch';
+
+  document.getElementById('profClasses').innerHTML = p.classes.map(c => {
+    const pct = c.nextLevelXp > 0 ? Math.round((c.levelXp / c.nextLevelXp) * 100) : 0;
+    return '<section class="card class-card' + (c.id === p.mainClass && p.xp > 0 ? ' main' : '') + '">'
+      + '<div class="card-head" style="margin:0;"><h2 class="card-title">' + esc(c.name) + '</h2><span class="lv">L' + c.level + '</span></div>'
+      + '<p class="stat-sub">' + esc(CLASS_BLURB[c.id] || '') + '</p>'
+      + '<div style="display:flex;align-items:center;gap:10px;"><span class="xp-bar"><div style="width:' + pct + '%"></div></span><span class="nw-xp-num">' + c.xp + ' XP</span></div>'
+      + '</section>';
+  }).join('');
+
+  document.getElementById('profLines').innerHTML = p.lines.map(l =>
+    '<div class="xp-row"><span>' + esc(l.label) + '</span><span class="n">× ' + l.count + '</span><span class="x">+' + l.xp + ' XP</span></div>'
+  ).join('');
+
+  const r = p.rules;
+  document.getElementById('profRules').innerHTML = [
+    '<div><strong>+' + r.dayOnWatch + ' XP</strong> for each day NAMI is on watch. Never needs money.</div>',
+    '<div><strong>+' + r.launchFlaggedBlock + ' XP</strong> per launch flagged as a trap, <strong>+' + r.launchFlaggedReview + '</strong> per launch flagged to review.</div>',
+    '<div><strong>+' + r.checkRun + ' XP</strong> per check before acting, for the first ' + r.checkDailyLimit + ' checks a day. Spending more never levels faster.</div>',
+    '<div><strong>+' + r.questVerified + ' XP</strong> per quest verified on Tereno, <strong>+' + r.reuseDividend + '</strong> each time your work is reused.</div>',
+    '<div>XP never goes down. Levels unlock looks, never power: they do not change verdicts, limits or approvals.</div>',
+  ].join('');
+}
+// ---- Trust (server: src/trust.ts) ----
+const TRUST_COLORS = { new: '#8C877D', building: '#F2B84B', trusted: '#6EA8FE', proven: '#7BD88F' };
+function renderTrust(t) {
+  if (!t) return;
+  const rated = t.status === 'rated' || (t.status === 'unreadable' && t.weeks > 0);
+  document.getElementById('trustScore').textContent = rated ? String(t.score) : '–';
+  const dial = document.getElementById('trustDial');
+  dial.style.setProperty('--pct', String(rated ? Math.round((t.score / t.max) * 100) : 0));
+  dial.style.setProperty('--trust-c', TRUST_COLORS[t.tier] || TRUST_COLORS.new);
+  dial.setAttribute('aria-label', rated ? 'Trust ' + t.score + ' of ' + t.max : 'Trust not rated yet');
+  document.getElementById('trustTier').textContent = rated ? t.tierName
+    : t.status === 'no_identity' ? 'No onchain identity yet' : 'Not rated yet';
+  const meta = [];
+  if (t.agentId) meta.push('<span class="pill">Agent #' + esc(t.agentId) + '</span>');
+  if (t.weeks > 0) meta.push('<span class="pill">' + t.weeks + ' week' + (t.weeks === 1 ? '' : 's') + '</span>');
+  if (t.avgPassRatePct !== null) meta.push('<span class="pill">' + t.avgPassRatePct + '% verified</span>');
+  meta.push('<span class="pill">' + (t.network === 'eip155:8453' ? 'Base' : 'Base Sepolia') + '</span>');
+  document.getElementById('trustMeta').innerHTML = meta.join('');
+  document.getElementById('trustNote').textContent = t.note;
+  document.getElementById('trustPill').textContent = t.status === 'unreadable' ? 'Base unreachable' : 'Onchain · ERC-8004';
+  const idBtn = document.getElementById('trustIdentityBtn');
+  idBtn.hidden = t.status !== 'no_identity';
+  idBtn.disabled = !t.wallet;
+  idBtn.title = t.wallet ? 'Free. Asks Tereno, never pays or signs.' : 'Set up the work wallet first';
+  const idLink = document.getElementById('trustIdentityLink');
+  idLink.hidden = !t.identityUrl;
+  if (t.identityUrl) idLink.href = t.identityUrl;
+  document.getElementById('trustRegistryLink').href = t.registryUrl;
+}
+document.getElementById('trustIdentityBtn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = 'Asking Tereno…';
+  try {
+    const res = await fetch('/api/trust/identity', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    if (data && data.trust) renderTrust(data.trust);
+    if (data && !data.ok && data.error) document.getElementById('trustNote').textContent = data.error;
+    else if (data && data.identity === 'not_registered') document.getElementById('trustNote').textContent = 'Not yet. Tereno grants it for free after 5 quests it has verified. Keep her working.';
+  } catch {
+    document.getElementById('trustNote').textContent = 'Could not reach the console. Try again.';
+  }
+  btn.textContent = label;
+  btn.disabled = false;
+});
+// ---- Wardrobe (server: src/wardrobe.ts) ----
+let lastWardrobe = null;
+function renderWardrobe(w) {
+  if (!w) return;
+  lastWardrobe = w;
+  const unlocked = w.items.filter(i => i.unlocked).length;
+  document.getElementById('wardrobeCount').textContent = unlocked + ' / ' + w.items.length + ' unlocked';
+  const seenKey = 'nami.wardrobe.seen';
+  let seen = 0;
+  try { seen = Number(localStorage.getItem(seenKey) || 0); } catch {}
+  const badge = document.getElementById('navWardrobeBadge');
+  badge.textContent = unlocked > seen ? String(unlocked - seen) : '';
+  if (document.getElementById('view-wardrobe').classList.contains('active')) {
+    try { localStorage.setItem(seenKey, String(unlocked)); } catch {}
+    badge.textContent = '';
+  }
+  document.getElementById('wardrobeGrid').innerHTML = w.items.map(i => {
+    const action = !i.unlocked
+      ? '<div style="display:flex;align-items:center;gap:10px;"><span class="xp-bar"><div style="width:' + i.progressPct + '%"></div></span><span class="nw-xp-num">' + esc(i.requirement) + '</span></div>'
+      : i.equipped
+        ? '<button type="button" class="btn secondary sm" data-wear-slot="' + esc(i.slot) + '" data-wear-item="">Take off</button>'
+        : '<button type="button" class="btn sm" data-wear-slot="' + esc(i.slot) + '" data-wear-item="' + esc(i.id) + '">Wear</button>';
+    return '<section class="card wd-card' + (i.unlocked ? '' : ' locked') + (i.equipped ? ' worn' : '') + '">'
+      + '<div class="wd-swatch"><canvas width="192" height="192" data-swatch="' + esc(i.id) + '" aria-hidden="true"></canvas></div>'
+      + '<div class="card-head" style="margin:0;"><h2 class="card-title">' + esc(i.name) + '</h2><span class="rar ' + esc(i.rarity) + '">' + esc(i.rarity) + '</span></div>'
+      + '<p class="stat-sub">' + esc(i.blurb) + '</p>'
+      + '<div class="stat-sub">' + esc(i.slot) + ' · ' + (i.unlocked ? (i.equipped ? 'wearing' : 'unlocked') : 'locked · ' + esc(i.requirement)) + '</div>'
+      + action + '</section>';
+  }).join('');
+  document.querySelectorAll('canvas[data-swatch]').forEach(c => {
+    if (typeof window.__namiDrawSwatch === 'function') window.__namiDrawSwatch(c, c.dataset.swatch);
+  });
+}
+document.getElementById('wardrobeGrid').addEventListener('click', async (e) => {
+  const btn = e.target instanceof Element ? e.target.closest('[data-wear-slot]') : null;
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/wardrobe/equip', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slot: btn.dataset.wearSlot, itemId: btn.dataset.wearItem || null }) });
+    const data = await res.json();
+    if (data && data.ok) {
+      renderWardrobe(data.wardrobe);
+      if (typeof window.__namiSetWardrobe === 'function') window.__namiSetWardrobe(data.wardrobe.equipped);
+    } else {
+      btn.disabled = false;
+    }
+  } catch { btn.disabled = false; }
+});
+
+document.getElementById('namiXp').addEventListener('click', (e) => { e.stopPropagation(); switchView('profile'); });
+
 function switchView(viewId) {
   if (viewId === 'chat') { openChat(); return; }
   const id = VIEW_ALIAS[viewId] || viewId;
@@ -1128,6 +1413,7 @@ function switchView(viewId) {
   if (id === 'work') loadNetworkAndWork();
   if (id === 'investigate') onMarketsOpen();
   if (id === 'economy') loadReport();
+  if (id === 'wardrobe' && lastWardrobe) renderWardrobe(lastWardrobe);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
@@ -1964,7 +2250,6 @@ async function refreshState() {
 
   document.getElementById('verTag').textContent = 'v' + s.version;
   document.getElementById('navEconBadge').textContent = usd(b.intelSpentTodayUsd, 2);
-  document.getElementById('navChatBadge').textContent = s.chat && s.chat.provider !== 'none' ? s.chat.provider : '';
 
   const killBtn = document.getElementById('killBtn');
   document.getElementById('killBtnLabel').textContent = b.killSwitchActive ? 'Stopped — release' : 'Stop everything';
@@ -2089,6 +2374,9 @@ async function refreshState() {
     + '<div><strong>Stop file</strong> · <code>' + esc(s.killSwitchPath) + '</code></div>';
 
   if (typeof window.__namiSyncState === 'function') window.__namiSyncState(s);
+  renderProgress(s.progress);
+  renderWardrobe(s.wardrobe);
+  renderTrust(s.trust);
   renderBrainSettings(s);
   renderMissions(s);
   applyHostedCopy(s);
@@ -2979,7 +3267,9 @@ document.addEventListener('visibilitychange', () => {
   const bgBtn = document.getElementById('rigBgBtn');
   const workHookBtn = document.getElementById('workHookBtn');
   if (!canvas || !canvas.getContext) return;
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d');
+  // The wardrobe previews borrow the drawing code with their own context.
+  const ctxSwap = (c) => { ctx = c; };
 
   let rigSpec = {
     canvasSize: 1024,
@@ -3002,7 +3292,110 @@ document.addEventListener('visibilitychange', () => {
     eyesHappy: '/character/textures/eyes_happy.png',
     eyesWink: '/character/textures/eyes_wink.png',
     mouthNeutral: '/character/textures/mouth_neutral.png',
+    neckUnderlay: '/character/textures/neck_underlay.png',
   };
+
+  // Rig points in texture space (see apps/companion/scripts/nami_rig.gd).
+  const NECK_BASE = [513, 560];
+  const NECK_TOP = [513, 470];
+  // Jawline of head.png, measured on the art.
+  const JAW = [[452, 438], [462, 445], [480, 462], [500, 476], [520, 486], [540, 478], [560, 466], [580, 451], [592, 440]];
+
+  // Clip to the head layer's face side of the jaw (above) or its neck side (below).
+  // The two regions overlap by a few pixels so no hairline seam can open.
+  function jawClip(above) {
+    ctx.beginPath();
+    if (above) {
+      ctx.moveTo(0, 0);
+      ctx.lineTo(1024, 0);
+      ctx.lineTo(1024, 1024);
+      ctx.lineTo(JAW[JAW.length - 1][0], 1024);
+      for (let i = JAW.length - 1; i >= 0; i--) ctx.lineTo(JAW[i][0], JAW[i][1] + 3);
+      ctx.lineTo(JAW[0][0], 1024);
+      ctx.lineTo(0, 1024);
+    } else {
+      ctx.moveTo(JAW[0][0], JAW[0][1] - 1);
+      for (let i = 1; i < JAW.length; i++) ctx.lineTo(JAW[i][0], JAW[i][1] - 1);
+      ctx.lineTo(JAW[JAW.length - 1][0], 1024);
+      ctx.lineTo(JAW[0][0], 1024);
+    }
+    ctx.closePath();
+    ctx.clip();
+  }
+
+  // Wardrobe items, drawn in texture space. Same shapes as the Godot rig
+  // (apps/companion/scripts/nami_wardrobe.gd); keep the two in step.
+  const W_INK = '#141012', W_ACCENT = '#E8401C', W_GOLD = '#F2B84B', W_BLUE = '#6EA8FE';
+  function wPoly(pts, fill, stroke, width) {
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width || 2; ctx.lineJoin = 'round'; ctx.stroke(); }
+  }
+  function wCircle(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+  function drawWardrobeItem(id, t, lx, ly) {
+    ctx.save();
+    if (id === 'pin-tereno') {
+      wCircle(420, 690, 24, '#FFFFFF'); wCircle(420, 690, 20, W_ACCENT);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(410, 680, 20, 5); ctx.fillRect(417.5, 680, 5, 20);
+    } else if (id === 'clip-star') {
+      const pts = [];
+      for (let k = 0; k < 10; k++) { const r = k % 2 ? 10 : 24; const a = -0.3 - Math.PI / 2 + k * Math.PI / 5; pts.push([372 + Math.cos(a) * r, 190 + Math.sin(a) * r]); }
+      wPoly(pts, W_GOLD, '#7A4A00', 2.5);
+    } else if (id === 'ears-cat' || id === 'ears-fox') {
+      const fox = id === 'ears-fox';
+      const extra = fox ? 16 : 0;
+      [-1, 1].forEach(side => {
+        const a = [512 + side * 117, 120], top = [512 + side * 92, 25 - extra], b = [512 + side * 42, 85];
+        const m = [(a[0] + b[0] + top[0]) / 3, (a[1] + b[1] + top[1]) / 3];
+        const lerp = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+        wPoly([a, top, b], fox ? '#F08A3D' : W_INK);
+        wPoly([lerp(a, m, 0.45), lerp(top, m, 0.4), lerp(b, m, 0.45)], fox ? '#FFDBBF' : W_ACCENT);
+        if (fox) wPoly([top, lerp(top, a, 0.28), lerp(top, b, 0.28)], '#FFFFFF');
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(top[0], top[1]); ctx.lineTo(b[0], b[1]);
+        ctx.strokeStyle = W_INK; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+      });
+    } else if (id === 'visor-sentinel') {
+      wPoly([[380, 298], [650, 310], [644, 368], [386, 356]], 'rgba(110,168,254,0.32)', W_BLUE, 3);
+      ctx.beginPath(); ctx.moveTo(398, 310); ctx.lineTo(520, 315); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+      wCircle(636, 322, 4, W_ACCENT);
+    } else if (id === 'pet-byte') {
+      const cx = 860 + Math.sin(t * 0.9) * 10, cy = 600 + Math.sin(t * 2.1) * 12;
+      ctx.beginPath(); ctx.ellipse(860, 690, 26, 6, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, cy - 34); ctx.lineTo(cx + 6, cy - 54); ctx.strokeStyle = W_INK; ctx.lineWidth = 3; ctx.stroke();
+      wCircle(cx + 6, cy - 56, 5, W_ACCENT);
+      wCircle(cx, cy, 35, W_INK); wCircle(cx, cy, 32, '#E8E4DA');
+      ctx.fillStyle = W_INK; ctx.fillRect(cx - 22, cy - 12, 44, 24);
+      wCircle(cx + lx * 8 - 8, cy + ly * 4, 4, W_BLUE); wCircle(cx + lx * 8 + 8, cy + ly * 4, 4, W_BLUE);
+      ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 35, cy + 6); ctx.lineTo(cx - 48, cy + 14); ctx.moveTo(cx + 35, cy + 6); ctx.lineTo(cx + 48, cy + 14); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  window.__namiSetWardrobe = function(equipped) { rig.wardrobe = equipped || {}; };
+  // Small preview of one item for the Wardrobe cards, cropped around it.
+  const SWATCH_BOX = {
+    'pin-tereno': [380, 650, 80], 'clip-star': [332, 150, 80], 'ears-cat': [370, 0, 284],
+    'ears-fox': [370, -10, 284], 'visor-sentinel': [370, 210, 290], 'pet-byte': [790, 520, 150],
+  };
+  window.__namiDrawSwatch = function(c, id) {
+    const box = SWATCH_BOX[id];
+    if (!box) return;
+    const prev = ctx;
+    const sctx = c.getContext('2d');
+    sctx.clearRect(0, 0, c.width, c.height);
+    sctx.save();
+    const sc = c.width / box[2];
+    sctx.scale(sc, sc);
+    sctx.translate(-box[0], -box[1]);
+    ctxSwap(sctx);
+    drawWardrobeItem(id, 0, 0, 0);
+    ctxSwap(prev);
+    sctx.restore();
+  };
+  function worn() {
+    return rig.wardrobe || (rig.snapshot && rig.snapshot.wardrobe && rig.snapshot.wardrobe.equipped) || {};
+  }
 
   const imgs = {};
   let loadedCount = 0;
@@ -3047,6 +3440,7 @@ document.addEventListener('visibilitychange', () => {
     eyeX: 0,
     eyeY: 0,
     headTilt: 0,
+    tiltVel: 0,
     headShiftX: 0,
     headShiftY: 0,
     hairLagX: 0,
@@ -3062,6 +3456,7 @@ document.addEventListener('visibilitychange', () => {
     lastUiKey: '',
     wasSleeping: false,
     ws: null,
+    wardrobe: null,
   };
 
   function computeMood(now) {
@@ -3069,7 +3464,7 @@ document.addEventListener('visibilitychange', () => {
     if (rig.state === 'offline' || rig.state === 'sleeping' || (s && s.budget && s.budget.killSwitchActive)) return 'sleep';
     if (rig.state === 'risk_detected') return 'risk';
     if (rig.state === 'needs_approval' || (s && s.approvals && s.approvals.pending && s.approvals.pending.length)) return 'approval';
-    if (rig.state === 'victory' || rig.state === 'quest_completed' || rig.state === 'credit_earned') return 'earned';
+    if (rig.state === 'victory' || rig.state === 'quest_completed' || rig.state === 'credit_earned' || rig.state === 'level_up') return 'earned';
     if (rig.activity && rig.activity.mood) return rig.activity.mood;
     if (rig.state === 'thinking' || rig.state === 'investigating' || rig.state === 'confused') return 'checking';
     if (rig.openJobsCount > 0 && now - rig.lastInteractMs > 1200) return 'found';
@@ -3168,6 +3563,10 @@ document.addEventListener('visibilitychange', () => {
 
   function applyBehaviorEvent(ev) {
     if (!ev) return;
+    if (ev.details && ev.details.wardrobe && typeof ev.details.wardrobe === 'object') {
+      rig.wardrobe = ev.details.wardrobe;
+      if (ev.type === 'cosmetic' && !ev.state) return;
+    }
     rig.lastInteractMs = performance.now();
     const now = performance.now();
 
@@ -3182,7 +3581,7 @@ document.addEventListener('visibilitychange', () => {
       if (ev.gesture === 'wave') rig.expression = 'wink';
       else if (ev.expression) rig.expression = ev.expression;
       else if (ev.state === 'risk_detected') rig.expression = 'risk_alert';
-      else if (ev.state === 'victory' || ev.state === 'quest_completed' || ev.state === 'credit_earned') rig.expression = 'happy';
+      else if (ev.state === 'victory' || ev.state === 'quest_completed' || ev.state === 'credit_earned' || ev.state === 'level_up') rig.expression = 'happy';
       else if (ev.state === 'thinking' || ev.state === 'investigating') rig.expression = 'thinking';
       else if (ev.state === 'sleeping' || ev.state === 'offline') rig.expression = 'sleep';
       else if (ev.state === 'greeting') rig.expression = 'happy';
@@ -3193,7 +3592,7 @@ document.addEventListener('visibilitychange', () => {
         const ms = Math.min(5000, Math.max(1800, String(ev.text || '').length * 24));
         rig.speakUntil = now + ms;
         rig.stateUntil = now + ms;
-      } else if (['greeting', 'victory', 'quest_completed', 'credit_earned', 'risk_detected', 'confused', 'needs_approval'].includes(ev.state)) {
+      } else if (['greeting', 'victory', 'quest_completed', 'credit_earned', 'level_up', 'risk_detected', 'confused', 'needs_approval'].includes(ev.state)) {
         rig.stateUntil = now + (ev.state === 'risk_detected' ? 6000 : ev.state === 'needs_approval' ? 15000 : 3600);
         if (ev.text) rig.speakUntil = now + 1600;
       } else {
@@ -3201,6 +3600,7 @@ document.addEventListener('visibilitychange', () => {
       }
     }
 
+    if (ev.state === 'level_up') rig.coin = 'LEVEL UP';
     if (ev.state === 'credit_earned' || ev.state === 'quest_completed') {
       rig.coin = typeof ev.costUsd === 'number' && ev.costUsd > 0 ? '+$' + ev.costUsd.toFixed(4) : '+$';
     }
@@ -3269,6 +3669,118 @@ document.addEventListener('visibilitychange', () => {
     }
   }
   connectCompanionWs();
+
+  // ---- Motion level: Full (Godot web rig), Light (this canvas rig), Still ----
+  // Full loads the Godot export of apps/companion in a same-origin iframe and
+  // feeds it the pose this script already computes, so both rigs show the same
+  // state. If the export is missing or fails, NAMI stays on the canvas rig.
+  const MOTION_KEY = 'nami.motion';
+  const motionSel = document.getElementById('motionSel');
+  const motionPill = document.getElementById('motionPill');
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const godot = { frame: null, api: null, state: 'off', lastPose: '', lastLook: '', timer: 0 };
+  let motionMode = 'light';
+  try { motionMode = localStorage.getItem(MOTION_KEY) || (reducedMotion ? 'still' : 'full'); } catch { motionMode = reducedMotion ? 'still' : 'full'; }
+  if (!['full', 'light', 'still'].includes(motionMode)) motionMode = 'full';
+
+  function updateMotionPill() {
+    if (!motionPill) return;
+    if (motionMode === 'still') motionPill.textContent = 'Still';
+    else if (motionMode === 'light') motionPill.textContent = 'Light';
+    else motionPill.textContent = godot.state === 'ready' ? 'Full · Godot' : godot.state === 'loading' ? 'Full · loading' : 'Full unavailable · using Light';
+  }
+
+  function stopGodot(nextState) {
+    clearTimeout(godot.timer);
+    if (godot.frame) godot.frame.remove();
+    godot.frame = null;
+    godot.api = null;
+    godot.state = nextState || 'off';
+    godot.lastPose = '';
+    godot.lastLook = '';
+    canvas.style.visibility = '';
+    updateMotionPill();
+  }
+
+  async function startGodot() {
+    if (godot.frame || motionMode !== 'full') return;
+    godot.state = 'loading';
+    updateMotionPill();
+    try {
+      const head = await fetch('/companion-web/index.html', { method: 'HEAD' });
+      if (!head.ok) { stopGodot('missing'); return; }
+    } catch { stopGodot('missing'); return; }
+    if (motionMode !== 'full') { stopGodot(); return; }
+    const frame = document.createElement('iframe');
+    frame.className = 'nw-godot';
+    frame.src = '/companion-web/index.html';
+    frame.title = 'NAMI';
+    frame.tabIndex = -1;
+    frame.setAttribute('aria-hidden', 'true');
+    canvas.after(frame);
+    godot.frame = frame;
+    godot.timer = setTimeout(() => { if (godot.state !== 'ready') stopGodot('failed'); }, 20000);
+  }
+
+  window.addEventListener('message', (e) => {
+    if (!godot.frame || e.source !== godot.frame.contentWindow || e.origin !== location.origin) return;
+    const type = e.data && e.data.type;
+    if (type === 'nami-companion-ready') {
+      const api = godot.frame.contentWindow && godot.frame.contentWindow.namiCompanion;
+      if (!api) { stopGodot('failed'); return; }
+      clearTimeout(godot.timer);
+      godot.api = api;
+      godot.state = 'ready';
+      godot.frame.classList.add('ready');
+      canvas.style.visibility = 'hidden';
+      updateMotionPill();
+    } else if (type === 'nami-companion-failed') {
+      stopGodot('failed');
+    }
+  });
+
+  function setMotionMode(mode) {
+    motionMode = mode;
+    try { localStorage.setItem(MOTION_KEY, mode); } catch {}
+    if (motionSel) motionSel.value = mode;
+    if (mode === 'full') startGodot(); else stopGodot();
+    rig.lastFrameMs = 0;
+    updateMotionPill();
+  }
+  if (motionSel) {
+    motionSel.value = motionMode;
+    motionSel.addEventListener('change', () => setMotionMode(motionSel.value));
+  }
+  updateMotionPill();
+  if (motionMode === 'full') startGodot();
+
+  // Send the console's pose to the Godot rig; returns false if Godot is not in charge.
+  function driveGodot(now) {
+    if (godot.state !== 'ready' || !godot.api) return false;
+    const mood = rig.mood;
+    const speaking = now < rig.speakUntil;
+    const expression = mood === 'earned' ? 'happy' : mood === 'found' && !speaking ? 'surprised' : rig.expression;
+    const gesture = rig.gesture === 'wave' ? 'wave' : '';
+    const wardrobe = worn();
+    const poseKey = mood + '|' + expression + '|' + gesture + '|' + (speaking ? rig.speakUntil : 0) + '|' + JSON.stringify(wardrobe);
+    try {
+      if (poseKey !== godot.lastPose) {
+        godot.lastPose = poseKey;
+        godot.api.push(JSON.stringify({ type: 'pose', mood, expression, gesture, wardrobe, talkSeconds: speaking ? (rig.speakUntil - now) / 1000 : 0 }));
+      }
+      const lx = mood === 'sleep' ? 0 : mood === 'found' ? 0.8 : rig.mouseNormX;
+      const ly = mood === 'sleep' ? 0 : mood === 'found' ? -0.2 : rig.mouseNormY;
+      const lookKey = lx.toFixed(2) + ',' + ly.toFixed(2);
+      if (lookKey !== godot.lastLook) {
+        godot.lastLook = lookKey;
+        godot.api.look(lx, ly);
+      }
+    } catch {
+      stopGodot('failed');
+      return false;
+    }
+    return true;
+  }
 
   function drawAnimeMouth(now) {
     const mx = rigSpec.mouth.cx;
@@ -3344,9 +3856,11 @@ document.addEventListener('visibilitychange', () => {
       rig.stateUntil = 0;
     }
     updateMoodUi(now);
+    if (driveGodot(now)) return;
 
+    const still = motionMode === 'still';
     const active = (rig.mood !== 'idle' && rig.mood !== 'sleep') || now < rig.speakUntil || (now - rig.lastInteractMs < 2400);
-    const minDelta = rig.mood === 'sleep' ? 100 : active ? 33 : 66;
+    const minDelta = still ? 250 : rig.mood === 'sleep' ? 100 : active ? 33 : 66;
     if (now - rig.lastFrameMs < minDelta) return;
     const dt = Math.min(0.1, (now - (rig.lastFrameMs || now)) / 1000);
     rig.lastFrameMs = now;
@@ -3367,7 +3881,8 @@ document.addEventListener('visibilitychange', () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    const t = now * 0.001;
+    // Still: one calm pose per mood, no breathing, blinking or cursor follow.
+    const t = still ? 0 : now * 0.001;
     const mood = rig.mood;
     const sleeping = mood === 'sleep';
 
@@ -3376,7 +3891,9 @@ document.addEventListener('visibilitychange', () => {
       rig.nextBlinkAt = now + 1500;
     }
     rig.wasSleeping = sleeping;
-    if (!sleeping) {
+    if (still) {
+      rig.blinkProgress = sleeping ? 1 : 0;
+    } else if (!sleeping) {
       if (now >= rig.nextBlinkAt) {
         const el = (now - rig.nextBlinkAt) / 1000;
         if (el < 0.075) rig.blinkProgress = el / 0.075;
@@ -3391,8 +3908,10 @@ document.addEventListener('visibilitychange', () => {
     }
 
     // Eyes: cursor tracking, overridden by mood (focus down while working, glance aside when work appears)
-    let targetEyeX = rig.mouseNormX * 11.5;
-    let targetEyeY = rig.mouseNormY * 6.5;
+    const lookX = still ? 0 : rig.mouseNormX;
+    const lookY = still ? 0 : rig.mouseNormY;
+    let targetEyeX = lookX * 11.5;
+    let targetEyeY = lookY * 6.5;
     if (sleeping) { targetEyeX = 0; targetEyeY = 2; }
     else if (mood === 'working') { targetEyeX = -5 + Math.sin(t * 1.6) * 3; targetEyeY = 6; }
     else if (mood === 'found') { targetEyeX = 11; targetEyeY = -2; }
@@ -3400,37 +3919,75 @@ document.addEventListener('visibilitychange', () => {
     rig.eyeX += (targetEyeX - rig.eyeX) * 0.15;
     rig.eyeY += (targetEyeY - rig.eyeY) * 0.15;
 
-    const targetTilt =
-      sleeping ? 0.12 + Math.sin(t * 0.85) * 0.02 :
-      mood === 'risk' ? Math.sin(t * 26) * 0.05 * Math.max(0, 1 - ((now - rig.lastInteractMs) / 900)) + 0.03 :
-      mood === 'working' ? -0.07 + Math.sin(t * 4.2) * 0.02 :
-      mood === 'found' ? -0.09 :
-      mood === 'checking' ? -0.05 :
-      mood === 'approval' ? 0.04 :
-      rig.state === 'greeting' ? Math.sin(t * 5.2) * 0.065 :
-      (rig.mouseNormX * 0.065 + Math.sin(t * 1.15) * 0.016);
-    rig.headTilt += (targetTilt - rig.headTilt) * 0.12;
+    // Motion follows the rules of the Godot rig (apps/companion), which is what
+    // keeps the neck from splitting:
+    //   - one transform chain: body -> neck -> head, no free offsets on a layer;
+    //   - one breath, on the body; the head inherits it;
+    //   - the head turns from the base of the neck (40 % neck, 60 % head),
+    //     clamped to about 6 degrees, driven by a spring;
+    //   - the skin below the jaw stays on the body, and neck_underlay.png fills
+    //     what the turning jaw uncovers.
+    const MAX_TILT = 0.105;
+    let targetTilt =
+      sleeping ? 0.08 + Math.sin(t * 0.85) * 0.007 :
+      mood === 'risk' ? Math.sin(t * 26) * 0.045 * Math.max(0, 1 - ((now - rig.lastInteractMs) / 900)) + 0.035 :
+      mood === 'working' ? -0.052 + Math.sin(t * 4.2) * 0.009 :
+      mood === 'found' ? -0.07 :
+      mood === 'checking' ? -0.04 :
+      mood === 'approval' ? 0.06 :
+      (lookX * 0.095 + Math.sin(t * 1.15) * 0.014);
+    if (rig.gesture === 'wave' || rig.state === 'greeting') targetTilt += Math.sin(t * 5.2) * 0.05;
+    targetTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, targetTilt));
+    rig.tiltVel += ((targetTilt - rig.headTilt) * 70 - rig.tiltVel * 13) * dt;
+    rig.headTilt += rig.tiltVel * dt;
 
-    const targetShiftX = sleeping ? 0 : mood === 'found' ? 10 : rig.mouseNormX * 9.0;
-    const targetShiftY = sleeping ? 4 : mood === 'approval' ? 8 : rig.mouseNormY * 5.5;
-    rig.headShiftX += (targetShiftX - rig.headShiftX) * 0.12;
-    rig.headShiftY += (targetShiftY - rig.headShiftY) * 0.12;
+    // headShiftX is the body's sway; headShiftY lifts or drops the neck a little.
+    const targetSwayX = sleeping ? 0 : mood === 'found' ? 4 : lookX * 5.0;
+    const targetNeckY =
+      sleeping ? 3 :
+      mood === 'approval' ? 2.5 :
+      mood === 'risk' ? -2.5 :
+      mood === 'working' ? 1.5 + Math.abs(Math.sin(t * 4.2)) * 1.5 :
+      lookY * 2.5;
+    rig.headShiftX += (targetSwayX - rig.headShiftX) * 0.12;
+    rig.headShiftY += (targetNeckY - rig.headShiftY) * 0.15;
 
-    const hairForce = (-rig.headShiftX * 0.9 - rig.hairLagX) * 16.0;
-    rig.hairLagVel = (rig.hairLagVel + hairForce * dt) * Math.pow(0.16, dt);
-    rig.hairLagX = Math.max(-18, Math.min(18, rig.hairLagX + rig.hairLagVel * dt));
+    // Back hair lags behind the turn, then settles.
+    const hairTarget = Math.max(-0.06, Math.min(0.06, -rig.tiltVel * 0.09));
+    rig.hairLagVel += ((hairTarget - rig.hairLagX) * 55 - rig.hairLagVel * 5.5) * dt;
+    rig.hairLagX += rig.hairLagVel * dt;
 
     const breathSpeed = sleeping ? 1.05 : 1.75;
     const breathPhase = Math.sin(t * breathSpeed);
-    const torsoBreathY = breathPhase * (sleeping ? 6.5 : 4.2);
-    const torsoScaleY = 1.0 + breathPhase * 0.009;
-    const headBreathY = Math.sin(t * breathSpeed - 0.35) * (sleeping ? 7.5 : 5.0);
-    const cheerBounce = mood === 'earned' ? -Math.abs(Math.sin(t * 7.0)) * 22 : 0;
-    const workBob = mood === 'working' ? Math.abs(Math.sin(t * 4.2)) * 6 : 0;
+    const cheerBounce = mood === 'earned' ? -Math.abs(Math.sin(t * 7.0)) * 15 : 0;
+    const waveSwayX = rig.gesture === 'wave' ? Math.sin(t * 5.2) * 5 : 0;
+    const chestY = breathPhase * (sleeping ? 4.5 : 3.0) + cheerBounce;
+    const chestScaleY = 1.0 + breathPhase * 0.006;
 
     const scale = Math.max(cssW / 1024, cssH / 1024) * 1.02;
     const offsetX = (cssW - 1024 * scale) * 0.5;
     const offsetY = 2;
+
+    const neckTilt = rig.headTilt * 0.4;
+    const headTilt = rig.headTilt * 0.6;
+    function applyBody() {
+      ctx.translate(rig.headShiftX + waveSwayX, chestY);
+      ctx.translate(512, 1024);
+      ctx.scale(1.0, chestScaleY);
+      ctx.translate(-512, -1024);
+    }
+    function applyNeck() {
+      applyBody();
+      ctx.translate(NECK_BASE[0], NECK_BASE[1] + rig.headShiftY);
+      ctx.rotate(neckTilt);
+      ctx.translate(-NECK_BASE[0], -NECK_BASE[1]);
+    }
+    function applyHead() {
+      applyNeck();
+      ctx.translate(NECK_TOP[0], NECK_TOP[1]);
+      ctx.rotate(headTilt);
+      ctx.translate(-NECK_TOP[0], -NECK_TOP[1]);
+    }
 
     ctx.save();
     if (sleeping) ctx.filter = 'brightness(0.62) saturate(0.7)';
@@ -3439,31 +3996,43 @@ document.addEventListener('visibilitychange', () => {
 
     if (imgs.hairBack) {
       ctx.save();
-      ctx.translate(512 + rig.hairLagX, 512 + torsoBreathY * 0.6 + cheerBounce * 0.6);
-      ctx.rotate(-rig.headTilt * 0.35);
-      ctx.drawImage(imgs.hairBack, -512, -512, 1024, 1024);
+      applyNeck();
+      ctx.translate(NECK_TOP[0], NECK_TOP[1]);
+      ctx.rotate(headTilt * 0.6 + rig.hairLagX);
+      ctx.translate(-NECK_TOP[0], -NECK_TOP[1]);
+      ctx.drawImage(imgs.hairBack, 0, 0, 1024, 1024);
       ctx.restore();
     }
 
-    const waveSwayX = rig.gesture === 'wave' ? Math.sin(t * 5.2) * 10 : 0;
-    const waveShoulderTilt = rig.gesture === 'wave' ? Math.sin(t * 5.2) * 0.024 : 0;
+    if (imgs.neckUnderlay) {
+      ctx.save();
+      applyNeck();
+      ctx.drawImage(imgs.neckUnderlay, 0, 0, 1024, 1024);
+      ctx.restore();
+    }
+
     if (imgs.torso) {
       ctx.save();
-      ctx.translate(512 + rig.headShiftX * 0.18 + waveSwayX * 0.5, 1024 + torsoBreathY + cheerBounce * 0.8);
-      ctx.rotate(waveShoulderTilt);
-      ctx.scale(1.0, torsoScaleY);
-      ctx.drawImage(imgs.torso, -512, -1024, 1024, 1024);
+      applyBody();
+      ctx.drawImage(imgs.torso, 0, 0, 1024, 1024);
+      if (worn().chest) drawWardrobeItem(worn().chest, t, 0, 0);
       ctx.restore();
     }
 
     if (imgs.head) {
-      const px = rigSpec.headPivot[0];
-      const py = rigSpec.headPivot[1];
+      // The neck skin painted on head.png, below the jaw, belongs to the body.
       ctx.save();
-      ctx.translate(px + rig.headShiftX + waveSwayX * 0.6, py + headBreathY + cheerBounce + rig.headShiftY * 0.5 + workBob);
-      ctx.rotate(rig.headTilt);
-      ctx.translate(-px, -py);
+      applyBody();
+      jawClip(false);
       ctx.drawImage(imgs.head, 0, 0, 1024, 1024);
+      ctx.restore();
+
+      ctx.save();
+      applyHead();
+      ctx.save();
+      jawClip(true);
+      ctx.drawImage(imgs.head, 0, 0, 1024, 1024);
+      ctx.restore();
 
       const happyEyes = (rig.expression === 'happy' || mood === 'earned') && !sleeping;
       const winkEyes = rig.expression === 'wink' && !sleeping && !happyEyes;
@@ -3478,7 +4047,7 @@ document.addEventListener('visibilitychange', () => {
           ctx.beginPath();
           ctx.ellipse(eye.eyeCx, eye.eyeCy, eye.eyeRx, eye.eyeRy, ((eye.angleDeg || 0) * Math.PI) / 180, 0, Math.PI * 2);
           ctx.clip();
-          const irisScale = mood === 'risk' ? 0.8 : mood === 'found' ? 1.06 : 1.0;
+          const irisScale = mood === 'found' ? 1.06 : 1.0; // shrinking shows the painted eye behind
           const dw = irisImg.width * irisScale;
           const dh = irisImg.height * irisScale;
           ctx.drawImage(irisImg, eye.cx + rig.eyeX - dw * 0.5, eye.cy + rig.eyeY - dh * 0.5, dw, dh);
@@ -3508,8 +4077,11 @@ document.addEventListener('visibilitychange', () => {
       }
 
       drawAnimeMouth(now);
+      const w = worn();
+      ['hair', 'head', 'face'].forEach(slot => { if (w[slot]) drawWardrobeItem(w[slot], t, 0, 0); });
       ctx.restore();
     }
+    if (worn().pet) drawWardrobeItem(worn().pet, t, lookX, lookY);
 
     ctx.restore();
   }

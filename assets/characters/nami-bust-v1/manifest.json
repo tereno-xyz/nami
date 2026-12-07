@@ -12,7 +12,7 @@
     "rig": "rig.json",
     "preview": "preview.png"
   },
-  "fileCount": 15,
+  "fileCount": 16,
   "checksumsSha256": {
     "LICENSE": "e8e17bd96b92d1f0bb2ac1f0c092d41614e9fdbd97fdf0bc7185c8ef4014aca7",
     "character.json": "136b686b7c8f6594d9377a7c0800f8de47f33285bb42bcf30b4b1e76703cbeb5",
@@ -28,6 +28,7 @@
     "textures/iris_l.png": "dce7a3ea226c4a7ba498879432a9bc51b533dec9462938f7cdbb25151e3dd77e",
     "textures/iris_r.png": "13c3e14aefec56802143399c895aa995d579327c1a91b3d608f7e743e57c8421",
     "textures/mouth_neutral.png": "f906a43382a605f0632f5095c663a6a740e41ea6b400cfddfeb0199e0e5f316a",
+    "textures/neck_underlay.png": "966274d2157ae5a21bcc4c33d8d25e000d691c0cb650b9cff428d97246f41f5e",
     "textures/torso.png": "c6f570da3c207531fd3f0d63466fe089f3e7dfdaf9c88f500c13ef40d0a7ec9f"
   }
 }

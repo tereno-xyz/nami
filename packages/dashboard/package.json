@@ -12,7 +12,11 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "assets", "README.md"],
+  "files": [
+    "dist",
+    "assets",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -24,6 +28,7 @@
     "@tereno/nami-economics": "workspace:*",
     "@tereno/nami-markets": "workspace:*",
     "@tereno/nami-tereno-bridge": "workspace:*",
+    "viem": "^2.52.2",
     "ws": "^8.18.0"
   },
   "devDependencies": {

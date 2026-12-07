@@ -11,6 +11,16 @@ cd ~/Documentos/projetos/nami
 pnpm run check
 ```
 
+### Full motion (Godot companion)
+
+The console's Full motion level loads the Godot web export from `packages/dashboard/assets/companion-web/` (git-ignored build output). Without it, the console falls back to the canvas rig (Light) on its own. To ship Full motion in a release, export it before packing:
+
+```bash
+apps/companion/export-web.sh   # Godot 4.3 + web_nothreads_release template; adds ~12 MB gzip to the dashboard package
+```
+
+The CI release workflow does not run this step yet.
+
 ## 2. Commit & GitHub Push (`tereno-xyz/nami`)
 
 ```bash
