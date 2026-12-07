@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NAMI</title>
+<style>
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: transparent; }
+#canvas { display: block; width: 100%; height: 100%; background: transparent; }
+#canvas:focus { outline: none; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" aria-label="NAMI"></canvas>
+<script src="$GODOT_URL"></script>
+<script>
+// NAMI companion shell: no splash, transparent, embedded in the console.
+// The console listens for these messages; see initNamiLivingRig in ui.ts.
+(function () {
+  const tell = (type, detail) => {
+    if (window.parent !== window) window.parent.postMessage({ type, detail: detail || '' }, location.origin);
+  };
+  const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+  if (missing.length) { tell('nami-companion-failed', 'missing: ' + missing.join(', ')); return; }
+  const engine = new Engine($GODOT_CONFIG);
+  engine.startGame({}).catch((err) => tell('nami-companion-failed', String(err && err.message || err)));
+}());
+</script>
+</body>
+</html>

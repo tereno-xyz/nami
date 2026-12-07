@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.0.0",
+  "rigVersion": "nami-bust-2d-v1",
+  "style": "2d-anime-bust",
+  "canvasSize": 1024,
+  "backdropHex": "#FBF0E1",
+  "headPivot": [
+    513.5,
+    483.4
+  ],
+  "eyes": {
+    "left": {
+      "cx": 451.0,
+      "cy": 329.0,
+      "irisW": 56,
+      "irisH": 48,
+      "eyeX0": 405,
+      "eyeX1": 494,
+      "eyeY0": 307,
+      "eyeY1": 351,
+      "eyeCx": 450.0,
+      "eyeCy": 329.0,
+      "eyeRx": 45.0,
+      "eyeRy": 23.0,
+      "angleDeg": 5.0
+    },
+    "right": {
+      "cx": 591.0,
+      "cy": 338.0,
+      "irisW": 54,
+      "irisH": 46,
+      "eyeX0": 548,
+      "eyeX1": 633,
+      "eyeY0": 317,
+      "eyeY1": 360,
+      "eyeCx": 590.5,
+      "eyeCy": 338.5,
+      "eyeRx": 43.0,
+      "eyeRy": 22.0,
+      "angleDeg": 4.0
+    }
+  },
+  "mouth": {
+    "cx": 524.7,
+    "cy": 427.2
+  },
+  "textures": {
+    "hairBack": "textures/hair_back.png",
+    "torso": "textures/torso.png",
+    "head": "textures/head.png",
+    "bangsFront": "textures/bangs_front.png",
+    "irisL": "textures/iris_l.png",
+    "irisR": "textures/iris_r.png",
+    "eyesClosed": "textures/eyes_closed.png",
+    "eyesHappy": "textures/eyes_happy.png",
+    "eyesWink": "textures/eyes_wink.png",
+    "mouthNeutral": "textures/mouth_neutral.png",
+    "preview": "preview.png"
+  }
+}

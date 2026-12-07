@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -124,6 +124,11 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
       assert.ok(scriptMatch?.[1], "Missing inline dashboard script");
       assert.doesNotThrow(() => new Function(scriptMatch[1]!));
+      // Every element the script looks up by id must exist (a missing one broke state rendering in v0.2.x).
+      const referenced = new Set([...scriptMatch[1]!.matchAll(/getElementById\('([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]!));
+      const declared = new Set([...html.matchAll(/id=\\?"([A-Za-z0-9_-]+)/g)].map((m) => m[1]!));
+      for (const m of scriptMatch[1]!.matchAll(/\.id = '([A-Za-z0-9_-]+)'/g)) declared.add(m[1]!);
+      assert.deepEqual([...referenced].filter((id) => !declared.has(id)), []);
       assert.ok(html.includes("Designed to work"), "Missing NAMI work tagline");
       assert.ok(html.includes("https://www.tereno.xyz/docs/nami"), "Missing Tereno NAMI docs link");
 
@@ -615,6 +620,70 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.equal(chatApprovals.pending.length, 1);
       assert.equal(chatApprovals.pending[0]!.kind, "paid_check");
       assert.equal(ledger.allEntries().length, 0, "chat paid check must wait for explicit approval");
+    } finally {
+      if (dash) await dash.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("serves the Godot companion export (Full motion) only from its fixed file list, framed by the console alone", async () => {
+    const dir = makeTempDir();
+    const web = join(dir, "companion-web");
+    mkdirSync(web);
+    writeFileSync(join(web, "index.html"), "<!DOCTYPE html><title>NAMI</title>");
+    writeFileSync(join(web, "index.wasm"), Buffer.from([0x00, 0x61, 0x73, 0x6d]));
+    writeFileSync(join(web, "secret.txt"), "not part of the export");
+    symlinkSync(join(dir, "companion-web", "secret.txt"), join(web, "index.pck"));
+    let dash: Awaited<ReturnType<typeof startLocalDashboard>> | null = null;
+    try {
+      const config = loadEconomicConfig({ NAMI_HOME: dir });
+      const ledger = new EconomicLedger(config.ledgerPath);
+      const policyGuard = new PolicyGuard(config, ledger);
+      dash = await startLocalDashboard({ config, ledger, policyGuard, port: 0, companionWebDir: web });
+
+      const page = await fetch(`${dash.url}/companion-web/index.html`);
+      assert.equal(page.status, 200);
+      assert.match(page.headers.get("content-security-policy") ?? "", /'wasm-unsafe-eval'/);
+      assert.doesNotMatch(page.headers.get("content-security-policy") ?? "", /'unsafe-eval'/);
+      assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'self'/);
+      assert.equal(page.headers.get("x-frame-options"), "SAMEORIGIN");
+
+      const wasm = await fetch(`${dash.url}/companion-web/index.wasm`);
+      assert.equal(wasm.status, 200);
+      assert.equal(wasm.headers.get("content-type"), "application/wasm");
+      assert.equal(wasm.headers.get("x-frame-options"), "DENY");
+      const etag = wasm.headers.get("etag");
+      assert.ok(etag);
+      assert.equal((await fetch(`${dash.url}/companion-web/index.wasm`, { headers: { "if-none-match": etag! } })).status, 304);
+
+      // Anything outside the export's file list, and symlinks, are never served.
+      assert.equal((await fetch(`${dash.url}/companion-web/secret.txt`)).status, 404);
+      assert.equal((await fetch(`${dash.url}/companion-web/index.pck`)).status, 404);
+      assert.equal((await fetch(`${dash.url}/companion-web/%2e%2e%2fcompanion-web%2fsecret.txt`)).status, 404);
+      assert.equal((await fetch(`${dash.url}/companion-web/index.js`)).status, 404);
+
+      // XP and levels ride along with the state, and on their own route.
+      const auth = { authorization: `Bearer ${dash.localToken}` };
+      const prog = (await (await fetch(`${dash.url}/api/progress`, { headers: auth })).json()) as { ok: boolean; progress: { level: number; xp: number; classes: unknown[] } };
+      assert.equal(prog.ok, true);
+      assert.equal(prog.progress.level >= 1, true);
+      assert.equal(prog.progress.classes.length, 3);
+      assert.equal((await fetch(`${dash.url}/api/progress`)).status, 401);
+
+      // Wardrobe: the starter pin is earned and worn; locked looks cannot be put on.
+      const wd = (await (await fetch(`${dash.url}/api/wardrobe`, { headers: auth })).json()) as { wardrobe: { equipped: Record<string, string> } };
+      assert.equal(wd.wardrobe.equipped.chest, "pin-tereno");
+      const equip = (body: unknown) => fetch(`${dash!.url}/api/wardrobe/equip`, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify(body) });
+      assert.equal((await equip({ slot: "head", itemId: "ears-cat" })).status, 409);
+      assert.equal((await equip({ slot: "chest", itemId: null })).status, 200);
+      assert.equal((await equip({ slot: "chest" })).status, 400);
+      const unauth = await fetch(`${dash.url}/api/wardrobe/equip`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slot: "chest", itemId: "pin-tereno" }) });
+      assert.equal(unauth.status, 401);
+
+      // The console page itself stays unframeable and offers the motion levels.
+      const html = await (await fetch(dash.url)).text();
+      for (const id of ["motionSel", "motionPill", "view-profile", "namiXp", "namiLevel", "view-wardrobe", "wardrobeGrid"]) assert.ok(html.includes(`id="${id}"`), `Missing ${id}`);
+      assert.ok(html.includes("/companion-web/index.html"));
     } finally {
       if (dash) await dash.close();
       rmSync(dir, { recursive: true, force: true });

@@ -16,6 +16,7 @@ export type CompanionBehaviorState =
   | "victory"
   | "quest_completed"
   | "credit_earned"
+  | "level_up"
   | "risk_detected"
   | "confused"
   | "sleeping"
@@ -136,6 +137,8 @@ export function attachCompanionWebSocket(
   httpServer: Server,
   port: number,
   options: DashboardOptions,
+  /** Extra details for the hello frame, such as what NAMI is wearing. */
+  helloExtras?: () => Record<string, unknown>,
 ): CompanionBridgeHandle {
   const token = randomBytes(32).toString("hex");
   mkdirSync(options.config.homeDir, { recursive: true, mode: 0o700 });
@@ -188,6 +191,7 @@ export function attachCompanionWebSocket(
         creditsEarnedTotalUsd: budget.creditsEarnedTotalUsd,
         dryRun: options.config.dryRun,
         chatProvider: options.chatSession?.getActiveProvider().provider ?? "none",
+        ...(helloExtras?.() ?? {}),
       },
     });
   }

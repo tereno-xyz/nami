@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
@@ -56,6 +57,8 @@ import { isKeyKind, KEY_SPECS, keyStatus, sanitizeKeyValue, testKey, writeEnvVar
 import { renderAgentDashboardHtml } from "./ui.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 import { buildWeeklyReport } from "./report.js";
+import { buildProgress, ProgressStore, type ProgressView } from "./progress.js";
+import { WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
 
 export interface DashboardOptions {
   config: EconomicConfig;
@@ -72,6 +75,8 @@ export interface DashboardOptions {
   avatarPath?: string;
   characterDir?: string;
   brandDir?: string;
+  /** Godot web export of apps/companion (Full motion). Optional: the console falls back to its canvas rig. */
+  companionWebDir?: string;
   marketData?: MarketDataClient;
   paperBook?: PaperBook;
   approvals?: ApprovalQueue;
@@ -167,6 +172,33 @@ function defaultBrandDir(): string {
 }
 
 const BRAND_FILES = new Set(["tereno-lockup-light.png", "tereno-lockup-ink.png"]);
+
+function defaultCompanionWebDir(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(here, "../assets/companion-web"),
+    resolve(here, "../../assets/companion-web"),
+    resolve(process.cwd(), "packages/dashboard/assets/companion-web"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(join(candidate, "index.html"))) return candidate;
+  }
+  return candidates[0]!;
+}
+
+/** Exact files a Godot web export writes; nothing else under /companion-web/ is served. */
+const COMPANION_WEB_FILES: Record<string, string> = {
+  "index.html": "text/html; charset=utf-8",
+  "index.js": "text/javascript; charset=utf-8",
+  "index.wasm": "application/wasm",
+  "index.pck": "application/octet-stream",
+  "index.audio.worklet.js": "text/javascript; charset=utf-8",
+  "index.png": "image/png",
+};
+const COMPANION_WEB_MAX_BYTES = 64 * 1024 * 1024;
+/** The Godot page needs WebAssembly compilation; it may only be framed by the console itself. */
+const COMPANION_WEB_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
 /**
  * Blocks cross-site requests and DNS-rebinding against the local API: browsers
@@ -364,6 +396,67 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   chmodSync(localTokenPath, 0o600);
   const unlockFailures: number[] = [];
   const brandRoot = resolve(options.brandDir ?? defaultBrandDir());
+  const companionWebRoot = resolve(options.companionWebDir ?? defaultCompanionWebDir());
+  const progressStore = new ProgressStore(join(homeDir, "progress.json"));
+  const wardrobeStore = new WardrobeStore(join(homeDir, "wardrobe.json"));
+  const broadcastWardrobe = () =>
+    emitCompanion({
+      type: "cosmetic",
+      at: new Date().toISOString(),
+      cosmetic: true,
+      costUsd: 0,
+      details: { wardrobe: wardrobeStore.equipped() },
+    });
+
+  /**
+   * Records what XP needs from the watcher (days on watch, flagged launches),
+   * then celebrates a new level once. Never spends, signs or calls the network.
+   */
+  function syncProgress(): ProgressView {
+    const now = new Date();
+    const stats = options.watcher?.getStats();
+    const today = now.toISOString().slice(0, 10);
+    const workedToday = options.ledger.allEntries().some((e) => typeof e.at === "string" && e.at.startsWith(today));
+    if ((stats && stats.running && !stats.paused && stats.lastTickAt?.startsWith(today)) || workedToday) {
+      progressStore.markActive(now);
+    }
+    if (options.watcher) {
+      const launches = options.watcher.getDiscoveries().launches;
+      const events = options.watcher.getRecentEvents(100).filter((e) => e.kind === "launch_observed" || e.kind === "launch_verdict_changed");
+      progressStore.recordFlagged([...launches, ...events], now);
+    }
+    const view = buildProgress(options.ledger.allEntries(), progressStore.get(), now);
+    const fresh = wardrobeStore.unlockFrom(view);
+    if (fresh.length > 0) {
+      emitCompanion({
+        type: "notification",
+        at: now.toISOString(),
+        state: "victory",
+        text: `New look unlocked: ${fresh.map((i) => i.name).join(", ")}. Try it on in Wardrobe.`,
+        details: { unlocked: fresh.map((i) => i.id) },
+      });
+      broadcastWardrobe();
+    }
+    const leveled = progressStore.takeLevelUp(view.level);
+    if (leveled) {
+      emitCompanion({
+        type: "notification",
+        at: now.toISOString(),
+        state: "level_up",
+        text: `Level up! I reached level ${leveled}.`,
+        details: { level: leveled, mainClass: view.mainClass },
+      });
+    }
+    return view;
+  }
+  const progressTimer = setInterval(() => {
+    try {
+      syncProgress();
+    } catch {
+      // progress is cosmetic; never let it disturb the console
+    }
+  }, 30_000);
+  progressTimer.unref();
   const marketData = options.marketData ?? new MarketDataClient();
   const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
   const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
@@ -866,6 +959,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           ? { enabled: true, ...options.chatSession.getActiveProvider() }
           : { enabled: false, provider: "none", model: "none" },
         watcher: options.watcher?.getStats() ?? null,
+        ...(() => {
+          const progress = syncProgress();
+          return { progress, wardrobe: wardrobeStore.view(progress) };
+        })(),
         discoveries: (() => {
           const d = options.watcher?.getDiscoveries() ?? { launches: [], openQuests: [], lastTickAt: null };
           return pmEnabled ? d : { ...d, openQuests: d.openQuests.filter((q) => !isPredictionQuest(q)) };
@@ -880,6 +977,40 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         features: { predictionMarkets: pmEnabled },
         hosted: options.hosted ? { publicOrigin: options.hosted.publicOrigin, label: options.hosted.label ?? null } : null,
       });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/wardrobe") {
+      sendJson(res, 200, { ok: true, wardrobe: wardrobeStore.view(syncProgress()) });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/wardrobe/equip") {
+      let body: Record<string, unknown>;
+      try {
+        body = await readJsonBody(req);
+      } catch {
+        sendJson(res, 400, { ok: false, error: "Invalid JSON body." });
+        return;
+      }
+      const slot = String(body.slot ?? "") as WardrobeSlot;
+      const itemId = body.itemId === null ? null : typeof body.itemId === "string" ? body.itemId : undefined;
+      if (itemId === undefined) {
+        sendJson(res, 400, { ok: false, error: "itemId must be an item id or null." });
+        return;
+      }
+      const result = wardrobeStore.equip(slot, itemId);
+      if (!result.ok) {
+        sendJson(res, 409, { ok: false, error: result.error });
+        return;
+      }
+      broadcastWardrobe();
+      sendJson(res, 200, { ok: true, wardrobe: wardrobeStore.view(syncProgress()) });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/progress") {
+      sendJson(res, 200, { ok: true, progress: syncProgress() });
       return;
     }
 
@@ -1476,6 +1607,50 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
+    // Godot companion (Full motion), served only from a fixed list of export files.
+    if ((req.method === "GET" || req.method === "HEAD") && url.pathname.startsWith("/companion-web/")) {
+      const name = url.pathname.slice("/companion-web/".length);
+      const type = Object.prototype.hasOwnProperty.call(COMPANION_WEB_FILES, name) ? COMPANION_WEB_FILES[name] : undefined;
+      const file = join(companionWebRoot, name);
+      let st: ReturnType<typeof statSync> | null = null;
+      try {
+        st = type ? lstatSync(file) : null;
+      } catch {
+        st = null;
+      }
+      if (!type || !st || !st.isFile() || st.isSymbolicLink() || st.size > COMPANION_WEB_MAX_BYTES) {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+      const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+      const headers: Record<string, string> = {
+        "content-type": type,
+        "cache-control": "no-cache",
+        etag,
+        vary: "accept-encoding",
+      };
+      if (name === "index.html") {
+        headers["content-security-policy"] = COMPANION_WEB_CSP;
+        res.setHeader("X-Frame-Options", "SAMEORIGIN");
+      }
+      if (req.headers["if-none-match"] === etag) {
+        res.writeHead(304, headers);
+        res.end();
+        return;
+      }
+      let body = file;
+      const gz = `${file}.gz`;
+      if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? "")) && existsSync(gz) && !lstatSync(gz).isSymbolicLink()) {
+        body = gz;
+        headers["content-encoding"] = "gzip";
+      }
+      headers["content-length"] = String(statSync(body).size);
+      res.writeHead(200, headers);
+      res.end(req.method === "HEAD" ? undefined : readFileSync(body));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname.startsWith("/assets/brand/")) {
       const name = url.pathname.slice("/assets/brand/".length);
       const file = join(brandRoot, name);
@@ -1644,7 +1819,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   });
 
   const addr = server.address() as AddressInfo;
-  companion = attachCompanionWebSocket(server, addr.port, options);
+  companion = attachCompanionWebSocket(server, addr.port, options, () => ({ wardrobe: wardrobeStore.equipped() }));
   return {
     server,
     port: addr.port,
@@ -1655,6 +1830,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     companionTokenPath: companion.tokenPath,
     broadcastCompanionEvent: (ev) => companion?.broadcast(ev),
     close: async () => {
+      clearInterval(progressTimer);
       await companion?.close();
       await new Promise<void>((res, rej) => server.close((err) => (err ? rej(err) : res())));
     },

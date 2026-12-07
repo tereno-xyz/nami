@@ -4,6 +4,8 @@ dist-test/
 *.tsbuildinfo
 tools/asset-pipeline/.venv/
 apps/companion/.godot/
+# Godot web export (build output of apps/companion/export-web.sh)
+packages/dashboard/assets/companion-web/
 .env
 .env.local
 .env.*.local
