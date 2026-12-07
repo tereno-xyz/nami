@@ -346,11 +346,13 @@ func _process(delta: float) -> void:
 	_blush.visible = expression in ["happy", "smile", "wink"] or mood == Mood.WAITING
 	modulate = Color(0.66, 0.64, 0.7) if sleeping else Color.WHITE
 
-	var pet: NamiWardrobeItem = _worn.get("pet")
-	if pet:
-		pet.time = _t
-		pet.look = look
-		pet.queue_redraw()
+	# Animated looks (pets, holo lenses) redraw every frame; the rest are static.
+	for slot in ["pet", "face"]:
+		var item: NamiWardrobeItem = _worn.get(slot)
+		if item and (slot == "pet" or item.item_id == "glasses-holo"):
+			item.time = _t
+			item.look = look
+			item.queue_redraw()
 
 	_skin_meshes()
 

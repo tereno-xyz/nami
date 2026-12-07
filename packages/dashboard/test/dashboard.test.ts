@@ -678,6 +678,16 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.ok(["no_identity", "no_validator", "unrated", "unreadable"].includes(tr.trust.status));
       assert.equal((await fetch(`${dash.url}/api/trust`)).status, 401);
 
+      // Shop: closed without Tereno; buying is refused before any payment, and the route needs the token.
+      const shop = (await (await fetch(`${dash.url}/api/shop`, { headers: auth })).json()) as { ok: boolean; shop: { enabled: boolean }; wardrobe: { items: Array<{ id: string; source: string; unlocked: boolean }> } };
+      assert.equal(shop.ok, true);
+      assert.equal(shop.wardrobe.items.find((i) => i.id === "pet-kit")?.source, "shop");
+      assert.equal(shop.wardrobe.items.find((i) => i.id === "pet-kit")?.unlocked, false);
+      const buy = await fetch(`${dash.url}/api/shop/buy`, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ itemId: "pet-kit", priceUsd: 2.99 }) });
+      assert.ok([409, 503].includes(buy.status));
+      assert.equal((await fetch(`${dash.url}/api/shop/buy`, { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ itemId: "ears-cat" }) })).status, 404, "earned looks are not for sale");
+      assert.equal((await fetch(`${dash.url}/api/shop/buy`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status, 401);
+
       // Wardrobe: the starter pin is earned and worn; locked looks cannot be put on.
       const wd = (await (await fetch(`${dash.url}/api/wardrobe`, { headers: auth })).json()) as { wardrobe: { equipped: Record<string, string> } };
       assert.equal(wd.wardrobe.equipped.chest, "pin-tereno");

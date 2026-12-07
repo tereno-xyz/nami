@@ -45,7 +45,7 @@ import {
   type QuestWorker,
   type TerminalVenue,
 } from "@tereno/nami-markets";
-import { NAMI_CLIENT_VERSION, type TerenoBridge } from "@tereno/nami-tereno-bridge";
+import { NAMI_CLIENT_VERSION, type TerenoBridge, type TerenoShopView } from "@tereno/nami-tereno-bridge";
 import {
   attachCompanionWebSocket,
   parseCosmeticCommand,
@@ -58,7 +58,7 @@ import { renderAgentDashboardHtml } from "./ui.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 import { buildWeeklyReport } from "./report.js";
 import { buildProgress, ProgressStore, type ProgressView } from "./progress.js";
-import { WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
+import { isShopItem, WARDROBE_CATALOG, WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
 import { TrustStore, parseAddress, parseAgentId, terenoIdentityLookup, type SummaryReader, type TrustContext } from "./trust.js";
 
 export interface DashboardOptions {
@@ -476,6 +476,54 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     }
   }, 30_000);
   progressTimer.unref();
+
+  // ---- Shop: looks sold by Tereno, unlocked here once Tereno lists them as owned ----
+  type ShopState = { view: TerenoShopView | null; fetchedAt: number; error: string | null };
+  const shopState: ShopState = { view: null, fetchedAt: 0, error: null };
+  let shopInflight: Promise<void> | null = null;
+  const shopQuotes = () => new Map((shopState.view?.items ?? []).map((i) => [i.id, { priceUsd: i.priceUsd, priceBrl: i.priceBrl }]));
+  const wardrobeView = (progress: ProgressView) => wardrobeStore.view(progress, shopQuotes());
+  /** Never spends or signs: one free GET to Tereno. */
+  function syncShop(minAgeMs = 5 * 60_000): Promise<void> {
+    if (!options.bridge) return Promise.resolve();
+    if (Date.now() - shopState.fetchedAt < minAgeMs) return Promise.resolve();
+    if (shopInflight) return shopInflight;
+    shopInflight = (async () => {
+      try {
+        const view = await options.bridge!.fetchShop(options.config.intelWalletAddress);
+        shopState.view = view;
+        shopState.error = null;
+        const fresh = wardrobeStore.grantOwned(view.owned.map((o) => o.itemId));
+        if (fresh.length > 0) {
+          emitCompanion({
+            type: "notification",
+            at: new Date().toISOString(),
+            state: "victory",
+            text: `New look arrived: ${fresh.map((i) => i.name).join(", ")}. Try it on in Wardrobe.`,
+            details: { unlocked: fresh.map((i) => i.id) },
+          });
+          broadcastWardrobe();
+        }
+      } catch (error) {
+        shopState.error = error instanceof Error ? error.message.slice(0, 160) : "Shop unavailable";
+      } finally {
+        shopState.fetchedAt = Date.now();
+        shopInflight = null;
+      }
+    })();
+    return shopInflight;
+  }
+  const shopSummary = () => ({
+    enabled: Boolean(shopState.view?.enabled),
+    rails: shopState.view?.rails ?? { usdc: false, card: false, pix: false },
+    walletReady: Boolean(options.config.intelWalletAddress),
+    signerUnlocked: Boolean(options.bridge?.hasIntelSigner()),
+    error: shopState.error,
+    checkedAt: shopState.fetchedAt ? new Date(shopState.fetchedAt).toISOString() : null,
+  });
+  const shopTimer = setInterval(() => { void syncShop(); }, 5 * 60_000);
+  shopTimer.unref();
+  void syncShop(0);
   const marketData = options.marketData ?? new MarketDataClient();
   const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
   const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
@@ -980,7 +1028,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         watcher: options.watcher?.getStats() ?? null,
         ...(() => {
           const progress = syncProgress();
-          return { progress, wardrobe: wardrobeStore.view(progress), trust: trustView() };
+          return { progress, wardrobe: wardrobeView(progress), trust: trustView(), shop: shopSummary() };
         })(),
         discoveries: (() => {
           const d = options.watcher?.getDiscoveries() ?? { launches: [], openQuests: [], lastTickAt: null };
@@ -1000,7 +1048,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     }
 
     if (req.method === "GET" && url.pathname === "/api/wardrobe") {
-      sendJson(res, 200, { ok: true, wardrobe: wardrobeStore.view(syncProgress()) });
+      sendJson(res, 200, { ok: true, wardrobe: wardrobeView(syncProgress()) });
       return;
     }
 
@@ -1024,7 +1072,97 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         return;
       }
       broadcastWardrobe();
-      sendJson(res, 200, { ok: true, wardrobe: wardrobeStore.view(syncProgress()) });
+      sendJson(res, 200, { ok: true, wardrobe: wardrobeView(syncProgress()) });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/shop") {
+      await syncShop(url.searchParams.get("refresh") === "1" ? 10_000 : 5 * 60_000);
+      sendJson(res, 200, { ok: true, shop: shopSummary(), wardrobe: wardrobeView(syncProgress()) });
+      return;
+    }
+
+    if (req.method === "POST" && (url.pathname === "/api/shop/buy" || url.pathname === "/api/shop/checkout")) {
+      let body: Record<string, unknown>;
+      try {
+        body = await readJsonBody(req);
+      } catch {
+        sendJson(res, 400, { ok: false, error: "Invalid JSON body." });
+        return;
+      }
+      const item = WARDROBE_CATALOG.find((i) => i.id === body.itemId && isShopItem(i));
+      if (!item) {
+        sendJson(res, 404, { ok: false, error: "That look is not in the shop." });
+        return;
+      }
+      const wallet = options.config.intelWalletAddress;
+      if (!options.bridge || !wallet) {
+        sendJson(res, 409, { ok: false, error: "Set up NAMI's work wallet first (Settings, Wallets). Looks are kept on her wallet." });
+        return;
+      }
+      // Sync first, so a look already paid by card is never offered for payment again.
+      await syncShop(60_000);
+      if (wardrobeView(syncProgress()).items.find((i) => i.id === item.id)?.unlocked) {
+        sendJson(res, 409, { ok: false, error: "She already has this look." });
+        return;
+      }
+      const quote = shopState.view?.items.find((i) => i.id === item.id);
+      if (!shopState.view?.enabled || !quote) {
+        sendJson(res, 503, { ok: false, error: "The shop is not open yet. Nothing was charged." });
+        return;
+      }
+
+      if (url.pathname === "/api/shop/checkout") {
+        const method = body.method === "pix" ? "pix" : body.method === "card" ? "card" : null;
+        if (!method || !shopState.view.rails[method]) {
+          sendJson(res, 503, { ok: false, error: `${method === "pix" ? "Pix" : "Card"} payments are not available yet.` });
+          return;
+        }
+        try {
+          const { checkoutUrl } = await options.bridge.createShopCheckout({ itemId: item.id, wallet, method });
+          sendJson(res, 200, { ok: true, checkoutUrl });
+        } catch (error) {
+          sendJson(res, 502, { ok: false, error: error instanceof Error ? error.message : "Checkout unavailable." });
+        }
+        return;
+      }
+
+      // USDC: the owner confirmed this exact price in the console.
+      const confirmed = Number(body.priceUsd);
+      if (!shopState.view.rails.usdc) {
+        sendJson(res, 503, { ok: false, error: "USDC payments are not available yet." });
+        return;
+      }
+      if (!Number.isFinite(confirmed) || Math.abs(confirmed - quote.priceUsd) > 1e-9) {
+        sendJson(res, 409, { ok: false, error: `The price is now $${quote.priceUsd.toFixed(2)}. Please confirm again.`, priceUsd: quote.priceUsd });
+        return;
+      }
+      if (!options.bridge.hasIntelSigner()) {
+        sendJson(res, 409, { ok: false, error: "Unlock NAMI's work wallet first (Settings, Wallets)." });
+        return;
+      }
+      const outcome = await options.bridge.buyShopItem({ itemId: item.id, wallet, expectedPriceUsd: quote.priceUsd });
+      if (!outcome.ok && !outcome.owned) {
+        sendJson(res, outcome.pending ? 202 : 402, { ok: false, pending: Boolean(outcome.pending), error: outcome.error });
+        return;
+      }
+      wardrobeStore.grantOwned([item.id]);
+      // "It appears on her."
+      wardrobeStore.equip(item.slot, item.id);
+      broadcastWardrobe();
+      emitCompanion({
+        type: "notification",
+        at: new Date().toISOString(),
+        state: "victory",
+        text: outcome.ok ? `New look: ${item.name}. Thank you!` : `${item.name} was already mine.`,
+        details: { unlocked: [item.id] },
+      });
+      shopState.fetchedAt = 0;
+      sendJson(res, 200, {
+        ok: true,
+        ...(outcome.ok ? { paidUsd: outcome.paidUsd, receiptUrl: outcome.receiptUrl ?? null } : { alreadyOwned: true }),
+        wardrobe: wardrobeView(syncProgress()),
+      });
       return;
     }
 
@@ -1869,6 +2007,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     broadcastCompanionEvent: (ev) => companion?.broadcast(ev),
     close: async () => {
       clearInterval(progressTimer);
+      clearInterval(shopTimer);
       await companion?.close();
       await new Promise<void>((res, rej) => server.close((err) => (err ? rej(err) : res())));
     },

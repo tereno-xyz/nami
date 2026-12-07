@@ -42,6 +42,12 @@ function validateLedgerEntry(raw: unknown): LedgerEntry | null {
     }
     return raw as LedgerEntry;
   }
+  if (e.type === "cosmetic_purchase") {
+    if (!isValidNonNegative(e.amountUsd) || typeof e.itemId !== "string") {
+      return null;
+    }
+    return raw as LedgerEntry;
+  }
   return null;
 }
 

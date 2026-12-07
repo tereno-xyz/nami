@@ -133,6 +133,18 @@ export type LedgerEntry =
       source: "quest_day_zero" | "quest_seed" | "reuse_dividend" | "bounty_seed";
       amountUsd: number;
       referenceId?: string;
+    }
+  | {
+      /** A look bought for NAMI in the shop. Cosmetic only: never part of the
+       *  intel budget, XP or Trust. */
+      type: "cosmetic_purchase";
+      at: string;
+      itemId: string;
+      rail: "x402";
+      amountUsd: number;
+      purchaseId?: string;
+      receiptUrl?: string;
+      txHash?: string;
     };
 
 export interface BudgetSummary {
