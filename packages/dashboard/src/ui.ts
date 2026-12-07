@@ -147,6 +147,18 @@ export function renderAgentDashboardHtml(): string {
   .prof-level .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
   .prof-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
   .class-card { display: flex; flex-direction: column; gap: 10px; }
+  .trust-card { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
+  .trust-dial { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+    background: conic-gradient(var(--trust-c, #6EA8FE) calc(var(--pct, 0) * 1%), #2A2925 0); position: relative; }
+  .trust-dial::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--surface); }
+  .trust-dial > div { position: relative; }
+  .trust-dial .num { font-size: 30px; font-weight: 700; line-height: 1; }
+  .trust-dial .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
+  .trust-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+  .trust-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; }
+  .trust-links a { color: var(--muted); }
+  .trust-links [hidden] { display: none !important; }
+  @media (max-width: 640px) { .trust-card { grid-template-columns: 1fr; justify-items: start; } }
   .class-card .lv { font-family: var(--mono); font-size: 12px; color: var(--money); }
   .class-card.main { border-color: var(--money); }
   .xp-row { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
@@ -1005,9 +1017,22 @@ export function renderAgentDashboardHtml(): string {
         </section>
       </div>
 
-      <section class="card" aria-labelledby="nextTitle">
-        <div class="card-head"><h2 class="card-title" id="nextTitle">Coming next</h2><span class="pill">Not live yet</span></div>
-        <p class="stat-sub"><strong>Trust</strong> (0–1000) goes up when NAMI's verdicts hold up and down when they are overturned, attested onchain with ERC-8004. <strong>Wardrobe</strong> unlocks outfits and pets as she levels up. You can buy looks, never Trust.</p>
+      <section class="card" aria-labelledby="trustTitle">
+        <div class="card-head"><h2 class="card-title" id="trustTitle">Trust</h2><span class="pill" id="trustPill">Onchain · ERC-8004</span></div>
+        <div class="trust-card">
+          <div class="trust-dial" id="trustDial" role="img" aria-label="Trust score"><div><div class="num" id="trustScore">–</div><div class="lbl">OF 1000</div></div></div>
+          <div>
+            <div class="stat-value" style="font-size:20px;" id="trustTier">Not rated yet</div>
+            <div class="trust-meta" id="trustMeta"></div>
+            <p class="stat-sub" id="trustNote">Reading Base…</p>
+            <div class="trust-links">
+              <button type="button" class="btn secondary sm" id="trustIdentityBtn" hidden>Check for her free identity</button>
+              <a id="trustIdentityLink" target="_blank" rel="noopener noreferrer" hidden>Identity on Basescan</a>
+              <a id="trustRegistryLink" target="_blank" rel="noopener noreferrer">Reputation Registry</a>
+            </div>
+          </div>
+        </div>
+        <p class="stat-sub" style="margin-top:14px;">Tereno checks her quest work and writes one score a week to Base. Trust is the average weekly pass rate × 10, reaching full weight after 8 weeks. XP, levels and looks never count. You can buy looks, never Trust.</p>
       </section>
     </section>
 
@@ -1283,6 +1308,52 @@ function renderProgress(p) {
     '<div>XP never goes down. Levels unlock looks, never power: they do not change verdicts, limits or approvals.</div>',
   ].join('');
 }
+// ---- Trust (server: src/trust.ts) ----
+const TRUST_COLORS = { new: '#8C877D', building: '#F2B84B', trusted: '#6EA8FE', proven: '#7BD88F' };
+function renderTrust(t) {
+  if (!t) return;
+  const rated = t.status === 'rated' || (t.status === 'unreadable' && t.weeks > 0);
+  document.getElementById('trustScore').textContent = rated ? String(t.score) : '–';
+  const dial = document.getElementById('trustDial');
+  dial.style.setProperty('--pct', String(rated ? Math.round((t.score / t.max) * 100) : 0));
+  dial.style.setProperty('--trust-c', TRUST_COLORS[t.tier] || TRUST_COLORS.new);
+  dial.setAttribute('aria-label', rated ? 'Trust ' + t.score + ' of ' + t.max : 'Trust not rated yet');
+  document.getElementById('trustTier').textContent = rated ? t.tierName
+    : t.status === 'no_identity' ? 'No onchain identity yet' : 'Not rated yet';
+  const meta = [];
+  if (t.agentId) meta.push('<span class="pill">Agent #' + esc(t.agentId) + '</span>');
+  if (t.weeks > 0) meta.push('<span class="pill">' + t.weeks + ' week' + (t.weeks === 1 ? '' : 's') + '</span>');
+  if (t.avgPassRatePct !== null) meta.push('<span class="pill">' + t.avgPassRatePct + '% verified</span>');
+  meta.push('<span class="pill">' + (t.network === 'eip155:8453' ? 'Base' : 'Base Sepolia') + '</span>');
+  document.getElementById('trustMeta').innerHTML = meta.join('');
+  document.getElementById('trustNote').textContent = t.note;
+  document.getElementById('trustPill').textContent = t.status === 'unreadable' ? 'Base unreachable' : 'Onchain · ERC-8004';
+  const idBtn = document.getElementById('trustIdentityBtn');
+  idBtn.hidden = t.status !== 'no_identity';
+  idBtn.disabled = !t.wallet;
+  idBtn.title = t.wallet ? 'Free. Asks Tereno, never pays or signs.' : 'Set up the work wallet first';
+  const idLink = document.getElementById('trustIdentityLink');
+  idLink.hidden = !t.identityUrl;
+  if (t.identityUrl) idLink.href = t.identityUrl;
+  document.getElementById('trustRegistryLink').href = t.registryUrl;
+}
+document.getElementById('trustIdentityBtn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = 'Asking Tereno…';
+  try {
+    const res = await fetch('/api/trust/identity', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    if (data && data.trust) renderTrust(data.trust);
+    if (data && !data.ok && data.error) document.getElementById('trustNote').textContent = data.error;
+    else if (data && data.identity === 'not_registered') document.getElementById('trustNote').textContent = 'Not yet. Tereno grants it for free after 5 quests it has verified. Keep her working.';
+  } catch {
+    document.getElementById('trustNote').textContent = 'Could not reach the console. Try again.';
+  }
+  btn.textContent = label;
+  btn.disabled = false;
+});
 // ---- Wardrobe (server: src/wardrobe.ts) ----
 let lastWardrobe = null;
 function renderWardrobe(w) {
@@ -2305,6 +2376,7 @@ async function refreshState() {
   if (typeof window.__namiSyncState === 'function') window.__namiSyncState(s);
   renderProgress(s.progress);
   renderWardrobe(s.wardrobe);
+  renderTrust(s.trust);
   renderBrainSettings(s);
   renderMissions(s);
   applyHostedCopy(s);

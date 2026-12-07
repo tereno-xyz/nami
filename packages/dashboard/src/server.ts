@@ -59,6 +59,7 @@ import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.
 import { buildWeeklyReport } from "./report.js";
 import { buildProgress, ProgressStore, type ProgressView } from "./progress.js";
 import { WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
+import { TrustStore, parseAddress, parseAgentId, terenoIdentityLookup, type SummaryReader, type TrustContext } from "./trust.js";
 
 export interface DashboardOptions {
   config: EconomicConfig;
@@ -96,6 +97,8 @@ export interface DashboardOptions {
    * server still binds to 127.0.0.1. Null/undefined = strictly local.
    */
   hosted?: HostedMode | null;
+  /** Test seam: replaces the Base read of the Reputation Registry. */
+  trustReader?: SummaryReader;
 }
 
 export const HARD_MAX_AUTO_APPROVE_CHECK_USD = 0.05;
@@ -399,6 +402,22 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const companionWebRoot = resolve(options.companionWebDir ?? defaultCompanionWebDir());
   const progressStore = new ProgressStore(join(homeDir, "progress.json"));
   const wardrobeStore = new WardrobeStore(join(homeDir, "wardrobe.json"));
+  const trustStore = new TrustStore(join(homeDir, "trust.json"), options.trustReader, terenoIdentityLookup(options.fetchImpl ?? fetch));
+  const envValue = (name: string): string | undefined => options.runtimeEnv?.[name] ?? process.env[name];
+  const trustContext = (): TrustContext => ({
+    network: options.config.network,
+    rpcUrl: options.config.baseRpcUrl,
+    terenoApiUrl: options.config.terenoApiUrl,
+    wallet: parseAddress(options.config.intelWalletAddress),
+    configAgentId: parseAgentId(envValue("NAMI_ERC8004_AGENT_ID")),
+    attester: parseAddress(envValue("NAMI_TRUST_ATTESTER")),
+  });
+  /** Cached view now; a stale cache is refreshed in the background (never blocks /api/state). */
+  const trustView = () => {
+    const ctx = trustContext();
+    void trustStore.refresh(ctx);
+    return trustStore.view(ctx);
+  };
   const broadcastWardrobe = () =>
     emitCompanion({
       type: "cosmetic",
@@ -961,7 +980,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         watcher: options.watcher?.getStats() ?? null,
         ...(() => {
           const progress = syncProgress();
-          return { progress, wardrobe: wardrobeStore.view(progress) };
+          return { progress, wardrobe: wardrobeStore.view(progress), trust: trustView() };
         })(),
         discoveries: (() => {
           const d = options.watcher?.getDiscoveries() ?? { launches: [], openQuests: [], lastTickAt: null };
@@ -1006,6 +1025,25 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       }
       broadcastWardrobe();
       sendJson(res, 200, { ok: true, wardrobe: wardrobeStore.view(syncProgress()) });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/trust") {
+      const ctx = trustContext();
+      await trustStore.refresh(ctx, { force: url.searchParams.get("refresh") === "1" });
+      sendJson(res, 200, { ok: true, trust: trustStore.view(ctx) });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/trust/identity") {
+      // Free lookup only: asks Tereno whether it granted NAMI an identity. Never pays, never signs.
+      const ctx = trustContext();
+      const result = await trustStore.checkIdentity(ctx);
+      if (!result.ok) {
+        sendJson(res, 502, { ok: false, error: result.error, trust: trustStore.view(ctx) });
+        return;
+      }
+      sendJson(res, 200, { ok: true, identity: result.state, trust: trustStore.view(ctx) });
       return;
     }
 

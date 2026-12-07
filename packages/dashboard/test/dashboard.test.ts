@@ -670,6 +670,14 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.equal(prog.progress.classes.length, 3);
       assert.equal((await fetch(`${dash.url}/api/progress`)).status, 401);
 
+      // Trust: with no identity it says so, never a made-up number; the route needs the token.
+      const tr = (await (await fetch(`${dash.url}/api/trust`, { headers: auth })).json()) as { ok: boolean; trust: { status: string; score: number; max: number } };
+      assert.equal(tr.ok, true);
+      assert.equal(tr.trust.max, 1000);
+      assert.equal(tr.trust.score, 0);
+      assert.ok(["no_identity", "no_validator", "unrated", "unreadable"].includes(tr.trust.status));
+      assert.equal((await fetch(`${dash.url}/api/trust`)).status, 401);
+
       // Wardrobe: the starter pin is earned and worn; locked looks cannot be put on.
       const wd = (await (await fetch(`${dash.url}/api/wardrobe`, { headers: auth })).json()) as { wardrobe: { equipped: Record<string, string> } };
       assert.equal(wd.wardrobe.equipped.chest, "pin-tereno");
