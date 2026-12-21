@@ -484,6 +484,14 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       const stateData = (await (await fetch(`${dash.url}/api/state`, { headers: auth })).json()) as { recommendations: Array<{ title: string; detail: string }> };
       assert.equal(/kalshi|polymarket|\bbets\b/i.test(JSON.stringify(stateData.recommendations)), false);
 
+      // R-O3: an order on a market Tereno blocked is refused before any approval exists.
+      const blockedOrder = await fetch(`${dash.url}/api/paper/order`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...auth },
+        body: JSON.stringify({ venue: "base", marketId: pool, title: "ELSA / USDC", side: "long", sizeUsd: 5, price: 0.1, checkVerdict: "block" }),
+      });
+      assert.equal(blockedOrder.status, 409);
+
       // Practice order → approval → fill exactly once.
       const order = await fetch(`${dash.url}/api/paper/order`, {
         method: "POST",

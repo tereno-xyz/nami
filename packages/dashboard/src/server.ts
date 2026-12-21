@@ -57,7 +57,8 @@ import {
 import { ApprovalQueue, type ApprovalRecord } from "./approvals.js";
 import { isKeyKind, KEY_SPECS, keyStatus, sanitizeKeyValue, testKey, writeEnvVar } from "./secrets.js";
 import { renderAgentDashboardHtml } from "./ui.js";
-import { computeGoalProgress, GoalStore } from "./goals.js";
+import { computeGoalProgress, dailyRealizedPnl, GoalStore } from "./goals.js";
+import { withPaxSnapshot } from "./pax-snapshot.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 import { buildWeeklyReport } from "./report.js";
 import { buildProgress, ProgressStore, type ProgressView } from "./progress.js";
@@ -417,6 +418,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const brandRoot = resolve(options.brandDir ?? defaultBrandDir());
   const companionWebRoot = resolve(options.companionWebDir ?? defaultCompanionWebDir());
   const progressStore = new ProgressStore(join(homeDir, "progress.json"));
+  const paxSnapshotPath = join(homeDir, "pax-snapshot.json");
   const wardrobeStore = new WardrobeStore(join(homeDir, "wardrobe.json"));
   const trustStore = new TrustStore(join(homeDir, "trust.json"), options.trustReader, terenoIdentityLookup(options.fetchImpl ?? fetch));
   const envValue = (name: string): string | undefined => options.runtimeEnv?.[name] ?? process.env[name];
@@ -1090,9 +1092,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         watchlist: watchlist.list(),
         ...(() => {
           const g = goalStore.get();
-          const p = paperBook.mark(new Map());
-          const pnl = Number((p.realizedUsd + p.openPnlUsd).toFixed(4));
-          return { goal: g, goalProgress: computeGoalProgress(g, pnl) };
+          return { goal: g, goalProgress: computeGoalProgress(g, dailyRealizedPnl(paperBook.snapshot().history)) };
         })(),
         hosted: options.hosted ? { publicOrigin: options.hosted.publicOrigin, label: options.hosted.label ?? null } : null,
       });
@@ -1101,9 +1101,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
 
     if (req.method === "GET" && url.pathname === "/api/goals") {
       const g = goalStore.get();
-      const p = paperBook.mark(new Map());
-      const pnl = Number((p.realizedUsd + p.openPnlUsd).toFixed(4));
-      sendJson(res, 200, { ok: true, goal: g, progress: computeGoalProgress(g, pnl) });
+      sendJson(res, 200, { ok: true, goal: g, progress: computeGoalProgress(g, dailyRealizedPnl(paperBook.snapshot().history)) });
       return;
     }
 
@@ -1119,16 +1117,14 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           venue: body.venue === "all" ? "all" : "predictasiax",
           asiaFocus: body.asiaFocus !== undefined ? Boolean(body.asiaFocus) : undefined,
         });
-        const p = paperBook.mark(new Map());
-        const pnl = Number((p.realizedUsd + p.openPnlUsd).toFixed(4));
-        const progress = computeGoalProgress(updated, pnl);
+        const progress = computeGoalProgress(updated, dailyRealizedPnl(paperBook.snapshot().history));
         emitCompanion({
           type: "notification",
           at: new Date().toISOString(),
           state: "speaking",
           text: updated.active
-            ? `Goal locked (Practice): $${updated.bankrollUsd} bankroll · +${updated.dailyTargetPct}%/day (+$${progress.dailyTargetUsd.toFixed(2)}) · hard stop -$${progress.maxDailyLossUsd.toFixed(2)}. Pick an Asia market and audit via Tereno first.`
-            : "Tactical goal paused.",
+            ? `Limits set (Practice): $${updated.bankrollUsd} bankroll · daily stop -$${progress.maxDailyLossUsd.toFixed(2)} · max $${progress.suggestedMaxPositionUsd.toFixed(2)} per setup. Check every quest on Tereno before you seal.`
+            : "Limits paused.",
         });
         sendJson(res, 200, { ok: true, goal: updated, progress });
       } catch (err) {
@@ -1985,15 +1981,22 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       ];
       if (venueParam === "all") {
         const results = await Promise.all(allowedVenues.map((v) => marketData.listMarkets(v, 16)));
-        const rows = results.flatMap((r) => r.rows);
+        const liveRows = results.flatMap((r) => r.rows);
         const errors = Object.assign({}, ...results.map((r) => r.errors));
-        watchlist.updateObservedPrices(rows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
-        sendJson(res, 200, { ok: true, rows, errors, fetchedAt: new Date().toISOString() });
+        watchlist.updateObservedPrices(liveRows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
+        // R-Q2: never an empty world because the PredictAsiaX feed blinked.
+        const { rows, snapshotAt } = paxEnabled ? withPaxSnapshot(paxSnapshotPath, liveRows) : { rows: liveRows, snapshotAt: null };
+        sendJson(res, 200, { ok: true, rows, errors, snapshotAt, fetchedAt: new Date().toISOString() });
         return;
       }
       const venue = (allowedVenues.includes(venueParam as TerminalVenue) ? venueParam : "base") as TerminalVenue;
       const list = await marketData.listMarkets(venue, 24);
       watchlist.updateObservedPrices(list.rows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
+      if (venue === "predictasiax") {
+        const snap = withPaxSnapshot(paxSnapshotPath, list.rows);
+        sendJson(res, 200, { ok: true, ...list, rows: snap.rows, snapshotAt: snap.snapshotAt });
+        return;
+      }
       sendJson(res, 200, { ok: true, ...list });
       return;
     }
@@ -2272,6 +2275,11 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const price = Number(body.price);
         if (!Number.isFinite(price) || price <= 0) throw new Error("price must be a positive finite number.");
         if (venue !== "base" && price >= 1) throw new Error("Prediction price must be between 0 and 1.");
+        // R-O3: a market Tereno flagged as block can never be sealed, whatever the client shows.
+        if (body.checkVerdict === "block") {
+          sendJson(res, 409, { ok: false, error: "Tereno flagged this market (block). A blocked quest cannot be sealed." });
+          return;
+        }
         const title = String(body.title ?? body.marketId ?? "").slice(0, 160);
         const approval = requestApproval({
           kind: "paper_order",

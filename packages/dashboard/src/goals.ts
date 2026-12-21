@@ -25,7 +25,7 @@ export interface GoalProgress {
 
 export const DEFAULT_TACTICAL_GOAL: TacticalGoal = {
   active: false,
-  title: "Asia Micro-Edge Playbook ($10 · +2%/day practice)",
+  title: "Practice limits: $10 bankroll · 5% daily stop",
   bankrollUsd: 10,
   dailyTargetPct: 2,
   maxDailyLossPct: 5,
@@ -41,6 +41,16 @@ export const GOAL_GUARDRAIL_NOTICE =
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
+}
+
+/**
+ * R-L1, R-L4: the daily stop counts only what was realized today (UTC).
+ * Older practice results never lock today's seals.
+ */
+export function dailyRealizedPnl(history: ReadonlyArray<{ closedAt: string; realizedUsd: number }>, now = new Date()): number {
+  const day = now.toISOString().slice(0, 10);
+  const sum = history.reduce((s, h) => (String(h.closedAt).slice(0, 10) === day && Number.isFinite(h.realizedUsd) ? s + h.realizedUsd : s), 0);
+  return Number(sum.toFixed(4));
 }
 
 export function computeGoalProgress(goal: TacticalGoal, currentPnlUsd: number): GoalProgress {
@@ -109,7 +119,7 @@ export class GoalStore {
     const title =
       typeof patch.title === "string" && patch.title.trim()
         ? patch.title.trim().slice(0, 80)
-        : `Goal: $${bankrollUsd} · +${dailyTargetPct}%/day (${venue === "predictasiax" ? "PredictAsiaX" : "Multi-venue"})`;
+        : `Limits: $${bankrollUsd} bankroll · ${maxDailyLossPct}% daily stop (${venue === "predictasiax" ? "PredictAsiaX" : "Multi-venue"})`;
 
     this.goal = {
       active,

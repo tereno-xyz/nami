@@ -1,0 +1,210 @@
+/**
+ * NAMI // ORACLE RUN — game rules, kept out of the 6k-line UI template so they can be tested.
+ *
+ * Every function here is pure and self-contained (no imports, no module-level
+ * references), because the same compiled source is injected into the browser
+ * script through Function.prototype.toString (see ORACLE_RUN_CLIENT_JS). What the
+ * tests check is exactly what the dashboard runs.
+ *
+ * Rule ids (R-Q1, R-O1…) match the Oracle Run blueprint.
+ */
+
+export interface QuestRowLike {
+  venue: string;
+  kind: string;
+  id: string;
+  title: string;
+  category?: string | null;
+  price: number;
+  change24h?: number | null;
+  liquidityUsd?: number | null;
+  volume24hUsd?: number | null;
+  endDate?: string | null;
+  isAsiaFocused?: boolean;
+  /** Set by the server when the row comes from the last saved PredictAsiaX snapshot, not the live feed. */
+  snapshot?: boolean;
+}
+
+export type RegionId = "japan" | "korea" | "china" | "sea" | "india" | "esports";
+
+/** R-Q1: a quest is always a binary YES/NO market. Tokens, pairs and perps never are. */
+export function isQuestRow(r: QuestRowLike | null | undefined): boolean {
+  return Boolean(r && r.kind === "prediction" && Number.isFinite(r.price) && r.price > 0 && r.price < 1);
+}
+
+/** R-Q1 + R-Q2: eligible quests, PredictAsiaX first. */
+export function questRowsOf<T extends QuestRowLike>(rows: readonly T[] | null | undefined): T[] {
+  const qs = (rows || []).filter((r) => isQuestRow(r));
+  return qs.filter((r) => r.venue === "predictasiax").concat(qs.filter((r) => r.venue !== "predictasiax"));
+}
+
+export function regionPatterns(): Record<RegionId, RegExp> {
+  return {
+    korea: /\b(korea|korean|seoul|samsung|kospi|won|yoon|lee jae)\b/i,
+    japan: /\b(japan|japanese|tokyo|boj|yen|nikkei|takaichi|ishiba)\b/i,
+    china: /\b(china|chinese|beijing|taiwan|tsmc|hong kong|yuan|rmb|ccp|xi|deepseek|qwen)\b/i,
+    sea: /\b(singapore|vietnam|indonesia|thailand|malaysia|philippines|asean)\b/i,
+    india: /\b(india|mumbai|delhi|modi|rupee)\b/i,
+    esports: /\b(esports|pgl|major|dota|valorant|lol|league of legends|cs2|counter-strike|vitality|t1|faze|msi|worlds)\b/i,
+  };
+}
+
+/** R-Q3: a node counts only eligible PredictAsiaX quests that match its region. */
+export function regionCounts(rows: readonly QuestRowLike[] | null | undefined): Record<RegionId, number> {
+  const pats = regionPatterns();
+  const out = { japan: 0, korea: 0, china: 0, sea: 0, india: 0, esports: 0 } as Record<RegionId, number>;
+  for (const r of rows || []) {
+    if (!isQuestRow(r) || r.venue !== "predictasiax") continue;
+    const text = r.title + " " + (r.category || "");
+    for (const k of Object.keys(pats) as RegionId[]) if (pats[k].test(text)) out[k] += 1;
+  }
+  return out;
+}
+
+/**
+ * R-Q3: up to `limit` Hot Quests, ranked by 24h movement × liquidity, leaving out
+ * markets that close within the hour (no time to check before sealing).
+ */
+export function hotQuests<T extends QuestRowLike>(rows: readonly T[] | null | undefined, nowMs: number, limit = 3): T[] {
+  const HOUR = 60 * 60 * 1000;
+  const score = (r: T) => (Math.abs(Number(r.change24h) || 0) + 0.005) * Math.log10(1 + Math.max(0, Number(r.liquidityUsd) || 0));
+  return (rows || [])
+    .filter((r) => isQuestRow(r))
+    .filter((r) => {
+      if (!r.endDate) return true;
+      const end = Date.parse(String(r.endDate));
+      return !Number.isFinite(end) || end - nowMs > HOUR;
+    })
+    .slice()
+    .sort((a, b) => score(b) - score(a) || (Number(b.volume24hUsd) || 0) - (Number(a.volume24hUsd) || 0))
+    .slice(0, Math.max(0, limit));
+}
+
+/**
+ * The line NAMI opens the Hub with: the busiest region and its hottest quest,
+ * built only from the rows on screen. Null when there is nothing to say.
+ */
+export function dailyBrief<T extends QuestRowLike>(
+  rows: readonly T[] | null | undefined,
+  nowMs: number,
+): { region: RegionId | null; count: number; top: T } | null {
+  const pats = regionPatterns();
+  const quests = (rows || []).filter((r) => isQuestRow(r) && r.venue === "predictasiax");
+  if (!quests.length) return null;
+  let best: RegionId | null = null;
+  let bestCount = 0;
+  for (const k of Object.keys(pats) as RegionId[]) {
+    const n = quests.filter((r) => pats[k].test(r.title + " " + (r.category || ""))).length;
+    if (n > bestCount) { best = k; bestCount = n; }
+  }
+  const pool = best ? quests.filter((r) => pats[best as RegionId].test(r.title + " " + (r.category || ""))) : quests;
+  const HOUR = 60 * 60 * 1000;
+  const score = (r: T) => (Math.abs(Number(r.change24h) || 0) + 0.005) * Math.log10(1 + Math.max(0, Number(r.liquidityUsd) || 0));
+  const open = pool.filter((r) => !r.endDate || !Number.isFinite(Date.parse(String(r.endDate))) || Date.parse(String(r.endDate)) - nowMs > HOUR);
+  const top = (open.length ? open : pool).slice().sort((a, b) => score(b) - score(a))[0];
+  return top ? { region: best, count: best ? bestCount : quests.length, top } : null;
+}
+
+export type OracleStateId = "none" | "unchecked" | "checking" | "allow" | "review" | "block" | "stale";
+
+export interface OracleStateView {
+  state: OracleStateId;
+  key: string;
+  reasons: string[];
+  subjective?: boolean;
+  notRun?: boolean;
+}
+
+/**
+ * R-O1: one oracle state per quest. A verdict older than staleMs is "stale" and no
+ * longer opens the seal; a check that did not run keeps its reason.
+ */
+export function resolveOracleState(input: {
+  key: string;
+  verdict?: string | null;
+  checkedAtMs?: number | null;
+  reasons?: readonly string[] | null;
+  subjective?: boolean;
+  notRunReason?: string | null;
+  checkingKey?: string | null;
+  nowMs: number;
+  staleMs: number;
+}): OracleStateView {
+  const key = input.key;
+  if (!key) return { state: "none", key: "", reasons: [] };
+  if (input.checkingKey === key) return { state: "checking", key, reasons: [] };
+  const v = input.verdict;
+  if (v === "allow" || v === "review" || v === "block") {
+    if (input.checkedAtMs && input.nowMs - input.checkedAtMs > input.staleMs) return { state: "stale", key, reasons: [] };
+    return { state: v, key, reasons: (input.reasons || []).map(String), subjective: Boolean(input.subjective) };
+  }
+  const nr = input.notRunReason;
+  return { state: "unchecked", key, reasons: nr ? [String(nr)] : [], notRun: Boolean(nr) };
+}
+
+/**
+ * R-O2, R-O3, R-S3, R-L1, R-L4: whether the seal opens, and the one line that says why not.
+ */
+export function sealDecision(input: {
+  isQuest: boolean;
+  snapshot?: boolean;
+  oracle: { state: OracleStateId; reasons?: readonly string[] };
+  reviewRead: boolean;
+  sizeUsd: number;
+  cashUsd: number | null;
+  capUsd: number;
+  stopTriggered: boolean;
+  side: string;
+}): { ok: boolean; label: string } {
+  const no = (label: string) => ({ ok: false, label });
+  const o = input.oracle;
+  if (!input.isQuest) return no("NOT A YES/NO QUEST");
+  if (input.snapshot) return no("SNAPSHOT · LIVE PRICE NEEDED TO SEAL");
+  if (o.state === "checking") return no("CHECKING WITH TERENO…");
+  if (o.state === "block") {
+    const why = o.reasons && o.reasons[0] ? String(o.reasons[0]).replace(/_/g, " ").toUpperCase().slice(0, 34) : "TERENO RISK FLAGS";
+    return no("BLOCKED · " + why);
+  }
+  if (o.state === "stale") return no("CHECK EXPIRED · RECHECK");
+  if (o.state !== "allow" && o.state !== "review") return no("CHECK WITH TERENO FIRST");
+  if (o.state === "review" && !input.reviewRead) return no("READ THE CAUTION FIRST");
+  if (!(input.sizeUsd > 0)) return no("PICK A STAKE");
+  if (input.cashUsd !== null && input.sizeUsd > input.cashUsd) return no("MORE THAN YOUR PRACTICE CASH");
+  if (input.capUsd > 0 && input.sizeUsd > input.capUsd + 1e-9) return no("ABOVE YOUR LIMIT · MAX $" + input.capUsd.toFixed(2));
+  if (input.stopTriggered) return no("DAILY STOP HIT · BACK AT 00:00 UTC");
+  return { ok: true, label: "HOLD TO SEAL · $" + input.sizeUsd + " " + String(input.side || "yes").toUpperCase() };
+}
+
+/**
+ * Today's mission is discipline, never a return target (decision of 2026-12-21):
+ * seal `target` practice orders today, each one checked by Tereno before the seal,
+ * without hitting the daily stop.
+ */
+export function dailyMission(input: {
+  orders: ReadonlyArray<{ openedAt: string; checkVerdict?: string | null }>;
+  nowIso: string;
+  target?: number;
+  stopTriggered: boolean;
+}): { done: number; target: number; complete: boolean; stopTriggered: boolean } {
+  const target = input.target && input.target > 0 ? Math.floor(input.target) : 3;
+  const day = String(input.nowIso).slice(0, 10);
+  const done = (input.orders || []).filter(
+    (o) => String(o.openedAt || "").slice(0, 10) === day && (o.checkVerdict === "allow" || o.checkVerdict === "review"),
+  ).length;
+  return { done: Math.min(done, target), target, complete: done >= target && !input.stopTriggered, stopTriggered: input.stopTriggered };
+}
+
+/** The compiled rule functions, as browser script. Injected once at the top of the dashboard script. */
+export const ORACLE_RUN_CLIENT_JS: string = [
+  isQuestRow,
+  questRowsOf,
+  regionPatterns,
+  regionCounts,
+  hotQuests,
+  dailyBrief,
+  resolveOracleState,
+  sealDecision,
+  dailyMission,
+]
+  .map((fn) => fn.toString())
+  .join("\n");

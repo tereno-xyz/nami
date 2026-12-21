@@ -8,6 +8,8 @@
  * Colour has one job each: action (vermilion), money/work (amber), gain/safe
  * (mint), risk (coral), checks (blue), needs-you (lilac).
  */
+import { ORACLE_RUN_CLIENT_JS } from "./oracle-run.js";
+
 export function renderAgentDashboardHtml(): string {
   return `<!doctype html>
 <html lang="en">
@@ -735,6 +737,7 @@ export function renderAgentDashboardHtml(): string {
   }
   .order-tl-step.done { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
   .order-tl-step.now { border-color: var(--action); background: var(--action); color: #07070A; }
+  .order-tl-step.fail, .vt-step.fail { border-color: rgba(255, 51, 85, 0.7); color: var(--risk); background: rgba(255, 51, 85, 0.1); }
 
   /* Streamer Mode (Kick & X Live) */
   .hud-stream-btn {
@@ -844,6 +847,11 @@ export function renderAgentDashboardHtml(): string {
     animation: gpPulse 2.2s infinite;
   }
   .map-node.c .map-dot { background: var(--cyan); box-shadow: 0 0 0 5px rgba(0, 240, 255, 0.16), 0 0 18px var(--cyan); }
+  .map-node .map-dot { border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 4px rgba(0, 240, 255, 0.14), 0 0 0 9px rgba(0, 240, 255, 0.07), 0 0 18px var(--cyan); }
+  .map-node.hot .map-dot { width: 16px; height: 16px; box-shadow: 0 0 0 6px rgba(0, 240, 255, 0.16), 0 0 0 14px rgba(0, 240, 255, 0.08), 0 0 0 22px rgba(0, 240, 255, 0.04), 0 0 26px var(--cyan); }
+  .map-node.empty { opacity: 0.42; }
+  .map-node.empty .map-dot { background: var(--muted); box-shadow: none; animation: none; }
+  @media (prefers-reduced-motion: reduce) { .map-dot { animation: none; } }
   @keyframes gpPulse { 50% { transform: scale(1.22); } }
   .map-tag {
     font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em;
@@ -1014,13 +1022,13 @@ export function renderAgentDashboardHtml(): string {
     <button type="button" class="nav-btn" data-view="profile"><span class="nav-label">Season</span><span class="nav-badge" id="navProfileBadge"></span></button>
   </nav>
   <div class="hud-right">
-    <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open Tactical Goals">GOAL: $10 · +2%/D</button>
+    <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open your limits">LIMITS: $10 · STOP 5%</button>
     <button type="button" class="hud-stream-btn" id="streamerModeBtn" title="Hide balances & enlarge RPG captions for Kick/X streams">STREAMER MODE</button>
     <div class="hud-sys-wrap" id="hudSysWrap">
       <button type="button" class="btn secondary sm" id="hudSysBtn" aria-expanded="false">System ▾</button>
       <div class="hud-sys-menu" id="hudSysMenu" role="menu">
-        <button type="button" class="nav-btn active" data-view="home"><span class="nav-label">Today</span><span class="nav-badge" id="navHomeBadge"></span></button>
-        <button type="button" class="nav-btn" data-view="work"><span class="nav-label">Missions</span><span class="nav-badge" id="navWorkBadge"></span></button>
+        <button type="button" class="nav-btn" data-view="home"><span class="nav-label">Contracts</span><span class="nav-badge" id="navHomeBadge"></span></button>
+        <button type="button" class="nav-btn" data-view="work"><span class="nav-label">Bounties</span><span class="nav-badge" id="navWorkBadge"></span></button>
         <button type="button" class="nav-btn" data-view="wardrobe"><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
         <button type="button" class="nav-btn" data-view="economy"><span class="nav-label">Wallet</span><span class="nav-badge" id="navEconBadge"></span></button>
         <button type="button" class="nav-btn" data-view="settings"><span class="nav-label">Settings</span></button>
@@ -1090,11 +1098,11 @@ export function renderAgentDashboardHtml(): string {
     <div class="sidebar-mission" id="sidebarGoalCard" data-jump="goals">
       <div class="eyebrow" style="font-size:9.5px;">TODAY'S MISSION</div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;">
-        <strong class="mono" style="font-size:19px;color:var(--cyan);" id="sideGoalTarget">+$0.20</strong>
-        <span class="mono t-dim" style="font-size:10.5px;" id="sideGoalPace">$10 · +2%/D</span>
+        <strong class="mono" style="font-size:19px;color:var(--cyan);" id="sideGoalTarget">0 / 3</strong>
+        <span class="mono t-dim" style="font-size:10.5px;" id="sideGoalPace">CHECKED SEALS</span>
       </div>
       <div class="goal-bar-wrap" style="height:6px;margin:7px 0 6px;"><div class="goal-bar-fill" id="sideGoalBar"></div></div>
-      <div class="mono t-dim" style="font-size:10px;" id="sideGoalRisk">HARD STOP −$0.50 · MAX $1/SETUP</div>
+      <div class="mono t-dim" style="font-size:10px;" id="sideGoalRisk">STOP −$0.50 · MAX $1/SETUP</div>
     </div>
     <div class="sidebar-compliance">PRACTICE · NOT FINANCIAL ADVICE · 18+</div>
     <button type="button" class="work-hook" id="workHookBtn">
@@ -1123,11 +1131,11 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-goals" aria-labelledby="goalsTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow">Tactical Objective // Practice &amp; Sandbox Playbook</div>
-          <h1 class="view-title" id="goalsTitle">Mission Objectives</h1>
-          <p class="view-sub">Set a bankroll, daily target pace, and hard loss guardrail. NAMI ranks liquid PredictAsiaX markets and runs Tereno verification before any setup.</p>
+          <div class="eyebrow">Limits // Practice &amp; Sandbox</div>
+          <h1 class="view-title" id="goalsTitle">Your Limits</h1>
+          <p class="view-sub">Set how much you can lose, not how much you want to win. NAMI keeps every seal inside these limits and checks each quest on Tereno first.</p>
         </div>
-        <span class="pill info" id="goalStatusPill">GOAL IDLE</span>
+        <span class="pill info" id="goalStatusPill">NOT SET</span>
       </div>
 
       <div class="card" style="border-left:3px solid var(--cyan);background:rgba(0,240,255,0.06);">
@@ -1138,33 +1146,33 @@ export function renderAgentDashboardHtml(): string {
 
       <div class="row">
         <section class="card grow-1">
-          <div class="card-head"><h2 class="card-title">Configure Objective</h2><span class="card-sub mono">PredictAsiaX Primary</span></div>
+          <div class="card-head"><h2 class="card-title">Set Limits</h2><span class="card-sub mono">PredictAsiaX Primary</span></div>
           <div class="goal-presets">
-            <button type="button" class="chip" data-goal-preset="10,2,5">$10 · +2%/DAY</button>
-            <button type="button" class="chip" data-goal-preset="50,1.5,5">$50 · +1.5%/DAY</button>
-            <button type="button" class="chip" data-goal-preset="100,1,4">$100 · +1%/DAY</button>
+            <button type="button" class="chip" data-goal-preset="10,2,5">$10 · STOP 5%</button>
+            <button type="button" class="chip" data-goal-preset="50,2,5">$50 · STOP 5%</button>
+            <button type="button" class="chip" data-goal-preset="100,2,4">$100 · STOP 4%</button>
           </div>
           <form id="goalForm">
             <div class="form-grid-2">
               <div class="field"><label for="goalBankroll">Practice Bankroll (USD)</label><input type="number" id="goalBankroll" min="1" max="100000" step="1" value="10" /></div>
-              <div class="field"><label for="goalDailyPct">Daily Target (%)</label><input type="number" id="goalDailyPct" min="0.1" max="25" step="0.1" value="2" /></div>
+              <div class="field"><label>Max per setup</label><div class="mono" style="padding:10px 0;" id="goalMaxHint">20% of bankroll · $1 cap up to $10</div><input type="hidden" id="goalDailyPct" value="2" /></div>
             </div>
             <div class="form-grid-2">
               <div class="field"><label for="goalStopPct">Hard Daily Loss Stop (%)</label><input type="number" id="goalStopPct" min="0.5" max="50" step="0.5" value="5" /></div>
               <div class="field"><label for="goalVenue">Target Venue</label><select id="goalVenue"><option value="predictasiax">PredictAsiaX (Asia Focus)</option><option value="all">All Enabled Venues</option></select></div>
             </div>
             <div class="action-row">
-              <button type="submit" class="btn accent">Lock Tactical Goal</button>
+              <button type="submit" class="btn accent">Save Limits</button>
               <button type="button" class="btn secondary" id="goalOpenPaxBtn">Open PredictAsiaX Terminal →</button>
             </div>
           </form>
         </section>
 
         <section class="card grow-1">
-          <div class="card-head"><h2 class="card-title">Live Telemetry &amp; Risk Math</h2><span class="pill" id="goalPctPill">0%</span></div>
+          <div class="card-head"><h2 class="card-title">Today</h2><span class="pill" id="goalPctPill">STOP 0% USED</span></div>
           <div class="grid-3">
-            <div><div class="eyebrow">Daily Target</div><div class="stat-val t-gain" id="goalTargetUsd">+$0.20</div></div>
-            <div><div class="eyebrow">Hard Stop</div><div class="stat-val t-risk" id="goalStopUsd">-$0.50</div></div>
+            <div><div class="eyebrow">Realized today</div><div class="stat-val" id="goalTargetUsd">$0.00</div></div>
+            <div><div class="eyebrow">Daily Stop</div><div class="stat-val t-risk" id="goalStopUsd">-$0.50</div></div>
             <div><div class="eyebrow">Max / Setup</div><div class="stat-val t-info" id="goalMaxPosUsd">$1.00</div></div>
           </div>
           <div class="goal-bar-wrap"><div class="goal-bar-fill" id="goalBarFill"></div></div>
@@ -1173,7 +1181,7 @@ export function renderAgentDashboardHtml(): string {
             <span class="mono t-dim">Mode: PRACTICE / SANDBOX</span>
           </div>
           <div style="margin-top:14px;">
-            <div class="eyebrow" style="margin-bottom:6px;">Top PredictAsiaX Asia Setups (Audit via Tereno First)</div>
+            <div class="eyebrow" style="margin-bottom:6px;">Hot PredictAsiaX quests (check on Tereno first)</div>
             <div id="goalCandidates"><div class="empty">Switch to Markets or click Refresh to scan live PredictAsiaX markets.</div></div>
           </div>
         </section>
@@ -1181,7 +1189,7 @@ export function renderAgentDashboardHtml(): string {
     </section>
 
     <!-- TODAY -->
-    <section class="view active" id="view-home" aria-labelledby="heroHeadline">
+    <section class="view" id="view-home" aria-labelledby="heroHeadline">
       <div class="card hero">
         <div class="hero-inner">
           <div class="eyebrow" style="color:var(--risk);" id="heroEyebrow">Today</div>
@@ -1326,7 +1334,7 @@ export function renderAgentDashboardHtml(): string {
     </section>
 
     <!-- ORACLE RUN: HUB (Stage 1) / BATTLE + ORDER TICKET (Stage 2) / LIVE + LOOT (Stage 3) -->
-    <section class="view" id="view-investigate" data-play-mode="gameplay" data-stage="1" aria-labelledby="marketsTitle">
+    <section class="view active" id="view-investigate" data-play-mode="gameplay" data-stage="1" aria-labelledby="marketsTitle">
       <div class="view-head pro-only">
         <div>
           <div class="eyebrow" id="marketsEyebrow" style="color:var(--action);">Investigate · Base</div>
@@ -1367,7 +1375,7 @@ export function renderAgentDashboardHtml(): string {
         <div class="asia-map-panel">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;position:relative;z-index:5;">
             <div>
-              <div class="eyebrow" style="font-size:10.5px;">WORLD MAP // PREDICTASIAX</div>
+              <div class="eyebrow" style="font-size:10.5px;">WORLD MAP // PREDICTASIAX · <span id="gpFeedStatus">LIVE FEED</span></div>
               <h2 style="font-size:21px;font-weight:800;text-transform:uppercase;margin:2px 0;">Choose a Region</h2>
               <div class="mono t-dim" style="font-size:11px;">Every node is a live quest board. Pick one or jump straight to a Hot Quest.</div>
             </div>
@@ -1517,7 +1525,7 @@ export function renderAgentDashboardHtml(): string {
           </div>
           <div>
             <div class="mono" style="font-size:10px;color:var(--cyan);letter-spacing:0.1em;margin-bottom:4px;">HONEST ORDER STATE TIMELINE (PAX / PRACTICE)</div>
-            <div class="order-tl" id="gpOrderTimeline">
+            <div class="order-tl" id="gpExecTimeline">
               <div class="order-tl-step" data-tl="sealed">SEALED</div>
               <div class="order-tl-step" data-tl="sent">SENT</div>
               <div class="order-tl-step" data-tl="open">OPEN</div>
@@ -1528,10 +1536,10 @@ export function renderAgentDashboardHtml(): string {
           </div>
           <div class="card" style="padding:12px;border-left:3px solid var(--cyan);background:rgba(0,240,255,0.05);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-              <span class="mono" style="font-size:11px;color:var(--cyan);">ACTIVE GOAL TELEMETRY</span>
-              <span class="mono" style="font-size:11px;" id="gpExecGoalBadge">$10 · +2%/D</span>
+              <span class="mono" style="font-size:11px;color:var(--cyan);">YOUR LIMITS</span>
+              <span class="mono" style="font-size:11px;" id="gpExecGoalBadge">$10 · STOP 5%</span>
             </div>
-            <div class="mono" style="font-size:12px;color:var(--muted);" id="gpExecGoalAdvice">Suggested max setup size: $1.00 · Hard daily loss stop: -$0.50 · Returns are never guaranteed.</div>
+            <div class="mono" style="font-size:12px;color:var(--muted);" id="gpExecGoalAdvice">Max $1.00 per setup · daily stop −$0.50 · returns are never guaranteed.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn accent sm" id="gpRunPaxQuoteBtn">⚡ Preview $1 PAX Sandbox Quote</button>
@@ -1548,46 +1556,44 @@ export function renderAgentDashboardHtml(): string {
       <section class="gp-live-stage gp-only" id="gpLiveStage" aria-label="Live Stream Loot and Timeline">
         <aside class="vt-panel">
           <div class="eyebrow" style="font-size:10.5px;">ORDER TIMELINE</div>
-          <div class="vt-step done" data-vt="sealed"><b>✓</b>SEALED</div>
-          <div class="vt-step done" data-vt="sent"><b>✓</b>SENT TO PAX SANDBOX</div>
-          <div class="vt-step now" data-vt="open"><b>●</b>OPEN</div>
-          <div class="vt-step" data-vt="partial"><b>4</b>PARTIAL FILL</div>
-          <div class="vt-step" data-vt="filled"><b>5</b>FILLED</div>
-          <div class="vt-step" data-vt="resolved"><b>★</b>RESOLVED</div>
+          <div id="gpLiveTimeline" style="display:contents;">
+            <div class="vt-step" data-vt="sealed"><b>1</b>SEALED</div>
+            <div class="vt-step" data-vt="sent"><b>2</b>SENT · AWAITING YOUR OK</div>
+            <div class="vt-step" data-vt="open"><b>3</b>OPEN</div>
+            <div class="vt-step" data-vt="partial"><b>4</b>PARTIAL FILL</div>
+            <div class="vt-step" data-vt="filled"><b>5</b>FILLED</div>
+            <div class="vt-step" data-vt="resolved"><b>★</b>RESOLVED</div>
+          </div>
           <div class="eyebrow" style="font-size:10px;margin-top:6px;">RECEIPT</div>
-          <div class="mono t-dim" style="font-size:10.5px;line-height:1.55;" id="gpLiveReceiptMeta">Tereno attestation ✓<br/>env: SIMULATED / PRACTICE<br/>PAX ledger inclusion ready</div>
+          <div class="mono t-dim" style="font-size:10.5px;line-height:1.55;" id="gpLiveReceiptMeta">No sealed order yet · env: PRACTICE</div>
         </aside>
 
         <div class="loot-panel">
           <div class="loot-rays" aria-hidden="true"></div>
-          <div class="eyebrow" style="position:relative;color:var(--action);" id="gpLootEyebrow">ACTIVE QUEST // LIVE</div>
-          <div class="loot-big" id="gpLootHeadline">Quest Active</div>
-          <div style="position:relative;font-size:15px;font-weight:700;max-width:480px;line-height:1.35;" id="gpLootTitle">Select a PredictAsiaX quest</div>
-          <div class="loot-badge" id="gpLootSide">YES</div>
-          <div class="loot-pnl" id="gpLootPnl">+$0.00</div>
-          <div class="mono" style="position:relative;font-size:13px;color:var(--money);" id="gpLootXp">+25 XP · CHECK DISCIPLINE</div>
-          <div class="loot-rcpt" id="gpLootRcpt">Tereno signed receipt ✓ · Not an onchain settlement</div>
+          <div class="eyebrow" style="position:relative;color:var(--action);" id="gpLootEyebrow">NO ORDER YET</div>
+          <div class="loot-big" id="gpLootHeadline">Ready</div>
+          <div style="position:relative;font-size:15px;font-weight:700;max-width:480px;line-height:1.35;" id="gpLootTitle">Pick a YES/NO quest on the Hub</div>
+          <div class="loot-badge" id="gpLootSide">—</div>
+          <div class="loot-pnl" id="gpLootPnl"></div>
+          <div class="mono" style="position:relative;font-size:13px;color:var(--money);" id="gpLootXp"></div>
+          <div class="loot-rcpt" id="gpLootRcpt" style="display:none;"></div>
           <div style="position:relative;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-            <button type="button" class="btn accent sm" id="gpRunPaxQuoteBtn">⚡ $1 PAX Sandbox Quote</button>
-            <button type="button" class="btn secondary sm" id="gpShareClipBtn">⤴ Share X / Kick</button>
-            <button type="button" class="btn secondary sm" id="gpNextMissionBtn">▶ Next Quest</button>
+            <button type="button" class="btn accent sm" id="gpLiveQuoteBtn">⚡ $1 PAX Sandbox Quote</button>
+            <button type="button" class="btn secondary sm" id="gpLiveShareBtn">⤴ Share X / Kick</button>
+            <button type="button" class="btn secondary sm" id="gpLiveNextBtn">▶ Next Quest</button>
           </div>
-          <pre id="gpQuoteReceiptBox" style="display:none;position:relative;width:100%;margin:0;padding:8px;background:#07070B;border:1px solid rgba(0,240,255,0.3);color:#E7E4DC;font-family:var(--mono);font-size:10.5px;text-align:left;overflow:auto;max-height:110px;"></pre>
         </div>
 
         <aside class="crowd-panel">
-          <span class="live-pill"><i></i>LIVE · KICK / X</span>
+          <span class="live-pill"><i></i>LIVE · KICK</span>
           <div class="eyebrow" style="font-size:10.5px;">CROWD vs NAMI</div>
-          <div class="tug-bar" style="height:24px;"><div class="tug-yes-fill" style="width:68%"></div><div class="tug-no-fill"></div><div class="tug-spark" style="left:68%"></div><div class="tug-labels"><span class="tug-yes-lbl">CHAT YES 68%</span><span class="tug-no-lbl">32%</span></div></div>
+          <div class="tug-bar" style="height:24px;opacity:0.45;"><div class="tug-yes-fill" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-labels"><span class="tug-yes-lbl">CHAT YES —</span><span class="tug-no-lbl">— NO</span></div></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <span class="buff-chip info" id="gpLiveNamiPick">NAMI: YES</span>
-            <span class="buff-chip allow">TERENO VERIFIED</span>
+            <span class="buff-chip info" id="gpLiveNamiPick">NAMI: —</span>
+            <span class="buff-chip warn" id="gpLiveOracleChip">○ UNSCANNED</span>
           </div>
-          <div class="crowd-chat">
-            <p><b>kenji_88</b>!yes NAMI called the move</p>
-            <p class="no"><b>minji.k</b>!no hedging with $1</p>
-            <p><b>degen_sg</b>rules check on Tereno was clean</p>
-            <p><b>arjun.dev</b>next Korea quest when?</p>
+          <div class="crowd-chat" id="gpCrowdChat">
+            <p style="color:var(--muted);">Kick chat is not connected yet. Once it is, chat votes show up here as a scoreboard next to NAMI’s pick.</p>
           </div>
           <div class="card-sub" style="margin-top:auto;font-size:11px;line-height:1.45;">Chat votes are a visual scoreboard only — they never place orders. Streamer Mode hides balances.</div>
         </aside>
@@ -1985,13 +1991,13 @@ export function renderAgentDashboardHtml(): string {
     </div>
     <div class="rpg-text" id="rpgDialogueText" role="status" aria-live="polite">Ready on PredictAsiaX. Pick an Asia region on the map or tell me a goal — I will scout it on Tereno first.</div>
     <form class="rpg-form" id="rpgForm" autocomplete="off">
-      <input id="rpgInput" type="text" maxlength="2000" placeholder='Talk to NAMI or type "$10, +2%/day"…' />
+      <input id="rpgInput" type="text" maxlength="2000" placeholder='Talk to NAMI or type "$10 bankroll, 5% stop"…' />
       <button type="submit" class="btn secondary sm" style="min-height:26px;font-size:10px;">Send</button>
     </form>
   </div>
   <div class="rpg-actions">
     <button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[1]</b>Scout Top Quest</button>
-    <button type="button" class="rpg-choice" data-gp-act="lock-goal"><b>[2]</b>Lock $10 · +2%/D</button>
+    <button type="button" class="rpg-choice" data-gp-act="show-all"><b>[2]</b>Show All</button>
     <button type="button" class="rpg-choice" data-gp-act="stage3"><b>[3]</b>Live / Loot View</button>
   </div>
 </section>
@@ -2034,6 +2040,8 @@ export function renderAgentDashboardHtml(): string {
 </aside>
 
 <script>
+// NAMI // ORACLE RUN rules (src/oracle-run.ts, unit-tested; same source runs here)
+${ORACLE_RUN_CLIENT_JS}
 let currentState = null;
 let currentNetwork = null;
 let currentInvMarket = 'base';
@@ -2356,34 +2364,60 @@ document.addEventListener('click', (e) => {
 // ---- 4-Stage Gameplay Campaign Controller ----
 const gameplay = { mode: 'gameplay', stage: 1, filter: 'pax' };
 
-const REGION_KEYWORDS = {
-  korea: /\\b(korea|korean|seoul|samsung|kospi|won|yoon|lee jae)\\b/i,
-  japan: /\\b(japan|japanese|tokyo|boj|yen|nikkei|takaichi|ishiba)\\b/i,
-  china: /\\b(china|chinese|beijing|taiwan|tsmc|hong kong|yuan|rmb|ccp|xi|deepseek|qwen)\\b/i,
-  sea: /\\b(singapore|vietnam|indonesia|thailand|malaysia|philippines|asean)\\b/i,
-  india: /\\b(india|mumbai|delhi|modi|rupee)\\b/i,
-  esports: /\\b(esports|pgl|major|dota|valorant|lol|league of legends|cs2|counter-strike|vitality|t1|faze|msi|worlds)\\b/i,
-};
+const REGION_KEYWORDS = regionPatterns();
+const REGION_LABELS = { japan: 'Japan', korea: 'Korea', china: 'Greater China', sea: 'SEA', india: 'India', esports: 'Esports' };
 
 function updateAsiaMapCounts() {
-  const paxRows = (term.rows || []).filter(r => r.venue === 'predictasiax');
-  const count = (rx) => paxRows.filter(r => rx.test(r.title + ' ' + (r.category || ''))).length;
-  const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n + ' LIVE'; };
-  set('cntJapan', count(REGION_KEYWORDS.japan));
-  set('cntKorea', count(REGION_KEYWORDS.korea));
-  set('cntChina', count(REGION_KEYWORDS.china));
-  set('cntSea', count(REGION_KEYWORDS.sea));
-  set('cntIndia', count(REGION_KEYWORDS.india));
-  set('cntEsports', count(REGION_KEYWORDS.esports));
+  // R-Q3: a node counts only eligible YES/NO quests; the busiest region gets the big ring.
+  const counts = regionCounts(term.rows);
+  const max = Math.max(0, ...Object.values(counts));
+  const word = term.snapshotAt ? ' SAVED' : ' LIVE';
+  document.querySelectorAll('.map-node[data-map-region]').forEach(n => {
+    const reg = n.getAttribute('data-map-region');
+    const c = counts[reg] || 0;
+    const em = n.querySelector('em');
+    if (em) em.textContent = c + word;
+    n.classList.toggle('empty', c === 0);
+    n.classList.toggle('hot', c > 0 && c === max);
+  });
+  const feed = document.getElementById('gpFeedStatus');
+  if (feed) {
+    feed.textContent = term.snapshotAt ? 'SNAPSHOT · ' + String(term.snapshotAt).slice(11, 16) + ' UTC · LIVE FEED DOWN' : 'LIVE FEED';
+    feed.style.color = term.snapshotAt ? 'var(--money)' : 'var(--gain)';
+  }
 }
 
+/** Sidebar mission: checked seals today, never a return target (decision 2026-12-21). */
+function renderMission() {
+  const p = term.paper;
+  const gp = currentState && currentState.goalProgress ? currentState.goalProgress : null;
+  const orders = p ? (p.positions || []).concat(p.history || []) : [];
+  const m = dailyMission({ orders, nowIso: new Date().toISOString(), target: 3, stopTriggered: Boolean(gp && gp.stopTriggered) });
+  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setText('sideGoalTarget', m.done + ' / ' + m.target);
+  setText('sideGoalPace', m.complete ? 'MISSION DONE' : 'CHECKED SEALS');
+  const bar = document.getElementById('sideGoalBar');
+  if (bar) bar.style.width = Math.round((m.done / m.target) * 100) + '%';
+  const stopUsd = gp ? Number(gp.maxDailyLossUsd || 0) : 0;
+  const capUsd = gp ? Number(gp.suggestedMaxPositionUsd || 1) : 1;
+  setText('sideGoalRisk', m.stopTriggered ? 'STOP HIT · SEALS PAUSED TILL 00:00 UTC' : 'STOP −$' + stopUsd.toFixed(2) + ' · MAX $' + capUsd.toFixed(2) + '/SETUP');
+}
+/** NAMI's opening line on the Hub, built only from the quests on screen. */
+function hubBriefLine() {
+  const brief = dailyBrief(questRows(), Date.now());
+  if (!brief) return null;
+  const t = brief.top;
+  const where = brief.region ? REGION_LABELS[brief.region] + ' has ' + brief.count + ' quest' + (brief.count === 1 ? '' : 's') + ' up' : brief.count + ' quests are up';
+  const snap = term.snapshotAt ? ' (saved at ' + String(term.snapshotAt).slice(11, 16) + ' UTC; the live feed is down, so we can scout but not seal)' : '';
+  return where + snap + '. Hottest: "' + t.title + '" at YES ' + fmtPrice(t) + ' / NO ' + fmtPrice(t, 1 - t.price) + '. Want me to scout it?';
+}
 function renderGpRadar() {
   updateAsiaMapCounts();
   const grid = document.getElementById('gpRadarGrid');
   if (!grid) return;
   const q = String(document.getElementById('gpSearch')?.value || '').trim().toLowerCase();
   const watchIds = new Set((term.watchlist || []).map(w => w.id));
-  let rows = (term.rows || []).filter(r => {
+  let rows = questRows().filter(r => {
     if (gameplay.filter === 'watch') return watchIds.has(rowKey(r));
     if (gameplay.filter === 'pax') return r.venue === 'predictasiax';
     if (REGION_KEYWORDS[gameplay.filter]) {
@@ -2393,17 +2427,21 @@ function renderGpRadar() {
   });
   if (q) rows = rows.filter(r => (r.title + ' ' + (r.category || '') + ' ' + r.id).toLowerCase().includes(q));
   if (!rows.length && (term.rows || []).length && REGION_KEYWORDS[gameplay.filter]) {
-    rows = (term.rows || []).filter(r => r.venue === 'predictasiax');
+    rows = questRows().filter(r => r.venue === 'predictasiax');
   }
-  const top = rows.slice(0, 3);
+  // The Hub is an Asia map: Asia quests lead; global PredictAsiaX quests only fill an empty board.
+  const asia = rows.filter(r => r.isAsiaFocused || Object.values(REGION_KEYWORDS).some(rx => rx.test(r.title + ' ' + (r.category || ''))));
+  const top = gameplay.filter === 'watch' ? rows.slice(0, 3) : hotQuests(asia.length ? asia : rows, Date.now(), 3);
   if (!top.length) {
-    grid.innerHTML = '<div class="empty">No live quests match this filter yet. Try All Asia.</div>';
+    grid.innerHTML = questRows().length
+      ? '<div class="empty">No live quests match this filter yet. Try All Asia.</div>'
+      : '<div class="empty">The PredictAsiaX feed is quiet: no YES/NO quests to show right now.</div>';
     return;
   }
   grid.innerHTML = top.map(r => {
     const k = rowKey(r);
     const active = term.sel && rowKey(term.sel) === k;
-    const tag = r.venue === 'predictasiax' ? (r.isAsiaFocused ? 'ASIA · PREDICTASIAX' : 'PREDICTASIAX · LIVE') : String(r.venue).toUpperCase();
+    const tag = r.snapshot ? 'SNAPSHOT · PREDICTASIAX' : r.venue === 'predictasiax' ? (r.isAsiaFocused ? 'ASIA · PREDICTASIAX' : 'PREDICTASIAX · LIVE') : String(r.venue).toUpperCase();
     const pct = r.kind === 'prediction' ? Math.max(4, Math.min(96, Math.round(r.price * 100))) : 50;
     const tugHtml = r.kind === 'prediction'
       ? '<div class="tug-bar" style="height:22px;font-size:10.5px;"><div class="tug-yes-fill" style="width:' + pct + '%"></div><div class="tug-no-fill"></div><div class="tug-spark" style="left:' + pct + '%"></div><div class="tug-labels"><span class="tug-yes-lbl">YES ' + fmtPrice(r) + '</span><span class="tug-no-lbl">NO ' + fmtPrice(r, 1 - r.price) + '</span></div></div>'
@@ -2427,9 +2465,13 @@ function updateRpgChoicesForStage() {
     return;
   }
   if (gameplay.stage === 1) {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[1]</b>Scout Top Quest</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="lock-goal"><b>[2]</b>Lock $10 · +2%/D</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage3"><b>[3]</b>Live / Loot View</button>'
+    // Runs once at boot, before the market state exists.
+    let brief = null;
+    try { brief = dailyBrief(questRows(), Date.now()); } catch { brief = null; }
+    const regionName = REGION_KEYWORDS[gameplay.filter] ? REGION_LABELS[gameplay.filter] : (brief && brief.region ? REGION_LABELS[brief.region] : 'Top Quest');
+    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[1]</b>Scout ' + esc(regionName) + '</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="show-all"><b>[2]</b>Show All</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="limits"><b>[3]</b>Set Limits</button>'
       + '<button type="button" class="rpg-choice" data-rpg-act="log"><b>[4]</b>Chat Log</button>';
   } else if (gameplay.stage === 2) {
     actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="scan-tereno"><b>[1]</b>Scan Tereno</button>'
@@ -2445,41 +2487,71 @@ function updateRpgChoicesForStage() {
 }
 
 function syncLiveLootPanel() {
-  const r = term.sel || (term.rows && term.rows[0]);
-  if (!r) return;
-  const side = (term.side || 'yes').toUpperCase();
-  const closed = term.paper && term.paper.history && term.paper.history[0];
-  const titleEl = document.getElementById('gpLootTitle');
-  const sideEl = document.getElementById('gpLootSide');
-  const pnlEl = document.getElementById('gpLootPnl');
-  const eyeEl = document.getElementById('gpLootEyebrow');
-  const headEl = document.getElementById('gpLootHeadline');
-  const pickEl = document.getElementById('gpLiveNamiPick');
-  if (closed) {
-    if (eyeEl) eyeEl.textContent = 'QUEST COMPLETE // PRACTICE';
-    if (headEl) headEl.textContent = 'Quest Resolved';
-    if (titleEl) titleEl.textContent = closed.title;
-    if (sideEl) sideEl.textContent = String(closed.side || 'YES').toUpperCase() + ' ✓';
-    if (pnlEl) pnlEl.textContent = (closed.realizedUsd >= 0 ? '+$' : '-$') + Math.abs(closed.realizedUsd).toFixed(2) + ' PRACTICE';
-  } else {
-    const size = Number(document.getElementById('orderSize')?.value || 1);
-    const unit = side === 'NO' ? 1 - r.price : r.price;
-    const pot = unit > 0 ? (size / unit - size) : 0;
-    if (eyeEl) eyeEl.textContent = 'ACTIVE QUEST // SANDBOX';
-    if (headEl) headEl.textContent = 'Quest Live';
-    if (titleEl) titleEl.textContent = r.title;
-    if (sideEl) sideEl.textContent = side + ' @ ' + fmtPrice(r, unit);
-    if (pnlEl) pnlEl.textContent = '+$' + pot.toFixed(2) + ' EST. WIN';
+  const get = (id) => document.getElementById(id);
+  const eyeEl = get('gpLootEyebrow');
+  if (!eyeEl) return;
+  const set = (id, t) => { const el = get(id); if (el) el.textContent = t; };
+  const r = term.sel && term.sel.kind === 'prediction' ? term.sel : null;
+  const paper = term.paper || { positions: [], history: [] };
+  const order = term.order && r && term.order.key === rowKey(r) ? term.order : null;
+  const pos = r ? (paper.positions || []).find(p => p.venue === r.venue && p.marketId === r.id) : null;
+  const closed = r ? (paper.history || []).find(p => p.venue === r.venue && p.marketId === r.id) : null;
+  // R-L3: worst case first, then what a correct call pays. No "win" before the market resolves.
+  const summary = (size, unit) => 'MAX LOSS ' + usd(size, 2) + (unit > 0 ? ' · IF RIGHT ' + usd(size / unit, 2) : '');
+  set('gpLootXp', '');
+  const pnlEl = get('gpLootPnl');
+  if (pnlEl) { pnlEl.style.fontSize = ''; pnlEl.style.color = ''; }
+  const small = () => { if (pnlEl) { pnlEl.style.fontSize = 'clamp(18px, 2vw, 26px)'; pnlEl.style.color = 'var(--bone)'; } };
+  const rcpt = get('gpLootRcpt');
+  if (rcpt) rcpt.style.display = 'none';
+  if (!r) {
+    set('gpLootEyebrow', 'NO QUEST SELECTED'); set('gpLootHeadline', 'Ready'); set('gpLootTitle', 'Pick a YES/NO quest on the Hub');
+    set('gpLootSide', '—'); set('gpLootPnl', ''); set('gpLiveNamiPick', 'NAMI: —'); set('gpLiveReceiptMeta', 'No sealed order yet · env: PRACTICE');
+    return;
   }
-  if (pickEl) pickEl.textContent = 'NAMI: ' + side;
+  set('gpLootTitle', r.title);
+  if (pos) {
+    set('gpLootEyebrow', 'POSITION OPEN // PRACTICE'); set('gpLootHeadline', 'Quest Live');
+    set('gpLootSide', pos.side.toUpperCase() + ' @ ' + fmtPrice(r, pos.entryPrice));
+    set('gpLootPnl', summary(pos.sizeUsd, pos.entryPrice)); small();
+    if (!order) paintTimelines('filled');
+    set('gpLiveNamiPick', 'NAMI: ' + pos.side.toUpperCase());
+    set('gpLiveReceiptMeta', 'Practice position · opened ' + String(pos.openedAt).slice(11, 16) + ' UTC · resolves ' + (r.endDate ? String(r.endDate).slice(0, 10) : 'when the market does') + ' · env: PRACTICE');
+  } else if (order && !order.fail && (order.step === 'sealed' || order.step === 'sent')) {
+    set('gpLootEyebrow', 'SEALED // AWAITING YOUR OK'); set('gpLootHeadline', 'Sealed');
+    set('gpLootSide', order.side.toUpperCase() + ' @ ' + fmtPrice(r, order.price));
+    set('gpLootPnl', summary(order.sizeUsd, order.price)); small();
+    set('gpLiveNamiPick', 'NAMI: ' + order.side.toUpperCase());
+    set('gpLiveReceiptMeta', 'Intent sealed · confirm it in NAMI’s window · env: PRACTICE');
+  } else if (closed) {
+    // R-E2: closing before resolution is a withdrawal, not loot. No check mark.
+    set('gpLootEyebrow', 'POSITION CLOSED // PRACTICE'); set('gpLootHeadline', 'Position Closed');
+    set('gpLootSide', closed.side.toUpperCase() + ' · closed before resolution');
+    set('gpLootPnl', (closed.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(closed.realizedUsd), 2) + ' PRACTICE');
+    set('gpLiveNamiPick', 'NAMI: —');
+    set('gpLiveReceiptMeta', 'Closed at ' + fmtPrice(r, closed.exitPrice) + ' · loot only comes when a market resolves');
+  } else {
+    const size = Number(get('orderSize')?.value || 0);
+    const unit = term.side === 'no' ? 1 - r.price : r.price;
+    set('gpLootEyebrow', 'NO ORDER YET'); set('gpLootHeadline', 'Ready');
+    set('gpLootSide', term.side.toUpperCase() + ' @ ' + fmtPrice(r, unit));
+    set('gpLootPnl', size > 0 ? summary(size, unit) : ''); small();
+    if (!order) paintTimelines('');
+    set('gpLiveNamiPick', 'NAMI: —');
+    set('gpLiveReceiptMeta', (order && order.fail ? 'Last order ' + order.fail.toLowerCase() + ' · nothing was spent' : 'No sealed order yet') + ' · env: PRACTICE');
+  }
 }
 
 function setGameplayStage(stageNum) {
   const view = document.getElementById('view-investigate');
   if (!view) return;
-  const s = Math.max(1, Math.min(3, Number(stageNum) || 1));
-  if (s >= 2 && !term.sel && term.rows && term.rows.length) {
-    selectMarket(term.rows[0]);
+  let s = Math.max(1, Math.min(3, Number(stageNum) || 1));
+  let noQuest = false;
+  // R-Q1: Battle and Live only take binary YES/NO quests; tokens and pairs stay in the Pro Terminal.
+  if (s >= 2 && (!term.sel || term.sel.kind !== 'prediction')) {
+    const pick = questRows()[0];
+    if (pick) selectMarket(pick);
+    else { s = 1; noQuest = true; }
   }
   gameplay.stage = s;
   view.setAttribute('data-stage', String(s));
@@ -2503,10 +2575,12 @@ function setGameplayStage(stageNum) {
     }
   } else if (s === 3) {
     syncLiveLootPanel();
-    updateRpgDialogue('Live Streamer View ready (Kick / X). Order timeline, simulated receipt, and Crowd vs NAMI poll are synced without exposing wallet balances.', 'LIVE · STREAMER OVERLAY');
+    updateRpgDialogue('Live view for Kick: the quest, its real order timeline and what you risk. Streamer Mode hides balances; Crowd vs NAMI waits for your Kick chat.', 'LIVE · STREAMER OVERLAY');
   } else {
     renderGpRadar();
-    updateRpgDialogue('World Map Hub: pick an Asia region node on the map or click any Hot Quest on the right — I will scout it on Tereno first.', 'HUB · PREDICTASIAX');
+    updateRpgDialogue(noQuest
+      ? 'No YES/NO quest is live right now: the PredictAsiaX feed did not answer. Quests are only YES/NO markets, so tokens and pairs stay in the Pro Terminal.'
+      : (hubBriefLine() || 'World Map Hub: pick an Asia region node on the map or click any Hot Quest on the right — I will scout it on Tereno first.'), noQuest ? 'HUB · NO LIVE QUESTS' : 'HUB · PREDICTASIAX');
   }
   updateRpgChoicesForStage();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2579,9 +2653,12 @@ function setGpFilter(f) {
   if (lbl) lbl.textContent = REGION_KEYWORDS[f] ? (f.toUpperCase() + ' · HOT QUESTS') : (f === 'watch' ? 'WATCHLIST ★' : 'HOT QUESTS · PREDICTASIAX');
   renderGpRadar();
   if (REGION_KEYWORDS[f]) {
-    const count = (term.rows || []).filter(r => r.venue === 'predictasiax' && REGION_KEYWORDS[f].test(r.title + ' ' + (r.category || ''))).length;
-    updateRpgDialogue('Scouting ' + f.toUpperCase() + ' — ' + count + ' live PredictAsiaX quest' + (count === 1 ? '' : 's') + '. Click [1] Scout Top Quest or pick a card on the right.', 'RADAR · ' + f.toUpperCase());
+    const count = regionCounts(term.rows)[f] || 0;
+    updateRpgDialogue(count
+      ? REGION_LABELS[f] + ': ' + count + ' YES/NO quest' + (count === 1 ? '' : 's') + ' on PredictAsiaX. [1] scouts the hottest, or pick a card on the right.'
+      : REGION_LABELS[f] + ' has no YES/NO quest up right now. Try another region or Show All.', 'RADAR · ' + f.toUpperCase());
   }
+  updateRpgChoicesForStage();
 }
 document.querySelectorAll('.map-node[data-map-region]').forEach(n => n.addEventListener('click', () => {
   const reg = n.getAttribute('data-map-region');
@@ -2606,17 +2683,24 @@ document.getElementById('gpGoLiveBtn')?.addEventListener('click', () => setGamep
   });
 })();
 
-// Hold-to-Seal Order Button (~850ms press & hold) + Honest Timeline
-function setOrderTimeline(activeStep) {
-  const order = ['sealed', 'sent', 'open', 'partial', 'filled', 'resolved'];
-  const idx = order.indexOf(activeStep);
-  document.querySelectorAll('#gpOrderTimeline .order-tl-step').forEach((el, i) => {
-    el.classList.remove('done', 'now');
-    if (idx >= 0) {
-      if (i < idx) el.classList.add('done');
-      else if (i === idx) el.classList.add('now');
-    }
-  });
+// Hold-to-Seal (1.2 s press & hold, R-S1) + honest order timeline (R-E1)
+const ORDER_STEPS = ['sealed', 'sent', 'open', 'partial', 'filled', 'resolved'];
+/** Paints every timeline from real order state. failLabel (REJECTED / CANCELLED) marks the step where it stopped. */
+function paintTimelines(activeStep, failLabel) {
+  const idx = ORDER_STEPS.indexOf(activeStep);
+  const paint = (el, i) => {
+    el.classList.remove('done', 'now', 'fail');
+    if (idx < 0) return;
+    if (i < idx) el.classList.add('done');
+    else if (i === idx) el.classList.add(failLabel ? 'fail' : 'now');
+  };
+  document.querySelectorAll('.order-tl').forEach(tl => tl.querySelectorAll('.order-tl-step').forEach(paint));
+  document.querySelectorAll('#gpLiveTimeline .vt-step').forEach(paint);
+}
+function setOrderTimeline(activeStep, failLabel) {
+  paintTimelines(activeStep, failLabel);
+  if (term.order) { term.order.step = activeStep; term.order.fail = failLabel || null; }
+  syncLiveLootPanel();
 }
 
 (function wireHoldToSeal() {
@@ -2625,26 +2709,44 @@ function setOrderTimeline(activeStep) {
   if (!btn || !fill) return;
   let raf = 0;
   let t0 = 0;
-  const DURATION = 850;
+  let holding = false;
+  const DURATION = 1200;
   function cancel() {
+    holding = false;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (!btn.classList.contains('sealed')) fill.style.width = '0%';
   }
-  function triggerSeal() {
+  async function triggerSeal() {
+    holding = false;
+    const r = term.sel;
+    const gate = sealGate();
+    if (!r || !gate.ok) { cancel(); renderTicket(); return; }
     btn.classList.add('sealed');
     fill.style.width = '100%';
+    const unit = term.side === 'no' ? 1 - r.price : r.price;
+    term.order = { key: rowKey(r), side: term.side, sizeUsd: gate.size, price: unit, sealedAt: Date.now(), approvalId: null, step: 'sealed', fail: null };
     setOrderTimeline('sealed');
-    setTimeout(() => setOrderTimeline('open'), 380);
-    updateRpgDialogue('Order sealed! Waiting for your explicit confirmation in NAMI\\'s window — a fill is never a win until the market resolves.', 'SEALED · AWAITING OK');
-    placeOrder();
-    setTimeout(() => { btn.classList.remove('sealed'); fill.style.width = '0%'; }, 1800);
+    updateRpgDialogue('Sealed. Confirm it in my window: until you do, nothing is sent. A fill is never a win until the market resolves.', 'SEALED · AWAITING YOUR OK');
+    const data = await placeOrder();
+    if (data && data.pending && data.approval) {
+      term.order.approvalId = data.approval.id;
+      setOrderTimeline('sent');
+    } else if (data && data.ok) {
+      setOrderTimeline('sent');
+    } else {
+      setOrderTimeline('sealed', 'REJECTED');
+      updateRpgDialogue('The order was refused: ' + (data && data.error ? data.error : 'no answer') + '. Nothing was spent.', 'ORDER · REJECTED');
+    }
+    setTimeout(() => { btn.classList.remove('sealed'); fill.style.width = '0%'; renderTicket(); }, 1200);
   }
   function start(e) {
-    if (btn.disabled || btn.classList.contains('sealed')) return;
+    if (btn.disabled || btn.classList.contains('sealed') || holding) return;
     if (e && e.type === 'mousedown' && e.button !== 0) return;
+    holding = true;
     t0 = performance.now();
     const step = (now) => {
+      if (!holding) return;
       const p = Math.min(1, (now - t0) / DURATION);
       fill.style.width = (p * 100) + '%';
       if (p >= 1) { raf = 0; triggerSeal(); return; }
@@ -2654,11 +2756,23 @@ function setOrderTimeline(activeStep) {
   }
   btn.addEventListener('mousedown', start);
   btn.addEventListener('touchstart', start, { passive: true });
-  ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => btn.addEventListener(ev, cancel));
+  ['mouseup', 'mouseleave', 'touchend', 'touchcancel', 'blur'].forEach(ev => btn.addEventListener(ev, cancel));
+  // Keyboard seals only while Space or Enter is held, same 1.2 s as the pointer.
   btn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!btn.disabled) triggerSeal(); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) start(e); }
   });
+  btn.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') cancel(); });
 })();
+
+document.getElementById('ticketChecks')?.addEventListener('click', (e) => {
+  const ack = e.target instanceof Element ? e.target.closest('[data-review-ack]') : null;
+  if (!ack) return;
+  const o = oracleState();
+  if (o.state !== 'review') return;
+  term.reviewAck[o.key] = true;
+  renderTicket();
+  updateRpgDialogue('Noted: you read the caution (' + (o.reasons.length ? o.reasons.slice(0, 2).map(reasonText).join(', ') : 'review flags') + '). Size small if you go ahead.', 'ORACLE · CAUTION READ');
+});
 
 document.getElementById('gpShareClipBtn')?.addEventListener('click', async () => {
   const r = term.sel;
@@ -2680,6 +2794,9 @@ document.getElementById('gpToggleObBtn')?.addEventListener('click', () => {
 });
 document.getElementById('gpRunPaxQuoteBtn')?.addEventListener('click', runGameplayPaxQuote);
 document.getElementById('gpNextMissionBtn')?.addEventListener('click', () => setGameplayStage(1));
+document.getElementById('gpLiveQuoteBtn')?.addEventListener('click', runGameplayPaxQuote);
+document.getElementById('gpLiveNextBtn')?.addEventListener('click', () => setGameplayStage(1));
+document.getElementById('gpLiveShareBtn')?.addEventListener('click', () => document.getElementById('gpShareClipBtn')?.click());
 
 // Dynamic click delegation for stage-aware RPG Dialogue choices
 document.querySelector('#rpgDialogueDock .rpg-actions')?.addEventListener('click', (e) => {
@@ -2688,11 +2805,14 @@ document.querySelector('#rpgDialogueDock .rpg-actions')?.addEventListener('click
   const ga = btn.getAttribute('data-gp-act');
   if (ga) {
     if (!document.getElementById('view-investigate')?.classList.contains('active')) switchView('investigate', true);
-    if (ga === 'lock-goal') saveGoalPayload({ active: true, bankrollUsd: 10, dailyTargetPct: 2, maxDailyLossPct: 5, venue: 'predictasiax', asiaFocus: true });
+    if (ga === 'limits') switchView('goals', true);
+    else if (ga === 'show-all') setGpFilter('pax');
     else if (ga === 'engage-top') {
-      const pax = (term.rows || []).filter(r => r.venue === 'predictasiax');
-      const pick = pax.find(r => r.isAsiaFocused) || pax[0] || (term.rows || [])[0];
-      if (pick) { selectMarket(pick); setGameplayStage(2); }
+      const pool = REGION_KEYWORDS[gameplay.filter] ? questRows().filter(r => r.venue === 'predictasiax' && REGION_KEYWORDS[gameplay.filter].test(r.title + ' ' + (r.category || ''))) : questRows();
+      const brief = dailyBrief(pool, Date.now());
+      const pick = (brief && brief.top) || hotQuests(pool, Date.now(), 1)[0];
+      if (pick) selectMarket(pick);
+      setGameplayStage(2);
     } else if (ga === 'stage1') setGameplayStage(1);
     else if (ga === 'stage2') setGameplayStage(2);
     else if (ga === 'stage3') setGameplayStage(3);
@@ -2761,25 +2881,26 @@ function renderGoals(goal, progress) {
     stopTriggered: false,
   };
   const pill = document.getElementById('hudGoalBtn');
-  if (pill) pill.textContent = (g.active ? 'GOAL: ' : 'SET GOAL: ') + '$' + g.bankrollUsd + ' · +' + g.dailyTargetPct + '%/D';
+  if (pill) pill.textContent = (g.active ? 'LIMITS: ' : 'SET LIMITS: ') + '$' + g.bankrollUsd + ' · STOP ' + g.maxDailyLossPct + '%';
   const statusPill = document.getElementById('goalStatusPill');
   if (statusPill) {
-    statusPill.textContent = p.stopTriggered ? 'STOP TRIGGERED' : (g.active ? 'ACTIVE · PRACTICE' : 'READY TO LOCK');
+    statusPill.textContent = p.stopTriggered ? 'STOP HIT · SEALS PAUSED' : (g.active ? 'ON · PRACTICE' : 'NOT SET');
     statusPill.className = 'pill ' + (p.stopTriggered ? 'bad' : (g.active ? 'ok' : 'info'));
   }
   const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setText('goalTargetUsd', '+$' + Number(p.dailyTargetUsd || 0).toFixed(2));
+  const today = Number(p.currentPnlUsd || 0);
+  const stopUsed = p.maxDailyLossUsd > 0 ? Math.max(0, Math.min(100, Math.round((Math.max(0, -today) / p.maxDailyLossUsd) * 100))) : 0;
+  setText('goalTargetUsd', (today >= 0 ? '+$' : '−$') + Math.abs(today).toFixed(2));
   setText('goalStopUsd', '-$' + Number(p.maxDailyLossUsd || 0).toFixed(2));
   setText('goalMaxPosUsd', '$' + Number(p.suggestedMaxPositionUsd || 1).toFixed(2));
-  setText('goalPctPill', String(p.progressPct || 0) + '%');
+  setText('goalPctPill', 'STOP ' + stopUsed + '% USED');
   setText('goalPnlVal', (p.currentPnlUsd >= 0 ? '+$' : '-$') + Math.abs(Number(p.currentPnlUsd || 0)).toFixed(2));
   const fill = document.getElementById('goalBarFill');
-  if (fill) fill.style.width = Math.max(0, Math.min(100, Number(p.progressPct || 0))) + '%';
-  setText('sideGoalTarget', '+$' + Number(p.dailyTargetUsd || 0).toFixed(2));
-  setText('sideGoalPace', '$' + g.bankrollUsd + ' · +' + g.dailyTargetPct + '%/D');
-  setText('sideGoalRisk', 'HARD STOP −$' + Number(p.maxDailyLossUsd || 0).toFixed(2) + ' · MAX $' + Number(p.suggestedMaxPositionUsd || 1).toFixed(0) + '/SETUP');
-  const sfill = document.getElementById('sideGoalBar');
-  if (sfill) sfill.style.width = Math.max(0, Math.min(100, Number(p.progressPct || 0))) + '%';
+  if (fill) fill.style.width = stopUsed + '%';
+  setText('goalMaxHint', '$' + Number(p.suggestedMaxPositionUsd || 1).toFixed(2) + ' (20% of bankroll' + (g.bankrollUsd <= 10 ? ', $1 cap up to $10)' : ', $25 cap)'));
+  setText('gpExecGoalBadge', '$' + g.bankrollUsd + ' · STOP ' + g.maxDailyLossPct + '%');
+  setText('gpExecGoalAdvice', 'Max ' + usd(Number(p.suggestedMaxPositionUsd || 1), 2) + ' per setup · daily stop −' + usd(Number(p.maxDailyLossUsd || 0), 2) + ' · returns are never guaranteed.');
+  renderMission();
   const candEl = document.getElementById('goalCandidates');
   if (candEl && term && Array.isArray(term.rows) && term.rows.length) {
     const paxRows = term.rows.filter(r => r.venue === 'predictasiax');
@@ -2796,9 +2917,9 @@ async function saveGoalPayload(payload) {
   const data = await res.json();
   if (res.ok && data.ok) {
     renderGoals(data.goal, data.progress);
-    const msg = 'Goal locked (Practice/Sandbox): $' + data.goal.bankrollUsd + ' bankroll, +' + data.goal.dailyTargetPct + '%/day (+$' + Number(data.progress.dailyTargetUsd).toFixed(2) + '/day), hard stop -$' + Number(data.progress.maxDailyLossUsd).toFixed(2) + ', max $' + Number(data.progress.suggestedMaxPositionUsd).toFixed(2) + '/setup. Note: returns are never guaranteed — audit a PredictAsiaX market on Tereno first!';
-    updateRpgDialogue(msg, 'GOAL LOCKED · PRACTICE');
-    toast('Tactical goal saved');
+    const msg = 'Limits saved: $' + data.goal.bankrollUsd + ' practice bankroll, daily stop −$' + Number(data.progress.maxDailyLossUsd).toFixed(2) + ', max $' + Number(data.progress.suggestedMaxPositionUsd).toFixed(2) + ' per setup. I keep every seal inside them, and we check each quest on Tereno first.';
+    updateRpgDialogue(msg, 'LIMITS · PRACTICE');
+    toast('Limits saved');
     refreshState();
   }
 }
@@ -2843,12 +2964,12 @@ document.getElementById('rpgForm')?.addEventListener('submit', (e) => {
   inp.value = '';
   const goalMatch = txt.match(/(?:\\$|usd|d[oó]lar(?:es)?)\\s*([0-9]+(?:\\.[0-9]+)?)|([0-9]+(?:\\.[0-9]+)?)\\s*(?:usd|d[oó]lar(?:es)?)/i);
   const pctMatch = txt.match(/([0-9]+(?:\\.[0-9]+)?)\\s*%/);
-  if (goalMatch && pctMatch) {
+  if (goalMatch && pctMatch && /stop|loss|perda|limit/i.test(txt)) {
     const bankroll = Number(goalMatch[1] || goalMatch[2] || 10);
-    const pct = Number(pctMatch[1] || 2);
+    const stopPct = Math.max(0.5, Math.min(50, Number(pctMatch[1] || 5)));
     document.getElementById('goalBankroll').value = String(bankroll);
-    document.getElementById('goalDailyPct').value = String(pct);
-    saveGoalPayload({ active: true, bankrollUsd: bankroll, dailyTargetPct: pct, maxDailyLossPct: 5, venue: 'predictasiax', asiaFocus: true });
+    document.getElementById('goalStopPct').value = String(stopPct);
+    saveGoalPayload({ active: true, bankrollUsd: bankroll, maxDailyLossPct: stopPct, venue: 'predictasiax', asiaFocus: true });
     return;
   }
   updateRpgDialogue('Thinking about: "' + txt.slice(0, 90) + '"…', 'PROCESSING · TERENO');
@@ -3064,7 +3185,7 @@ document.getElementById('invForm').addEventListener('submit', async (e) => {
       badge.textContent = VERDICT_WORDS[v] || v;
       badge.className = 'pill ' + (v === 'allow' ? 'ok' : v === 'review' ? 'warn' : 'bad');
       out.innerHTML = renderVerdictCard(data.report);
-      rememberCheck(payload, v);
+      rememberCheck(payload, v, data.report);
       if (data.autoApproved) toast('Check auto-approved within your session limit.');
       if (v === 'block') namiEvent({ state: 'risk_detected', text: subject + ' has risk flags. Read the details before you decide.' });
       else if (v === 'review') namiEvent({ state: 'confused', text: subject + ' has caution flags. Worth a closer look.' });
@@ -3871,8 +3992,10 @@ async function refreshState() {
   if (s.features && s.features.pax && !invMarketPicked && currentInvMarket !== 'predictasiax') {
     setInvestigateMarket('predictasiax');
   }
-  if (s.features && s.features.pax && !userPickedView && !document.getElementById('view-investigate')?.classList.contains('active')) {
+  // The Hub is the front door (decision 2026-12-21): Tereno work lives under SYSTEM › Contracts.
+  if (!userPickedView && !termStarted) {
     switchView('investigate', false);
+    setGameplayStage(1);
   }
   if (s.goal) renderGoals(s.goal, s.goalProgress);
   if (Array.isArray(s.watchlist)) term.watchlist = s.watchlist;
@@ -4150,13 +4273,16 @@ async function decideApproval(id, decision) {
     const res = await fetch('/api/approvals/' + encodeURIComponent(id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ decision }) });
     const data = await res.json();
     setActivity(null);
-    if (decision === 'reject') { toast('Skipped. Nothing was spent.'); }
+    if (decision === 'reject') {
+      toast('Skipped. Nothing was spent.');
+      if (term.order && term.order.approvalId === id) setOrderTimeline(term.order.step || 'sent', 'CANCELLED');
+    }
     else if (!data.ok) { toast('Could not finish: ' + (data.error || ('HTTP ' + res.status))); }
     else if (data.approval && data.approval.kind === 'paid_check' && data.result && data.result.report) {
       const report = data.result.report;
       document.getElementById('invResult').innerHTML = renderVerdictCard(report);
       if (checkRan(report)) {
-        rememberCheck(data.approval.payload, report.overallVerdict);
+        rememberCheck(data.approval.payload, report.overallVerdict, report);
         toast('Check done: ' + (VERDICT_WORDS[report.overallVerdict] || report.overallVerdict));
       } else {
         toast('The paid check did not run: ' + notRunReason(report).slice(0, 120));
@@ -4178,7 +4304,7 @@ async function decideApproval(id, decision) {
 }
 
 // ---------- Terminal ----------
-const term = { venue: 'all', venuePicked: false, rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {}, asiaOnly: false, watchOnly: false, watchlist: [], paxDetail: null, paxConnected: false };
+const term = { venue: 'all', venuePicked: false, rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, checkMeta: {}, notRun: {}, reviewAck: {}, checking: null, order: null, snapshotAt: null, hubBriefed: false, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {}, asiaOnly: false, watchOnly: false, watchlist: [], paxDetail: null, paxConnected: false };
 
 function rowKey(r) { return r.venue + ':' + r.id; }
 function fmtPrice(r, p) {
@@ -4216,14 +4342,69 @@ function checkKeyFromPayload(p) {
   if (p.market === 'kalshi') return 'kalshi:' + String(p.ticker || p.question || '');
   return 'polymarket:' + String(p.question || '');
 }
-function rememberCheck(payload, verdict) {
-  term.checks[checkKeyFromPayload(payload)] = verdict;
+function rememberCheck(payload, verdict, report) {
+  const key = checkKeyFromPayload(payload);
+  term.checks[key] = verdict;
+  term.checkMeta[key] = {
+    at: Date.now(),
+    reasons: (report && Array.isArray(report.reasonCodes)) ? report.reasonCodes.map(String) : [],
+    subjective: report ? /subjective|resolution_rules/.test(JSON.stringify(report).toLowerCase()) : false,
+  };
+  delete term.notRun[key];
   renderTermCheck();
   renderTicket();
 }
+/** Binary YES/NO markets only, PredictAsiaX first (R-Q1, R-Q2). */
+function questRows() {
+  return questRowsOf(term.rows);
+}
+/**
+ * R-O1: one oracle state per quest, read by chips, dialogue and the seal button alike.
+ * none | unchecked | checking | allow | review | block | stale (older than ORACLE_STALE_MS).
+ */
+const ORACLE_STALE_MS = 30 * 60 * 1000;
+function oracleState(r) {
+  r = r || term.sel;
+  if (!r) return { state: 'none', key: '', reasons: [] };
+  const key = checkKeyFromPayload(checkPayloadFor(r));
+  const meta = term.checkMeta[key] || null;
+  return resolveOracleState({
+    key, verdict: term.checks[key], checkedAtMs: meta ? meta.at : null, reasons: meta ? meta.reasons : [],
+    subjective: Boolean(meta && meta.subjective), notRunReason: term.notRun[key] || null, checkingKey: term.checking,
+    nowMs: Date.now(), staleMs: ORACLE_STALE_MS,
+  });
+}
 function currentCheck() {
-  if (!term.sel) return null;
-  return term.checks[checkKeyFromPayload(checkPayloadFor(term.sel))] || null;
+  const o = oracleState();
+  return o.state === 'allow' || o.state === 'review' || o.state === 'block' ? o.state : null;
+}
+function oracleChipHtml(o) {
+  if (o.state === 'allow') return '<span class="buff-chip allow">✓ RULES CLEAR</span>';
+  if (o.state === 'review') return '<span class="buff-chip warn">⚠ ORACLE: REVIEW</span>';
+  if (o.state === 'block') return '<span class="buff-chip block">✕ BLOCKED: RISK</span>';
+  if (o.state === 'checking') return '<span class="buff-chip info">◌ CHECKING WITH TERENO</span>';
+  if (o.state === 'stale') return '<span class="buff-chip warn">○ CHECK EXPIRED</span>';
+  if (o.notRun) return '<span class="buff-chip warn">○ CHECK DID NOT RUN</span>';
+  return '<span class="buff-chip warn">○ UNSCANNED</span>';
+}
+function reasonText(code) {
+  return String(code || '').replace(/_/g, ' ').toLowerCase();
+}
+/** R-O2, R-O3, R-S3: the seal opens only for an eligible quest with a valid check, inside the limits. */
+function sealGate() {
+  const r = term.sel;
+  const o = oracleState(r);
+  const size = Number(document.getElementById('orderSize').value || 0);
+  const cash = term.paper ? term.paper.cashUsd : null;
+  const gp = currentState && currentState.goalProgress ? currentState.goalProgress : null;
+  const cap = gp ? Number(gp.suggestedMaxPositionUsd || 0) : 0;
+  const stop = Boolean(gp && gp.stopTriggered && currentState.goal && currentState.goal.active);
+  if (!r) return { ok: false, label: 'PICK A QUEST', o, size, cap };
+  const d = sealDecision({
+    isQuest: isQuestRow(r), snapshot: Boolean(r.snapshot), oracle: o, reviewRead: Boolean(term.reviewAck[o.key]),
+    sizeUsd: size, cashUsd: cash, capUsd: cap, stopTriggered: stop, side: term.side,
+  });
+  return { ok: d.ok, label: d.label, o, size, cap };
 }
 
 async function loadMarkets() {
@@ -4234,6 +4415,8 @@ async function loadMarkets() {
     const data = await res.json();
     const prev = term.lastPrices;
     term.rows = data.rows || [];
+    const hadRows = Boolean(term.hubBriefed);
+    term.snapshotAt = data.snapshotAt || null;
     term.lastPrices = {};
     term.rows.forEach(r => { term.lastPrices[rowKey(r)] = r.price; });
     const errs = Object.entries(data.errors || {}).map(([v, e]) => v + ' unreachable (' + e + ')');
@@ -4242,9 +4425,21 @@ async function loadMarkets() {
       const again = term.rows.find(r => rowKey(r) === rowKey(term.sel));
       if (again) term.sel = again;
     }
-    if (!term.sel && term.rows.length) selectMarket(term.rows[0]);
+    if (!term.sel && term.rows.length) {
+      const first = gameplay.mode === 'gameplay' ? (questRows()[0] || null) : term.rows[0];
+      if (first) selectMarket(first);
+    }
     renderTermList(prev);
     if (term.sel) renderTermHead();
+    if (!hadRows && gameplay.stage === 1 && gameplay.mode === 'gameplay') {
+      term.hubBriefed = true;
+      const paxOn = Boolean(currentState && currentState.features && currentState.features.pax);
+      const line = questRows().length ? hubBriefLine()
+        : paxOn ? 'The PredictAsiaX feed did not answer and there is no saved snapshot yet, so the map is quiet. I will keep trying every 30 seconds.'
+        : 'PredictAsiaX is turned off on this NAMI, and quests come from PredictAsiaX. Start me with NAMI_PAX_ENABLED=true to open the map.';
+      if (line) updateRpgDialogue(line, questRows().length ? 'HUB · PREDICTASIAX' : 'HUB · NO LIVE QUESTS');
+      updateRpgChoicesForStage();
+    }
   } catch (err) {
     document.getElementById('termErrors').textContent = String(err);
   } finally {
@@ -4430,22 +4625,10 @@ function renderTermHead() {
   link.style.visibility = safeUrl !== '#' ? 'visible' : 'hidden';
 }
 
-function renderOracleBuffs(report) {
-  const chips = [];
-  if (report && report.overallVerdict) {
-    const ov = String(report.overallVerdict).toLowerCase();
-    if (ov === 'allow') chips.push('<span class="buff-chip allow">✓ RULES CLEAR</span>');
-    else if (ov === 'block') chips.push('<span class="buff-chip block">✕ BLOCKED: RISK</span>');
-    else chips.push('<span class="buff-chip warn">⚠ ORACLE: REVIEW</span>');
-    const txt = JSON.stringify(report).toLowerCase();
-    if (txt.includes('subjective') || txt.includes('resolution_rules')) chips.push('<span class="buff-chip warn">⚠ SUBJECTIVE / RULES CHECK</span>');
-  } else {
-    const v = currentCheck();
-    if (v === 'allow') chips.push('<span class="buff-chip allow">✓ TERENO CLEAR</span>');
-    else if (v === 'block') chips.push('<span class="buff-chip block">✕ RISK BLOCK</span>');
-    else if (v === 'review') chips.push('<span class="buff-chip warn">⚠ ORACLE CAUTION</span>');
-    else chips.push('<span class="buff-chip warn">○ UNSCANNED</span>');
-  }
+function renderOracleBuffs() {
+  const o = oracleState();
+  const chips = [oracleChipHtml(o)];
+  if (o.subjective && (o.state === 'allow' || o.state === 'review')) chips.push('<span class="buff-chip warn">⚠ ORACLE: SUBJECTIVE</span>');
   if (term.sel && (term.sel.liquidityUsd || 0) >= 5000) chips.push('<span class="buff-chip info">◆ LIQUIDITY OK</span>');
   else if (term.sel) chips.push('<span class="buff-chip warn">◆ THIN LIQUIDITY</span>');
   const html = chips.join('');
@@ -4453,6 +4636,13 @@ function renderOracleBuffs(report) {
   const b2 = document.getElementById('ticketBuffs');
   if (b1) b1.innerHTML = html;
   if (b2) b2.innerHTML = html;
+  const live = document.getElementById('gpLiveOracleChip');
+  if (live) {
+    const tmp = document.createElement('span');
+    tmp.innerHTML = oracleChipHtml(o);
+    live.className = tmp.firstChild.className;
+    live.textContent = tmp.firstChild.textContent;
+  }
 }
 
 async function loadHistory() {
@@ -4712,30 +4902,39 @@ function renderTicket() {
   const cap = currentState && currentState.goalProgress ? Number(currentState.goalProgress.suggestedMaxPositionUsd || 0) : 0;
   document.getElementById('orderCalc').innerHTML =
     '<div class="kvline"><span>MAX LOSS</span><span style="color:var(--risk);font-weight:700;">−' + usd(size, 2) + '</span></div>'
-    + (r.kind === 'prediction' ? '<div class="kvline"><span>IF ' + term.side.toUpperCase() + ' WINS</span><span style="color:var(--cyan);font-weight:700;">' + usd(qty, 2) + ' (+' + usd(qty - size, 2) + ')</span></div>' : '')
+    + (r.kind === 'prediction' ? '<div class="kvline"><span>IF RIGHT YOU GET</span><span style="color:var(--cyan);font-weight:700;">' + usd(qty, 2) + ' (+' + usd(qty - size, 2) + ')</span></div>' : '')
     + '<div class="kvline"><span>SHARES / FILL</span><span>' + (qty >= 1000 ? qty.toLocaleString(undefined, { maximumFractionDigits: 0 }) : qty.toFixed(2)) + ' @ ' + fmtPrice(r, unit) + '</span></div>'
-    + (cap > 0 ? '<div class="kvline"><span>GOAL CAP</span><span style="color:' + (size > cap ? 'var(--money)' : 'var(--gain)') + ';">$' + cap.toFixed(2) + (size > cap ? ' (above cap)' : ' (ok)') + '</span></div>' : '');
+    + (cap > 0 ? '<div class="kvline"><span>LIMIT / SETUP</span><span style="color:' + (size > cap ? 'var(--money)' : 'var(--gain)') + ';">$' + cap.toFixed(2) + (size > cap ? ' (above cap)' : ' (ok)') + '</span></div>' : '');
   renderOracleBuffs();
-  const v = currentCheck();
+  const gate = sealGate();
+  const o = gate.o;
   const ok = (color) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const warn = (color) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>';
+  const why = o.reasons && o.reasons.length ? ' <span class="t-dim">· ' + esc(o.reasons.slice(0, 2).map(reasonText).join(', ')) + '</span>' : '';
+  const checkBtn = (label) => ' <button type="button" class="btn secondary sm" style="min-height:26px;padding:0 8px;margin-left:4px;" data-term-check="1">' + label + '</button>';
   const checks = [];
-  if (!v) checks.push('<div class="ck">' + warn('var(--money)') + '<span>Not checked by tereno yet <button type="button" class="btn secondary sm" style="min-height:26px;padding:0 8px;margin-left:4px;" data-term-check="1">Check</button></span></div>');
-  else if (v === 'allow') checks.push('<div class="ck">' + ok('var(--gain)') + '<span>Tereno check: no red flags</span></div>');
-  else if (v === 'review') checks.push('<div class="ck">' + warn('var(--money)') + '<span>Tereno check: caution flags</span></div>');
-  else checks.push('<div class="ck">' + warn('var(--risk)') + '<span>Tereno check: risk flags</span></div>');
+  if (o.state === 'checking') checks.push('<div class="ck">' + warn('var(--cyan)') + '<span>Checking with tereno…</span></div>');
+  else if (o.state === 'allow') checks.push('<div class="ck">' + ok('var(--gain)') + '<span>Tereno check: no red flags</span></div>');
+  else if (o.state === 'review') checks.push('<div class="ck">' + warn('var(--money)') + '<span>Tereno check: caution' + why
+    + (term.reviewAck[o.key] ? ' <span class="t-dim">· read ✓</span>' : ' <button type="button" class="btn secondary sm" style="min-height:26px;padding:0 8px;margin-left:4px;" data-review-ack="1">I read it</button>') + '</span></div>');
+  else if (o.state === 'block') checks.push('<div class="ck">' + warn('var(--risk)') + '<span>Tereno check: risk flags' + why + '</span></div>');
+  else if (o.state === 'stale') checks.push('<div class="ck">' + warn('var(--money)') + '<span>Check is older than 30 min' + checkBtn('Recheck') + '</span></div>');
+  else checks.push('<div class="ck">' + warn('var(--money)') + '<span>' + (o.notRun ? 'Check did not run' + why : 'Not checked by tereno yet') + checkBtn('Check') + '</span></div>');
   checks.push(cash === null || size <= cash
     ? '<div class="ck">' + ok('var(--gain)') + '<span>Within practice cash' + (cash !== null ? ' <span class="t-dim">· ' + usd(cash, 2) + '</span>' : '') + '</span></div>'
     : '<div class="ck">' + warn('var(--risk)') + '<span>More than your practice cash</span></div>');
+  if (gate.cap > 0) checks.push(size <= gate.cap
+    ? '<div class="ck">' + ok('var(--gain)') + '<span>Within your limit <span class="t-dim">· max ' + usd(gate.cap, 2) + ' per setup</span></span></div>'
+    : '<div class="ck">' + warn('var(--risk)') + '<span>Above your limit of ' + usd(gate.cap, 2) + ' per setup</span></div>');
   checks.push('<div class="ck">' + ok('var(--gain)') + '<span>You approve in NAMI’s window first</span></div>');
   document.getElementById('ticketChecks').innerHTML = '<div style="font-weight:600;font-size:13px;">Before NAMI seals</div>' + checks.join('');
-  const blocked = v === 'block' || v === 'unavailable';
+  const blocked = o.state === 'block';
   const disabled = blocked || !(size > 0) || (cash !== null && size > cash);
   btn.disabled = disabled;
   btn.textContent = blocked ? 'Blocked: risk flags found' : 'Place practice order';
-  if (sealBtn) sealBtn.disabled = disabled;
-  if (sealLbl && !sealBtn?.classList.contains('sealed')) {
-    sealLbl.textContent = blocked ? 'BLOCKED BY TERENO' : ('HOLD TO SEAL · $' + size + ' ' + term.side.toUpperCase());
+  if (sealBtn && !sealBtn.classList.contains('sealed')) {
+    sealBtn.disabled = !gate.ok;
+    if (sealLbl) sealLbl.textContent = gate.label;
   }
 }
 
@@ -4748,9 +4947,12 @@ async function placeOrder() {
   try {
     const res = await fetch('/api/paper/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ venue: r.venue, marketId: r.id, title: r.title, side: term.side, sizeUsd: size, price: r.price, checkVerdict: currentCheck() }) });
     const data = await res.json();
-    if (needsNotice(data)) return;
+    if (needsNotice(data)) return null;
     if (!data.ok) toast(data.error || ('HTTP ' + res.status));
     else approvalHint(data);
+    return data;
+  } catch (err) {
+    return { ok: false, error: String(err) };
   } finally {
     renderTicket();
   }
@@ -4762,6 +4964,8 @@ async function runTermCheck() {
   const payload = checkPayloadFor(r);
   const btn = document.getElementById('termCheckBtn');
   btn.disabled = true;
+  term.checking = checkKeyFromPayload(payload);
+  renderTicket();
   document.getElementById('termCheck').textContent = 'Checking with tereno…';
   setActivity({ mood: 'checking', task: 'Checking ' + r.title.slice(0, 40), pct: 45, line: 'Asking tereno about ' + r.title.slice(0, 60) + '…' });
   try {
@@ -4772,19 +4976,21 @@ async function runTermCheck() {
     if (approvalHint(data)) { document.getElementById('termCheck').textContent = 'Waiting for your OK in NAMI’s window (paid check).'; return; }
     if (!data.ok) { document.getElementById('termCheck').textContent = 'Check failed: ' + (data.error || ('HTTP ' + res.status)); return; }
     document.getElementById('invResult').innerHTML = renderVerdictCard(data.report);
-    renderOracleBuffs(data.report);
     if (!checkRan(data.report)) {
+      term.notRun[checkKeyFromPayload(payload)] = notRunReason(data.report);
       term.lastPayload = payload;
       document.getElementById('termCheck').innerHTML = '<span class="pill warn">Did not run</span> <span class="t-dim">' + esc(String(notRunReason(data.report)).slice(0, 140)) + '</span> <button type="button" class="btn secondary sm" style="min-height:28px;" data-paid-check="1">Paid check</button>';
       return;
     }
-    rememberCheck(payload, data.report.overallVerdict);
+    term.checking = null;
+    rememberCheck(payload, data.report.overallVerdict, data.report);
     refreshState();
   } catch (err) {
     setActivity(null);
     document.getElementById('termCheck').textContent = 'Check failed: ' + err;
   } finally {
     btn.disabled = false;
+    if (term.checking) { term.checking = null; renderTicket(); }
   }
 }
 
@@ -4794,6 +5000,10 @@ async function loadPaper() {
     const p = await res.json();
     if (!p.ok) return;
     term.paper = p;
+    renderMission();
+    if (term.order && term.order.approvalId && !term.order.fail && term.order.step !== 'filled'
+      && (p.positions || []).some(x => x.approvalId === term.order.approvalId)) setOrderTimeline('filled');
+    if (gameplay.stage === 3) syncLiveLootPanel();
     const pnl = p.equityUsd - p.startingUsd;
     document.getElementById('acctCash').textContent = usd(p.cashUsd, 2);
     document.getElementById('acctEq').textContent = usd(p.equityUsd, 2);
