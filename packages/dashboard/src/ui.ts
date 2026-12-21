@@ -791,10 +791,21 @@ export function renderAgentDashboardHtml(): string {
   }
   @media (min-width: 1120px) {
     .nw-bubble { display: none !important; }
-    .nw-ask, .nw-quick, .rail-footer, .topbar, .work-hook { display: none !important; }
+    .nw-ask, .nw-quick, .rail-footer, .topbar, .work-hook, .legal-bar { display: none !important; }
+  }
+  .sidebar-mission {
+    padding: 11px 12px; background: rgba(14, 14, 20, 0.94); border: 1px solid var(--line);
+    border-left: 3px solid var(--cyan); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    cursor: pointer;
+  }
+  .sidebar-mission:hover { border-color: var(--cyan); }
+  .sidebar-compliance {
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--money);
+    border: 1px solid rgba(255, 184, 0, 0.45); background: rgba(255, 184, 0, 0.06);
+    padding: 5px 8px; text-align: center; text-transform: uppercase;
   }
 
-  /* Compact System Dropdown inside Top HUD (keeps all 8 views 1-click without cluttering bar) */
+  /* Compact System Dropdown inside Top HUD */
   .hud-sys-wrap { position: relative; display: inline-flex; align-items: center; }
   .hud-sys-menu {
     display: none; position: absolute; top: calc(100% + 6px); right: 0; min-width: 190px; z-index: 90;
@@ -806,105 +817,113 @@ export function renderAgentDashboardHtml(): string {
   .hud-sys-wrap.open .hud-sys-menu { display: flex; }
   .hud-sys-menu .nav-btn { width: 100% !important; justify-content: space-between; padding: 6px 10px !important; }
 
-  /* 4-Stage Campaign Stepper + Gameplay Progressive Disclosure */
-  .gp-stepper {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 8px 12px; background: rgba(12, 12, 18, 0.94);
-    border: 1px solid var(--line); border-left: 3px solid var(--action);
-    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  /* SCREEN 1: HUB (World Map + Hot Quests — 1:1 with Mockup 01) */
+  .gp-hub { display: grid; grid-template-columns: 1fr 370px; gap: 14px; align-items: stretch; min-height: 520px; }
+  @media (max-width: 1200px) { .gp-hub { grid-template-columns: 1fr; } }
+  .asia-map-panel {
+    position: relative; overflow: hidden; padding: 16px 18px; min-height: 500px;
+    background: radial-gradient(circle at 55% 48%, rgba(0, 240, 255, 0.08), transparent 60%), rgba(12, 12, 18, 0.95);
+    border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
   }
-  .gp-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .gp-step {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
-    background: #0D0D14; border: 1px solid var(--line-2); color: var(--muted);
-    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
-    text-transform: uppercase; cursor: pointer; transition: all .15s;
+  .asia-map-svg { position: absolute; inset: 74px 12px 14px 12px; width: calc(100% - 24px); height: calc(100% - 88px); opacity: 0.92; pointer-events: none; }
+  .map-node {
+    position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px;
+    background: none; border: 0; cursor: pointer; z-index: 4; padding: 4px;
   }
-  .gp-step i { font-style: normal; color: var(--cyan); }
-  .gp-step:hover { border-color: var(--cyan); color: var(--bone); }
-  .gp-step.active {
-    background: var(--action); border-color: var(--action); color: #07070A;
-    box-shadow: 0 0 14px rgba(255, 79, 0, 0.45);
+  .map-dot {
+    width: 14px; height: 14px; background: var(--action);
+    box-shadow: 0 0 0 5px rgba(255, 79, 0, 0.18), 0 0 18px var(--action);
+    animation: gpPulse 2.2s infinite;
   }
-  .gp-step.active i { color: #07070A; }
-  .gp-step.done { border-color: rgba(0, 240, 255, 0.55); color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
-  .gp-step-arrow { color: var(--line-2); font-family: var(--mono); font-size: 11px; user-select: none; }
-  .gp-meta-right { display: flex; align-items: center; gap: 8px; }
-
-  /* Stage 01: Briefing & Target Radar Cards */
-  .gp-briefing { display: flex; flex-direction: column; gap: 12px; }
-  .gp-mission-banner {
-    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-    padding: 14px 18px;
-    background: linear-gradient(90deg, rgba(255, 79, 0, 0.14) 0%, rgba(12, 12, 18, 0.96) 52%, rgba(0, 240, 255, 0.08) 100%);
-    border: 1px solid rgba(255, 79, 0, 0.45); border-left: 3px solid var(--cyan);
-    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  .map-node.c .map-dot { background: var(--cyan); box-shadow: 0 0 0 5px rgba(0, 240, 255, 0.16), 0 0 18px var(--cyan); }
+  @keyframes gpPulse { 50% { transform: scale(1.22); } }
+  .map-tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+    background: rgba(7, 7, 10, 0.92); border: 1px solid var(--line-2); color: var(--bone);
+    padding: 4px 8px; white-space: nowrap; text-transform: uppercase;
   }
-  .gp-mission-title { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; text-transform: uppercase; margin: 2px 0; }
-  .gp-radar-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .gp-radar-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  @media (max-width: 1280px) { .gp-radar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 780px) { .gp-radar-grid { grid-template-columns: 1fr; } }
+  .map-tag em { font-style: normal; color: var(--cyan); margin-left: 5px; }
+  .map-node:hover .map-tag, .map-node.active .map-tag { border-color: var(--action); color: var(--action); box-shadow: 0 0 12px rgba(255, 79, 0, 0.3); }
+  .hot-quests-col { display: flex; flex-direction: column; gap: 10px; }
+  .gp-radar-grid { display: flex; flex-direction: column; gap: 10px; }
   .gp-target-card {
-    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-    padding: 14px 15px; background: rgba(13, 13, 20, 0.94);
-    border: 1px solid var(--line); border-top: 2px solid rgba(0, 240, 255, 0.35);
-    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-    transition: border-color .16s, transform .14s, box-shadow .16s; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+    background: rgba(13, 13, 20, 0.95); border: 1px solid var(--line); border-top: 2px solid rgba(0, 240, 255, 0.35);
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+    cursor: pointer; text-align: left; transition: border-color .15s, transform .14s;
   }
-  .gp-target-card:hover {
-    border-color: var(--action); border-top-color: var(--action); transform: translateY(-2px);
-    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 79, 0, 0.18);
-  }
-  .gp-target-card.selected { border-color: var(--cyan); box-shadow: 0 0 16px rgba(0, 240, 255, 0.18); }
+  .gp-target-card:hover { border-color: var(--action); border-top-color: var(--action); transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55); }
+  .gp-target-card.selected { border-color: var(--cyan); box-shadow: 0 0 14px rgba(0, 240, 255, 0.18); }
   .gp-tc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .gp-tc-tag { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; color: var(--action); text-transform: uppercase; }
-  .gp-tc-title {
-    font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--bone);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 38px;
-  }
-  .gp-tc-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-  .gp-tc-prob { font-family: var(--mono); font-size: 26px; font-weight: 800; color: var(--cyan); text-shadow: 0 0 14px rgba(0, 240, 255, 0.42); line-height: 1; }
-  .gp-tc-stats { font-family: var(--mono); font-size: 10.5px; color: var(--muted); text-align: right; line-height: 1.45; }
-  .gp-tc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .gp-tc-title { font-size: 13.5px; font-weight: 700; line-height: 1.32; color: var(--bone); }
+  .gp-tc-foot { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
 
-  /* Stage 02/03/04 Action Strips & Intel Dossier */
-  .gp-stage-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 10px 14px; background: rgba(10, 10, 16, 0.94);
-    border-top: 1px solid rgba(0, 240, 255, 0.25);
+  /* SCREEN 3: LIVE / LOOT OVERLAY (1:1 with p3-live-loot.png & Mockup 03) */
+  .gp-live-stage { display: none; grid-template-columns: 245px 1fr 285px; gap: 14px; align-items: stretch; min-height: 500px; }
+  @media (max-width: 1200px) { .gp-live-stage { grid-template-columns: 1fr; } }
+  .vt-panel, .loot-panel, .crowd-panel {
+    background: rgba(14, 14, 20, 0.95); border: 1px solid var(--line); padding: 14px;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+    display: flex; flex-direction: column; gap: 9px;
   }
-  .gp-intel-stage, .gp-exec-stage { display: none; flex-direction: column; gap: 12px; }
-  .gp-intel-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
-  #gpIntelBody { max-height: 290px; overflow-y: auto; scrollbar-width: thin; }
-  @media (max-width: 980px) { .gp-intel-grid { grid-template-columns: 1fr; } }
+  .vt-step {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border: 1px solid var(--line-2); background: #0A0A10; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted);
+  }
+  .vt-step b { width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid var(--line-2); font-size: 10px; }
+  .vt-step.done { border-color: rgba(0, 240, 255, 0.5); color: var(--cyan); }
+  .vt-step.done b { border-color: var(--cyan); color: var(--cyan); }
+  .vt-step.now { border-color: var(--action); background: rgba(255, 79, 0, 0.12); color: var(--bone); }
+  .vt-step.now b { background: var(--action); border-color: var(--action); color: #07070A; }
+  .loot-panel {
+    position: relative; overflow: hidden; align-items: center; justify-content: center; text-align: center; gap: 12px;
+    background: radial-gradient(circle at 50% 38%, rgba(255, 79, 0, 0.20), transparent 55%), radial-gradient(circle at 50% 70%, rgba(0, 240, 255, 0.14), transparent 60%), rgba(14, 14, 20, 0.96);
+  }
+  .loot-rays {
+    position: absolute; inset: -40%; pointer-events: none;
+    background: conic-gradient(from 0deg, transparent 0 12deg, rgba(255, 79, 0, 0.06) 12deg 22deg, transparent 22deg 44deg, rgba(0, 240, 255, 0.05) 44deg 54deg, transparent 54deg 74deg);
+    animation: lootSpin 22s linear infinite;
+  }
+  @keyframes lootSpin { to { transform: rotate(360deg); } }
+  .loot-big { font-size: 38px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; text-shadow: 0 0 22px rgba(255, 79, 0, 0.55); position: relative; }
+  .loot-badge { font-family: var(--mono); font-size: 20px; font-weight: 800; color: var(--cyan); border: 1px solid var(--cyan); padding: 6px 16px; box-shadow: 0 0 16px rgba(0, 240, 255, 0.28); position: relative; }
+  .loot-pnl { font-family: var(--mono); font-size: 34px; font-weight: 800; color: var(--gain); position: relative; }
+  .loot-rcpt { font-family: var(--mono); font-size: 11px; color: var(--muted); border: 1px dashed var(--line-2); padding: 6px 10px; position: relative; }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+    background: #E5102F; color: #FFFFFF; font-family: var(--mono); font-size: 10.5px; font-weight: 800; padding: 3px 9px;
+  }
+  .live-pill i { width: 7px; height: 7px; border-radius: 50%; background: #FFFFFF; animation: gpPulse 1s infinite; }
+  .crowd-chat { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; }
+  .crowd-chat p { margin: 0; background: #09090F; border-left: 2px solid var(--line-2); padding: 5px 8px; }
+  .crowd-chat p b { font-family: var(--mono); font-size: 10.5px; color: var(--cyan); margin-right: 6px; }
+  .crowd-chat p.no b { color: var(--no); }
 
-  /* Gameplay Mode Visibility Rules (Clean progressive disclosure, ZERO DOM duplication!) */
+  /* Gameplay Mode Visibility Rules (3 Clean Screens: 1=Hub, 2=Battle+Ticket, 3=Live/Loot) */
   #view-investigate[data-play-mode="gameplay"] .pro-only { display: none !important; }
   #view-investigate[data-play-mode="pro"] .gp-only { display: none !important; }
 
   #view-investigate[data-play-mode="gameplay"][data-stage="1"] .terminal { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="1"] #gpBriefing { display: flex; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="1"] #gpBriefing { display: grid; }
 
   #view-investigate[data-play-mode="gameplay"][data-stage="2"] #gpBriefing { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .terminal { grid-template-columns: 1fr !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termListPanel,
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termTicketPanel { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .chart-wrap { height: 340px !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .terminal { display: grid; grid-template-columns: 1fr 370px !important; gap: 14px; align-items: start; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termListPanel { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termMainPanel { display: flex; flex-direction: column; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termTicketPanel { display: flex; flex-direction: column; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .chart-wrap { height: 270px !important; }
   #view-investigate[data-play-mode="gameplay"][data-stage="2"] .term-check { display: none !important; }
   #view-investigate[data-play-mode="gameplay"][data-stage="2"] #paxDetailPanel:not(.gp-open) { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #gpReceiptPanel,
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .term-ticket .acct { display: none !important; }
 
   #view-investigate[data-play-mode="gameplay"][data-stage="3"] #gpBriefing,
   #view-investigate[data-play-mode="gameplay"][data-stage="3"] .terminal { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="3"] #gpIntelStage { display: flex !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="3"] #gpLiveStage { display: grid !important; }
 
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] #gpBriefing { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] .terminal { grid-template-columns: minmax(320px, 440px) 1fr !important; align-items: start; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] #termListPanel,
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] #termMainPanel { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] #gpReceiptPanel { display: flex !important; }
-  #view-investigate:not([data-play-mode="gameplay"]) #gpReceiptPanel,
-  #view-investigate:not([data-stage="4"]) #gpReceiptPanel { display: none !important; }
+  #view-investigate[data-play-mode="pro"] #gpLiveStage,
+  #view-investigate[data-play-mode="pro"] #gpReceiptPanel { display: none !important; }
 
   /* Bottom-Center RPG Visual-Novel Dialogue Box */
   .rpg-dock {
@@ -966,10 +985,11 @@ export function renderAgentDashboardHtml(): string {
     <span class="hud-sub" id="hudVenueSub">PREDICTASIAX · TERENO</span>
   </div>
   <nav class="hud-nav" id="mainNav" aria-label="Main">
-    <button type="button" class="nav-btn" data-view="investigate"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 20 12 6 20 6 4"/></svg><span class="nav-label">Play</span><span class="nav-badge" id="navMarketsBadge"></span></button>
-    <button type="button" class="nav-btn" data-view="goals"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M21 12h-3"/></svg><span class="nav-label">Goals</span><span class="nav-badge" id="navGoalsBadge"></span></button>
-    <button type="button" class="nav-btn" data-view="work"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13"/><path d="M9 7V5h6v2"/></svg><span class="nav-label">Missions</span><span class="nav-badge" id="navWorkBadge"></span></button>
-    <button type="button" class="nav-btn" data-view="wardrobe"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4a2 2 0 0 1 2 2c0 1.5-2 2-2 3.5M12 9.5 3 17h18z"/></svg><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="1"><span class="nav-label">Hub</span></button>
+    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="2"><span class="nav-label">Quest</span><span class="nav-badge" id="navMarketsBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="3"><span class="nav-label">Live</span></button>
+    <button type="button" class="nav-btn" data-view="goals"><span class="nav-label">Party</span><span class="nav-badge" id="navGoalsBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="profile"><span class="nav-label">Season</span><span class="nav-badge" id="navProfileBadge"></span></button>
   </nav>
   <div class="hud-right">
     <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open Tactical Goals">GOAL: $10 · +2%/D</button>
@@ -978,8 +998,9 @@ export function renderAgentDashboardHtml(): string {
       <button type="button" class="btn secondary sm" id="hudSysBtn" aria-expanded="false">System ▾</button>
       <div class="hud-sys-menu" id="hudSysMenu" role="menu">
         <button type="button" class="nav-btn active" data-view="home"><span class="nav-label">Today</span><span class="nav-badge" id="navHomeBadge"></span></button>
+        <button type="button" class="nav-btn" data-view="work"><span class="nav-label">Missions</span><span class="nav-badge" id="navWorkBadge"></span></button>
+        <button type="button" class="nav-btn" data-view="wardrobe"><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
         <button type="button" class="nav-btn" data-view="economy"><span class="nav-label">Wallet</span><span class="nav-badge" id="navEconBadge"></span></button>
-        <button type="button" class="nav-btn" data-view="profile"><span class="nav-label">Profile</span><span class="nav-badge" id="navProfileBadge"></span></button>
         <button type="button" class="nav-btn" data-view="settings"><span class="nav-label">Settings</span></button>
       </div>
     </div>
@@ -1044,6 +1065,16 @@ export function renderAgentDashboardHtml(): string {
       </div>
     </section>
 
+    <div class="sidebar-mission" id="sidebarGoalCard" data-jump="goals">
+      <div class="eyebrow" style="font-size:9.5px;">TODAY'S MISSION</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;">
+        <strong class="mono" style="font-size:19px;color:var(--cyan);" id="sideGoalTarget">+$0.20</strong>
+        <span class="mono t-dim" style="font-size:10.5px;" id="sideGoalPace">$10 · +2%/D</span>
+      </div>
+      <div class="goal-bar-wrap" style="height:6px;margin:7px 0 6px;"><div class="goal-bar-fill" id="sideGoalBar"></div></div>
+      <div class="mono t-dim" style="font-size:10px;" id="sideGoalRisk">HARD STOP −$0.50 · MAX $1/SETUP</div>
+    </div>
+    <div class="sidebar-compliance">PRACTICE · NOT FINANCIAL ADVICE · 18+</div>
     <button type="button" class="work-hook" id="workHookBtn">
       <span style="display:inline-flex;align-items:center;gap:10px;"><span class="work-hook-dot"></span><span id="workHookText">Open work available</span></span>
       <span aria-hidden="true">→</span>
@@ -1272,25 +1303,8 @@ export function renderAgentDashboardHtml(): string {
       </div>
     </section>
 
-    <!-- MARKETS / 4-STAGE GAMEPLAY CAMPAIGN -->
+    <!-- ORACLE RUN: HUB (Stage 1) / BATTLE + ORDER TICKET (Stage 2) / LIVE + LOOT (Stage 3) -->
     <section class="view" id="view-investigate" data-play-mode="gameplay" data-stage="1" aria-labelledby="marketsTitle">
-      <!-- Sleek 4-Stage RPG Campaign Stepper -->
-      <div class="gp-stepper">
-        <div class="gp-steps" id="gpSteps" role="tablist" aria-label="Mission Stages">
-          <button type="button" class="gp-step active" data-gp-step="1"><i>01</i> Briefing</button>
-          <span class="gp-step-arrow">▸</span>
-          <button type="button" class="gp-step" data-gp-step="2"><i>02</i> Target Lock</button>
-          <span class="gp-step-arrow">▸</span>
-          <button type="button" class="gp-step" data-gp-step="3"><i>03</i> Tereno Intel</button>
-          <span class="gp-step-arrow">▸</span>
-          <button type="button" class="gp-step" data-gp-step="4"><i>04</i> Execute</button>
-        </div>
-        <div class="gp-meta-right">
-          <span class="pax-attr" style="font-size:10.5px;">Market data via PredictAsiaX · Tereno</span>
-          <button type="button" class="btn secondary sm" id="playModeToggleBtn" title="Switch between Gameplay and Full Terminal">Pro Terminal</button>
-        </div>
-      </div>
-
       <div class="view-head pro-only">
         <div>
           <div class="eyebrow" id="marketsEyebrow" style="color:var(--action);">Investigate · Base</div>
@@ -1326,38 +1340,51 @@ export function renderAgentDashboardHtml(): string {
         <label class="term-search"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><input type="search" id="termSearch" aria-label="Search markets" placeholder="Search token or question" /></label>
       </div>
 
-      <!-- STAGE 01: BRIEFING & TARGET RADAR (Gameplay Mode) -->
-      <section class="gp-briefing gp-only" id="gpBriefing" aria-label="Mission Briefing">
-        <div class="gp-mission-banner">
-          <div>
-            <div class="eyebrow">STAGE 01 // MISSION BRIEFING · PRACTICE &amp; SANDBOX</div>
-            <div class="gp-mission-title" id="gpBannerTitle">Pick a Goal &amp; Lock Your PredictAsiaX Target</div>
-            <div class="mono" style="font-size:11.5px;color:var(--muted);" id="gpBannerSub">Practice playbook only — returns are never guaranteed. Choose a bankroll pace or lock any live Asia market below.</div>
+      <!-- SCREEN 1: WORLD MAP HUB + HOT QUESTS (1:1 with Mockup 01) -->
+      <section class="gp-hub gp-only" id="gpBriefing" aria-label="World Map Hub">
+        <div class="asia-map-panel">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;position:relative;z-index:5;">
+            <div>
+              <div class="eyebrow" style="font-size:10.5px;">WORLD MAP // PREDICTASIAX</div>
+              <h2 style="font-size:21px;font-weight:800;text-transform:uppercase;margin:2px 0;">Choose a Region</h2>
+              <div class="mono t-dim" style="font-size:11px;">Every node is a live quest board. Pick one or jump straight to a Hot Quest.</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="chip active" id="gpFilterAllPax">All Asia</button>
+              <button type="button" class="chip" id="gpFilterWatch">Watch ★</button>
+              <button type="button" class="btn secondary sm" id="playModeToggleBtn">Pro Terminal</button>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="chip" data-gp-goal="10,2,5">⚡ $10 · +2%/D</button>
-            <button type="button" class="chip" data-gp-goal="50,1.5,5">🔥 $50 · +1.5%/D</button>
-            <button type="button" class="chip" data-gp-goal="100,1,4">💠 $100 · +1%/D</button>
-          </div>
+          <svg class="asia-map-svg" viewBox="0 0 800 460" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <g fill="rgba(0,240,255,0.055)" stroke="rgba(0,240,255,0.36)" stroke-width="1.2">
+              <path d="M90 120 L210 80 L330 70 L430 95 L520 85 L600 120 L560 170 L520 200 L470 210 L430 250 L380 240 L330 270 L280 250 L230 270 L190 240 L150 200 L110 180Z"/>
+              <path d="M250 270 L300 280 L320 340 L290 400 L255 360 L240 310Z"/>
+              <path d="M430 260 L470 270 L500 320 L470 350 L440 320Z"/>
+              <path d="M520 360 L600 350 L660 380 L620 400 L540 395Z"/>
+              <path d="M600 180 L620 160 L640 190 L625 240 L605 230Z"/>
+              <path d="M660 120 L690 110 L720 150 L700 210 L670 230 L655 190Z"/>
+              <path d="M560 250 L575 245 L578 275 L565 280Z"/>
+            </g>
+            <g stroke="rgba(255,79,0,0.38)" stroke-dasharray="4 6" fill="none">
+              <path d="M290 330 L470 190 L620 205 L690 170"/><path d="M470 190 L470 300 L590 375"/>
+            </g>
+          </svg>
+          <button type="button" class="map-node" style="left:82%;top:43%;" data-map-region="japan"><span class="map-dot"></span><span class="map-tag">JAPAN <em id="cntJapan">LIVE</em></span></button>
+          <button type="button" class="map-node c" style="left:72%;top:47%;" data-map-region="korea"><span class="map-dot"></span><span class="map-tag">KOREA <em id="cntKorea">LIVE</em></span></button>
+          <button type="button" class="map-node" style="left:54%;top:53%;" data-map-region="china"><span class="map-dot"></span><span class="map-tag">GREATER CHINA <em id="cntChina">LIVE</em></span></button>
+          <button type="button" class="map-node c" style="left:58%;top:77%;" data-map-region="sea"><span class="map-dot"></span><span class="map-tag">SEA <em id="cntSea">LIVE</em></span></button>
+          <button type="button" class="map-node" style="left:35%;top:72%;" data-map-region="india"><span class="map-dot"></span><span class="map-tag">INDIA <em id="cntIndia">LIVE</em></span></button>
+          <button type="button" class="map-node c" style="left:23%;top:40%;" data-map-region="esports"><span class="map-dot"></span><span class="map-tag">ESPORTS <em id="cntEsports">LIVE</em></span></button>
         </div>
 
-        <div class="gp-radar-bar">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="chip active" id="gpFilterAllPax">All PredictAsiaX</button>
-            <button type="button" class="chip" id="gpFilterKorea">Korea</button>
-            <button type="button" class="chip" id="gpFilterJapan">Japan</button>
-            <button type="button" class="chip" id="gpFilterChina">China</button>
-            <button type="button" class="chip" id="gpFilterSea">SEA / India</button>
-            <button type="button" class="chip" id="gpFilterEsports">Esports</button>
-            <button type="button" class="chip" id="gpFilterAsia">Asia Focus</button>
-            <button type="button" class="chip" id="gpFilterWatch">Watchlist ★</button>
-            <button type="button" class="chip" id="gpFilterOther">Other Venues</button>
+        <div class="hot-quests-col">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span class="eyebrow" style="font-size:10.5px;color:var(--action);" id="gpHotLabel">HOT QUESTS · PREDICTASIAX</span>
+            <input type="search" id="gpSearch" aria-label="Filter radar targets" placeholder="Scan quests…" style="height:28px;min-height:28px;width:150px;padding:0 8px;font-family:var(--mono);font-size:11px;background:#08080D;border:1px solid var(--line-2);color:var(--bone);" />
           </div>
-          <input type="search" id="gpSearch" aria-label="Filter radar targets" placeholder="Scan targets…" style="height:30px;min-height:30px;width:200px;padding:0 10px;font-family:var(--mono);font-size:11.5px;background:#08080D;border:1px solid var(--line-2);color:var(--bone);" />
-        </div>
-
-        <div class="gp-radar-grid" id="gpRadarGrid">
-          <div class="empty">Scanning live PredictAsiaX markets…</div>
+          <div class="gp-radar-grid" id="gpRadarGrid">
+            <div class="empty">Scanning live PredictAsiaX markets…</div>
+          </div>
         </div>
       </section>
 
@@ -1382,15 +1409,16 @@ export function renderAgentDashboardHtml(): string {
           <div class="tug-bar lg" id="gpTugBar" style="display:none;"><div class="tug-yes-fill" id="gpTugYesFill" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-spark" id="gpTugSpark" style="left:50%"></div><div class="tug-labels"><span class="tug-yes-lbl" id="gpTugYes">YES 50¢</span><span class="tug-no-lbl" id="gpTugNo">NO 50¢</span></div></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px 0;position:relative;z-index:1;">
             <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" class="btn secondary sm gp-only" id="gpBackRadarBtn">← Radar</button>
+              <button type="button" class="btn secondary sm gp-only" id="gpBackRadarBtn">← Hub</button>
               <div class="seg" role="group" aria-label="Range" id="termRange">
                 <button type="button" class="subtab" data-range="1D">1D</button>
                 <button type="button" class="subtab active" data-range="1W">1W</button>
                 <button type="button" class="subtab" data-range="1M">1M</button>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <button type="button" class="btn secondary sm gp-only" id="gpToggleObBtn">+ Order Book &amp; Rules</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn secondary sm gp-only" id="gpScanTerenoBtn">⚡ Scan Tereno</button>
+              <button type="button" class="btn secondary sm gp-only" id="gpToggleObBtn">Rules &amp; Book</button>
               <a id="termLink" class="docs-link" href="#" target="_blank" rel="noreferrer" style="font-size:12px;">Open on PAX ↗</a>
             </div>
           </div>
@@ -1401,11 +1429,11 @@ export function renderAgentDashboardHtml(): string {
             <div class="chart-mark" aria-hidden="true"><svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg></div>
           </div>
           <div class="gp-stage-bar gp-only">
-            <span class="mono" style="font-size:11px;color:var(--cyan);">STAGE 02 // TARGET LOCKED · OBSERVED PAX PROBABILITY</span>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn secondary sm" id="gpSkipExecBtn">Skip to Simulate</button>
-              <button type="button" class="btn accent" id="gpToIntelBtn">⚡ Run Tereno Intel Scan (Stage 03) →</button>
+              <span class="mono" style="font-size:10.5px;color:var(--cyan);">TERENO ORACLE</span>
+              <div class="buff-row" id="arenaBuffs" style="margin:0;"></div>
             </div>
+            <button type="button" class="btn secondary sm" id="gpGoLiveBtn">Live / Loot View →</button>
           </div>
           <div class="term-check">
             <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
@@ -1443,7 +1471,15 @@ export function renderAgentDashboardHtml(): string {
             <div class="checklist" id="ticketChecks"></div>
             <button type="button" class="hold-seal-btn gp-only" id="holdSealBtn"><div class="hold-seal-fill" id="holdSealFill"></div><span id="holdSealLabel">HOLD TO SEAL · $1 YES</span></button>
             <button type="button" class="btn accent lg glow pro-only" id="orderBtn">Place practice order</button>
-            <div class="card-sub" style="line-height:1.5;">Practice / sandbox only — not financial advice. Holding seals your explicit intent; NAMI still confirms in her window.</div>
+            <div class="order-tl gp-only" id="gpOrderTimeline">
+              <div class="order-tl-step" data-tl="sealed">SEALED</div>
+              <div class="order-tl-step" data-tl="sent">SENT</div>
+              <div class="order-tl-step" data-tl="open">OPEN</div>
+              <div class="order-tl-step" data-tl="partial">PARTIAL</div>
+              <div class="order-tl-step" data-tl="filled">FILLED</div>
+              <div class="order-tl-step" data-tl="resolved">RESOLVED</div>
+            </div>
+            <div class="card-sub" style="line-height:1.45;">Practice / sandbox only — not financial advice. Holding seals your explicit intent; NAMI still confirms in her window.</div>
           </div>
           <div class="acct">
             <div><div class="label t-dim">Cash</div><div class="v" id="acctCash">—</div></div>
@@ -1490,35 +1526,53 @@ export function renderAgentDashboardHtml(): string {
         </section>
       </div>
 
-      <!-- STAGE 03: TERENO INTEL DOSSIER (Gameplay Mode) -->
-      <section class="gp-intel-stage gp-only" id="gpIntelStage" aria-label="Tereno Intelligence Dossier">
-        <div class="gp-mission-banner" style="border-left-color:var(--action);">
-          <div>
-            <div class="eyebrow">STAGE 03 // INTELLIGENCE POWERED BY TERENO</div>
-            <div class="gp-mission-title" id="gpIntelTitle">Select a target to scan</div>
-            <div class="mono" style="font-size:11.5px;color:var(--muted);" id="gpIntelMeta">Observed PAX data is kept strictly separate from independent Tereno verification.</div>
+      <!-- SCREEN 3: LIVE / LOOT STREAMER OVERLAY (1:1 with p3-live-loot.png & Mockup 03) -->
+      <section class="gp-live-stage gp-only" id="gpLiveStage" aria-label="Live Stream Loot and Timeline">
+        <aside class="vt-panel">
+          <div class="eyebrow" style="font-size:10.5px;">ORDER TIMELINE</div>
+          <div class="vt-step done" data-vt="sealed"><b>✓</b>SEALED</div>
+          <div class="vt-step done" data-vt="sent"><b>✓</b>SENT TO PAX SANDBOX</div>
+          <div class="vt-step now" data-vt="open"><b>●</b>OPEN</div>
+          <div class="vt-step" data-vt="partial"><b>4</b>PARTIAL FILL</div>
+          <div class="vt-step" data-vt="filled"><b>5</b>FILLED</div>
+          <div class="vt-step" data-vt="resolved"><b>★</b>RESOLVED</div>
+          <div class="eyebrow" style="font-size:10px;margin-top:6px;">RECEIPT</div>
+          <div class="mono t-dim" style="font-size:10.5px;line-height:1.55;" id="gpLiveReceiptMeta">Tereno attestation ✓<br/>env: SIMULATED / PRACTICE<br/>PAX ledger inclusion ready</div>
+        </aside>
+
+        <div class="loot-panel">
+          <div class="loot-rays" aria-hidden="true"></div>
+          <div class="eyebrow" style="position:relative;color:var(--action);" id="gpLootEyebrow">ACTIVE QUEST // LIVE</div>
+          <div class="loot-big" id="gpLootHeadline">Quest Active</div>
+          <div style="position:relative;font-size:15px;font-weight:700;max-width:480px;line-height:1.35;" id="gpLootTitle">Select a PredictAsiaX quest</div>
+          <div class="loot-badge" id="gpLootSide">YES</div>
+          <div class="loot-pnl" id="gpLootPnl">+$0.00</div>
+          <div class="mono" style="position:relative;font-size:13px;color:var(--money);" id="gpLootXp">+25 XP · CHECK DISCIPLINE</div>
+          <div class="loot-rcpt" id="gpLootRcpt">Tereno signed receipt ✓ · Not an onchain settlement</div>
+          <div style="position:relative;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <button type="button" class="btn accent sm" id="gpRunPaxQuoteBtn">⚡ $1 PAX Sandbox Quote</button>
+            <button type="button" class="btn secondary sm" id="gpShareClipBtn">⤴ Share X / Kick</button>
+            <button type="button" class="btn secondary sm" id="gpNextMissionBtn">▶ Next Quest</button>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn secondary sm" id="gpBackChartBtn">← Chart</button>
-            <button type="button" class="btn secondary sm" id="gpRunIntelNowBtn">⚡ Run / Refresh Scan</button>
-            <button type="button" class="btn accent" id="gpToExecBtn">▶ Proceed to Execute (Stage 04) →</button>
-          </div>
+          <pre id="gpQuoteReceiptBox" style="display:none;position:relative;width:100%;margin:0;padding:8px;background:#07070B;border:1px solid rgba(0,240,255,0.3);color:#E7E4DC;font-family:var(--mono);font-size:10.5px;text-align:left;overflow:auto;max-height:110px;"></pre>
         </div>
-        <div class="gp-intel-grid">
-          <div class="card">
-            <div class="card-head"><h2 class="card-title">Tereno Oracle Buffs &amp; Dossier</h2><span class="pill info" id="gpIntelVerdictPill">READY</span></div>
-            <div class="buff-row" id="gpIntelBuffs"></div>
-            <div id="gpIntelBody" style="font-size:13px;line-height:1.55;color:var(--muted);">Click <strong>Run / Refresh Scan</strong> to verify oracle dispute risk and independent evidence on Tereno before sizing any position.</div>
+
+        <aside class="crowd-panel">
+          <span class="live-pill"><i></i>LIVE · KICK / X</span>
+          <div class="eyebrow" style="font-size:10.5px;">CROWD vs NAMI</div>
+          <div class="tug-bar" style="height:24px;"><div class="tug-yes-fill" style="width:68%"></div><div class="tug-no-fill"></div><div class="tug-spark" style="left:68%"></div><div class="tug-labels"><span class="tug-yes-lbl">CHAT YES 68%</span><span class="tug-no-lbl">32%</span></div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="buff-chip info" id="gpLiveNamiPick">NAMI: YES</span>
+            <span class="buff-chip allow">TERENO VERIFIED</span>
           </div>
-          <div class="card">
-            <div class="card-head"><h2 class="card-title">PredictAsiaX Resolution Rules</h2><span class="pill">OBSERVED PAX</span></div>
-            <div id="gpIntelRules" style="font-size:12.5px;line-height:1.55;color:var(--muted);">Loading resolution rules from PredictAsiaX…</div>
-            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <span class="pax-attr">Market data via PredictAsiaX</span>
-              <button type="button" class="btn secondary sm" id="gpAskWhyBtn">Ask NAMI Why Odds Moved</button>
-            </div>
+          <div class="crowd-chat">
+            <p><b>kenji_88</b>!yes NAMI called the move</p>
+            <p class="no"><b>minji.k</b>!no hedging with $1</p>
+            <p><b>degen_sg</b>rules check on Tereno was clean</p>
+            <p><b>arjun.dev</b>next Korea quest when?</p>
           </div>
-        </div>
+          <div class="card-sub" style="margin-top:auto;font-size:11px;line-height:1.45;">Chat votes are a visual scoreboard only — they never place orders. Streamer Mode hides balances.</div>
+        </aside>
       </section>
 
       <section class="card pro-only" aria-labelledby="posTitle">
@@ -2242,7 +2296,13 @@ function switchView(viewId, isUser) {
   if (viewId === 'chat') { openChat(); return; }
   if (isUser) userPickedView = true;
   const id = VIEW_ALIAS[viewId] || viewId;
-  document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === id));
+  document.querySelectorAll('.nav-btn[data-view]').forEach(b => {
+    const gpNav = b.getAttribute('data-gp-nav');
+    const isAct = gpNav
+      ? (id === 'investigate' && gameplay.mode === 'gameplay' && Number(gpNav) === gameplay.stage)
+      : (b.dataset.view === id);
+    b.classList.toggle('active', isAct);
+  });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
   if (id === 'work') loadNetworkAndWork();
   if (id === 'investigate') onMarketsOpen();
@@ -2253,6 +2313,13 @@ function switchView(viewId, isUser) {
 }
 document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => {
   document.getElementById('hudSysWrap')?.classList.remove('open');
+  const gpNav = b.getAttribute('data-gp-nav');
+  if (gpNav) {
+    if (gameplay.mode !== 'gameplay') setPlayMode('gameplay');
+    switchView('investigate', true);
+    setGameplayStage(Number(gpNav));
+    return;
+  }
   switchView(b.dataset.view, true);
 }));
 document.getElementById('hudGoalBtn')?.addEventListener('click', () => switchView('goals', true));
@@ -2272,20 +2339,33 @@ document.addEventListener('click', (e) => {
 const gameplay = { mode: 'gameplay', stage: 1, filter: 'pax' };
 
 const REGION_KEYWORDS = {
-  korea: /\b(korea|korean|seoul|samsung|kospi|won|yoon|lee jae)\b/i,
-  japan: /\b(japan|japanese|tokyo|boj|yen|nikkei|takaichi|ishiba)\b/i,
-  china: /\b(china|chinese|beijing|taiwan|tsmc|hong kong|yuan|rmb|ccp|xi|deepseek|qwen)\b/i,
-  sea: /\b(singapore|vietnam|indonesia|thailand|malaysia|philippines|india|mumbai|delhi|modi|rupee)\b/i,
-  esports: /\b(esports|pgl|major|dota|valorant|lol|league of legends|cs2|counter-strike|vitality|t1|faze|msi|worlds)\b/i,
+  korea: /\\b(korea|korean|seoul|samsung|kospi|won|yoon|lee jae)\\b/i,
+  japan: /\\b(japan|japanese|tokyo|boj|yen|nikkei|takaichi|ishiba)\\b/i,
+  china: /\\b(china|chinese|beijing|taiwan|tsmc|hong kong|yuan|rmb|ccp|xi|deepseek|qwen)\\b/i,
+  sea: /\\b(singapore|vietnam|indonesia|thailand|malaysia|philippines|asean)\\b/i,
+  india: /\\b(india|mumbai|delhi|modi|rupee)\\b/i,
+  esports: /\\b(esports|pgl|major|dota|valorant|lol|league of legends|cs2|counter-strike|vitality|t1|faze|msi|worlds)\\b/i,
 };
 
+function updateAsiaMapCounts() {
+  const paxRows = (term.rows || []).filter(r => r.venue === 'predictasiax');
+  const count = (rx) => paxRows.filter(r => rx.test(r.title + ' ' + (r.category || ''))).length;
+  const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n + ' LIVE'; };
+  set('cntJapan', count(REGION_KEYWORDS.japan));
+  set('cntKorea', count(REGION_KEYWORDS.korea));
+  set('cntChina', count(REGION_KEYWORDS.china));
+  set('cntSea', count(REGION_KEYWORDS.sea));
+  set('cntIndia', count(REGION_KEYWORDS.india));
+  set('cntEsports', count(REGION_KEYWORDS.esports));
+}
+
 function renderGpRadar() {
+  updateAsiaMapCounts();
   const grid = document.getElementById('gpRadarGrid');
   if (!grid) return;
   const q = String(document.getElementById('gpSearch')?.value || '').trim().toLowerCase();
   const watchIds = new Set((term.watchlist || []).map(w => w.id));
   let rows = (term.rows || []).filter(r => {
-    if (gameplay.filter === 'asia') return r.venue === 'predictasiax' && r.isAsiaFocused;
     if (gameplay.filter === 'watch') return watchIds.has(rowKey(r));
     if (gameplay.filter === 'pax') return r.venue === 'predictasiax';
     if (REGION_KEYWORDS[gameplay.filter]) {
@@ -2294,10 +2374,12 @@ function renderGpRadar() {
     return true;
   });
   if (q) rows = rows.filter(r => (r.title + ' ' + (r.category || '') + ' ' + r.id).toLowerCase().includes(q));
-  if (!rows.length && gameplay.filter === 'pax' && (term.rows || []).length) rows = term.rows;
-  const top = rows.slice(0, 6);
+  if (!rows.length && (term.rows || []).length && REGION_KEYWORDS[gameplay.filter]) {
+    rows = (term.rows || []).filter(r => r.venue === 'predictasiax');
+  }
+  const top = rows.slice(0, 3);
   if (!top.length) {
-    grid.innerHTML = '<div class="empty">No live targets match this region filter yet. Try All PredictAsiaX or clear search.</div>';
+    grid.innerHTML = '<div class="empty">No live quests match this filter yet. Try All Asia.</div>';
     return;
   }
   grid.innerHTML = top.map(r => {
@@ -2306,15 +2388,13 @@ function renderGpRadar() {
     const tag = r.venue === 'predictasiax' ? (r.isAsiaFocused ? 'ASIA · PREDICTASIAX' : 'PREDICTASIAX · LIVE') : String(r.venue).toUpperCase();
     const pct = r.kind === 'prediction' ? Math.max(4, Math.min(96, Math.round(r.price * 100))) : 50;
     const tugHtml = r.kind === 'prediction'
-      ? '<div class="tug-bar" style="height:20px;font-size:10px;"><div class="tug-yes-fill" style="width:' + pct + '%"></div><div class="tug-no-fill"></div><div class="tug-spark" style="left:' + pct + '%"></div><div class="tug-labels"><span class="tug-yes-lbl">YES ' + fmtPrice(r) + '</span><span class="tug-no-lbl">NO ' + fmtPrice(r, 1 - r.price) + '</span></div></div>'
+      ? '<div class="tug-bar" style="height:22px;font-size:10.5px;"><div class="tug-yes-fill" style="width:' + pct + '%"></div><div class="tug-no-fill"></div><div class="tug-spark" style="left:' + pct + '%"></div><div class="tug-labels"><span class="tug-yes-lbl">YES ' + fmtPrice(r) + '</span><span class="tug-no-lbl">NO ' + fmtPrice(r, 1 - r.price) + '</span></div></div>'
       : '';
     return '<div class="gp-target-card' + (active ? ' selected' : '') + '" data-gp-engage="' + esc(k) + '" role="button" tabindex="0">'
-      + '<div><div class="gp-tc-head"><span class="gp-tc-tag">' + esc(tag) + '</span><span class="mono t-dim" style="font-size:10px;">' + (r.endDate ? esc(String(r.endDate).slice(0, 10)) : 'OPEN') + '</span></div>'
-      + '<div class="gp-tc-title" style="margin-top:6px;">' + esc(r.title) + '</div></div>'
+      + '<div class="gp-tc-head"><span class="gp-tc-tag">' + esc(tag) + '</span><span class="mono t-dim" style="font-size:10px;">' + (r.endDate ? esc(String(r.endDate).slice(0, 10)) : 'OPEN') + '</span></div>'
+      + '<div class="gp-tc-title">' + esc(r.title) + '</div>'
       + tugHtml
-      + '<div><div class="gp-tc-mid"><div class="gp-tc-prob">' + fmtPrice(r) + '</div>'
-      + '<div class="gp-tc-stats"><div>VOL ' + fmtUsdShort(r.volume24hUsd) + '</div><div>LIQ ' + fmtUsdShort(r.liquidityUsd) + '</div></div></div>'
-      + '<div class="gp-tc-foot" style="margin-top:8px;"><span class="mono" style="font-size:10px;color:var(--muted);">OBSERVED YES</span><span class="btn accent sm" style="pointer-events:none;">Lock Target →</span></div></div></div>';
+      + '<div class="gp-tc-foot"><span>VOL ' + fmtUsdShort(r.volume24hUsd) + ' · LIQ ' + fmtUsdShort(r.liquidityUsd) + '</span><span style="color:var(--cyan);">ENTER →</span></div></div>';
   }).join('');
 }
 
@@ -2329,66 +2409,82 @@ function updateRpgChoicesForStage() {
     return;
   }
   if (gameplay.stage === 1) {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="lock-goal"><b>[1]</b>Lock $10 · +2%/D</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[2]</b>Lock Top Asia Target</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="filter-asia"><b>[3]</b>Asia Radar</button>'
+    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[1]</b>Scout Top Quest</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="lock-goal"><b>[2]</b>Lock $10 · +2%/D</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="stage3"><b>[3]</b>Live / Loot View</button>'
       + '<button type="button" class="rpg-choice" data-rpg-act="log"><b>[4]</b>Chat Log</button>';
   } else if (gameplay.stage === 2) {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="stage3"><b>[1]</b>Run Tereno Intel</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="toggle-ob"><b>[2]</b>Order Book</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage1"><b>[3]</b>Back to Radar</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage4"><b>[4]</b>Simulate</button>';
-  } else if (gameplay.stage === 3) {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="stage4"><b>[1]</b>Proceed to Execute</button>'
+    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="scan-tereno"><b>[1]</b>Scan Tereno</button>'
       + '<button type="button" class="rpg-choice" data-gp-act="why-move"><b>[2]</b>Why Odds Moved?</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage2"><b>[3]</b>Back to Chart</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage1"><b>[4]</b>New Target</button>';
+      + '<button type="button" class="rpg-choice" data-gp-act="toggle-ob"><b>[3]</b>Rules &amp; Book</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="stage1"><b>[4]</b>Back to Map</button>';
   } else {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="pax-quote"><b>[1]</b>$1 PAX Quote</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="practice-order"><b>[2]</b>Lock Practice Order</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage1"><b>[3]</b>New Target</button>'
+    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="stage1"><b>[1]</b>Next Quest</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="pax-quote"><b>[2]</b>$1 PAX Quote</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="stage2"><b>[3]</b>Back to Battle</button>'
       + '<button type="button" class="rpg-choice" data-rpg-act="goals"><b>[4]</b>Goal Stats</button>';
   }
 }
 
-function setGameplayStage(stageNum, opts) {
+function syncLiveLootPanel() {
+  const r = term.sel || (term.rows && term.rows[0]);
+  if (!r) return;
+  const side = (term.side || 'yes').toUpperCase();
+  const closed = term.paper && term.paper.history && term.paper.history[0];
+  const titleEl = document.getElementById('gpLootTitle');
+  const sideEl = document.getElementById('gpLootSide');
+  const pnlEl = document.getElementById('gpLootPnl');
+  const eyeEl = document.getElementById('gpLootEyebrow');
+  const headEl = document.getElementById('gpLootHeadline');
+  const pickEl = document.getElementById('gpLiveNamiPick');
+  if (closed) {
+    if (eyeEl) eyeEl.textContent = 'QUEST COMPLETE // PRACTICE';
+    if (headEl) headEl.textContent = 'Quest Resolved';
+    if (titleEl) titleEl.textContent = closed.title;
+    if (sideEl) sideEl.textContent = String(closed.side || 'YES').toUpperCase() + ' ✓';
+    if (pnlEl) pnlEl.textContent = (closed.realizedUsd >= 0 ? '+$' : '-$') + Math.abs(closed.realizedUsd).toFixed(2) + ' PRACTICE';
+  } else {
+    const size = Number(document.getElementById('orderSize')?.value || 1);
+    const unit = side === 'NO' ? 1 - r.price : r.price;
+    const pot = unit > 0 ? (size / unit - size) : 0;
+    if (eyeEl) eyeEl.textContent = 'ACTIVE QUEST // SANDBOX';
+    if (headEl) headEl.textContent = 'Quest Live';
+    if (titleEl) titleEl.textContent = r.title;
+    if (sideEl) sideEl.textContent = side + ' @ ' + fmtPrice(r, unit);
+    if (pnlEl) pnlEl.textContent = '+$' + pot.toFixed(2) + ' EST. WIN';
+  }
+  if (pickEl) pickEl.textContent = 'NAMI: ' + side;
+}
+
+function setGameplayStage(stageNum) {
   const view = document.getElementById('view-investigate');
   if (!view) return;
-  const s = Math.max(1, Math.min(4, Number(stageNum) || 1));
+  const s = Math.max(1, Math.min(3, Number(stageNum) || 1));
   if (s >= 2 && !term.sel && term.rows && term.rows.length) {
     selectMarket(term.rows[0]);
   }
   gameplay.stage = s;
   view.setAttribute('data-stage', String(s));
-  document.querySelectorAll('#gpSteps .gp-step').forEach(btn => {
-    const n = Number(btn.getAttribute('data-gp-step') || 1);
-    btn.classList.toggle('active', n === s);
-    btn.classList.toggle('done', n < s);
+  document.querySelectorAll('#mainNav [data-gp-nav]').forEach(btn => {
+    const match = view.classList.contains('active') && Number(btn.getAttribute('data-gp-nav')) === s;
+    btn.classList.toggle('active', match);
   });
   const r = term.sel;
   if (s === 2) {
-    setTimeout(drawChart, 40);
-    if (r) updateRpgDialogue('Target locked: "' + r.title + '" at ' + fmtPrice(r) + ' YES (vol ' + fmtUsdShort(r.volume24hUsd) + '). Inspect the cyberpunk probability curve, then hit [1] Run Tereno Intel to audit rules & evidence before sizing.', 'STAGE 02 · TARGET LOCK');
-  } else if (s === 3 && r) {
-    document.getElementById('gpIntelTitle').textContent = r.title;
-    document.getElementById('gpIntelMeta').textContent = String(r.venue).toUpperCase() + ' · Observed YES ' + fmtPrice(r) + ' · Vol ' + fmtUsdShort(r.volume24hUsd) + ' · Independent Tereno audit';
-    updateRpgDialogue('Entering Stage 03 — Tereno Intel Dossier for "' + r.title.slice(0, 68) + '". Checking resolution wording, oracle dispute risk, and independent context.', 'STAGE 03 · TERENO INTEL');
-    if (opts && opts.autoScan) runTermCheck();
-  } else if (s === 4 && r) {
-    document.getElementById('gpExecTargetTitle').textContent = r.title;
-    const g = (currentState && currentState.goal) || { bankrollUsd: 10, dailyTargetPct: 2, maxDailyLossPct: 5 };
-    const p = (currentState && currentState.goalProgress) || { suggestedMaxPositionUsd: 1, maxDailyLossUsd: 0.5 };
-    const recSize = Number(p.suggestedMaxPositionUsd || 1);
+    const g = (currentState && currentState.goalProgress) || { suggestedMaxPositionUsd: 1 };
     const szInput = document.getElementById('orderSize');
-    if (szInput) { szInput.value = String(recSize); renderTicket(); }
-    const gb = document.getElementById('gpExecGoalBadge');
-    if (gb) gb.textContent = '$' + g.bankrollUsd + ' · +' + g.dailyTargetPct + '%/D';
-    const ga = document.getElementById('gpExecGoalAdvice');
-    if (ga) ga.textContent = 'Suggested max setup size: $' + recSize.toFixed(2) + ' · Hard daily loss stop: -$' + Number(p.maxDailyLossUsd || 0.5).toFixed(2) + ' · Practice/Sandbox only — returns are never guaranteed.';
-    updateRpgDialogue('Stage 04 — Execution Console ready. I pre-sized your ticket to $' + recSize.toFixed(2) + ' based on your tactical goal. Click [1] $1 PAX Quote for a live Tereno dry-run quote or [2] Lock Practice Order.', 'STAGE 04 · EXECUTE');
-  } else if (s === 1) {
+    if (szInput && (!szInput.value || Number(szInput.value) === 25)) {
+      szInput.value = String(Number(g.suggestedMaxPositionUsd || 1));
+      renderTicket();
+    }
+    setTimeout(drawChart, 40);
+    if (r) updateRpgDialogue('Battle locked: "' + r.title + '" (' + fmtPrice(r) + ' YES). Choose YES or NO, check the Tereno Oracle buffs, and hold SEAL to commit your move.', 'QUEST · COMMIT YOUR MOVE');
+  } else if (s === 3) {
+    syncLiveLootPanel();
+    updateRpgDialogue('Live Streamer View ready (Kick / X). Order timeline, simulated receipt, and Crowd vs NAMI poll are synced without exposing wallet balances.', 'LIVE · STREAMER OVERLAY');
+  } else {
     renderGpRadar();
-    updateRpgDialogue('Stage 01 — Mission Briefing. Pick a practice goal pace (e.g. "$10, +2%/day") or lock any live PredictAsiaX target card to open the cyberpunk scanner.', 'STAGE 01 · BRIEFING');
+    updateRpgDialogue('World Map Hub: pick an Asia region node on the map or click any Hot Quest on the right — I will scout it on Tereno first.', 'HUB · PREDICTASIAX');
   }
   updateRpgChoicesForStage();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2416,7 +2512,7 @@ async function runGameplayPaxQuote() {
     return;
   }
   const box = document.getElementById('gpQuoteReceiptBox');
-  if (box) box.textContent = 'Running deterministic Tereno PAX Quote ($1 virtual cap, exact BigInt tick-grid + PAF fee preview)…';
+  if (box) { box.style.display = 'block'; box.textContent = 'Running deterministic Tereno PAX Quote ($1 virtual cap, exact BigInt tick-grid + PAF fee preview)…'; }
   updateRpgDialogue('Requesting deterministic $1 virtual quote via Tereno PredictAsiaX adapter…', 'QUOTE · TERENO');
   try {
     const p = Math.min(0.95, Math.max(0.05, Math.round(term.sel.price * 100) / 100));
@@ -2435,12 +2531,6 @@ async function runGameplayPaxQuote() {
 }
 
 document.getElementById('playModeToggleBtn')?.addEventListener('click', () => setPlayMode(gameplay.mode === 'pro' ? 'gameplay' : 'pro'));
-document.getElementById('gpSteps')?.addEventListener('click', (e) => {
-  const b = e.target instanceof Element ? e.target.closest('[data-gp-step]') : null;
-  if (!b) return;
-  if (gameplay.mode !== 'gameplay') setPlayMode('gameplay');
-  setGameplayStage(Number(b.getAttribute('data-gp-step')));
-});
 document.getElementById('gpRadarGrid')?.addEventListener('click', (e) => {
   const card = e.target instanceof Element ? e.target.closest('[data-gp-engage]') : null;
   if (!card) return;
@@ -2459,21 +2549,22 @@ document.querySelectorAll('[data-gp-goal]').forEach(btn => btn.addEventListener(
 }));
 function setGpFilter(f) {
   gameplay.filter = f;
-  ['gpFilterAllPax', 'gpFilterKorea', 'gpFilterJapan', 'gpFilterChina', 'gpFilterSea', 'gpFilterEsports', 'gpFilterAsia', 'gpFilterWatch', 'gpFilterOther'].forEach(id => document.getElementById(id)?.classList.remove('active'));
-  const map = { pax: 'gpFilterAllPax', korea: 'gpFilterKorea', japan: 'gpFilterJapan', china: 'gpFilterChina', sea: 'gpFilterSea', esports: 'gpFilterEsports', asia: 'gpFilterAsia', watch: 'gpFilterWatch', all: 'gpFilterOther' };
-  document.getElementById(map[f])?.classList.add('active');
-  if (f === 'all' && term.venue === 'predictasiax') { term.venue = 'all'; loadMarkets(); }
+  ['gpFilterAllPax', 'gpFilterWatch'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+  document.querySelectorAll('.map-node[data-map-region]').forEach(n => n.classList.toggle('active', n.getAttribute('data-map-region') === f));
+  if (f === 'pax') document.getElementById('gpFilterAllPax')?.classList.add('active');
+  if (f === 'watch') document.getElementById('gpFilterWatch')?.classList.add('active');
+  const lbl = document.getElementById('gpHotLabel');
+  if (lbl) lbl.textContent = REGION_KEYWORDS[f] ? (f.toUpperCase() + ' · HOT QUESTS') : (f === 'watch' ? 'WATCHLIST ★' : 'HOT QUESTS · PREDICTASIAX');
   renderGpRadar();
 }
+document.querySelectorAll('.map-node[data-map-region]').forEach(n => n.addEventListener('click', () => {
+  const reg = n.getAttribute('data-map-region');
+  setGpFilter(gameplay.filter === reg ? 'pax' : reg);
+}));
 document.getElementById('gpFilterAllPax')?.addEventListener('click', () => setGpFilter('pax'));
-document.getElementById('gpFilterKorea')?.addEventListener('click', () => setGpFilter('korea'));
-document.getElementById('gpFilterJapan')?.addEventListener('click', () => setGpFilter('japan'));
-document.getElementById('gpFilterChina')?.addEventListener('click', () => setGpFilter('china'));
-document.getElementById('gpFilterSea')?.addEventListener('click', () => setGpFilter('sea'));
-document.getElementById('gpFilterEsports')?.addEventListener('click', () => setGpFilter('esports'));
-document.getElementById('gpFilterAsia')?.addEventListener('click', () => setGpFilter('asia'));
 document.getElementById('gpFilterWatch')?.addEventListener('click', () => setGpFilter('watch'));
-document.getElementById('gpFilterOther')?.addEventListener('click', () => setGpFilter('all'));
+document.getElementById('gpScanTerenoBtn')?.addEventListener('click', () => runTermCheck());
+document.getElementById('gpGoLiveBtn')?.addEventListener('click', () => setGameplayStage(3));
 
 // Streamer Mode (Kick & X Live)
 (function wireStreamerMode() {
@@ -2561,15 +2652,7 @@ document.getElementById('gpToggleObBtn')?.addEventListener('click', () => {
   panel.style.display = open ? 'block' : 'none';
   document.getElementById('gpToggleObBtn').textContent = open ? '− Hide Order Book & Rules' : '+ Order Book & Rules';
 });
-document.getElementById('gpToIntelBtn')?.addEventListener('click', () => setGameplayStage(3, { autoScan: true }));
-document.getElementById('gpSkipExecBtn')?.addEventListener('click', () => setGameplayStage(4));
-document.getElementById('gpBackChartBtn')?.addEventListener('click', () => setGameplayStage(2));
-document.getElementById('gpRunIntelNowBtn')?.addEventListener('click', () => runTermCheck());
-document.getElementById('gpToExecBtn')?.addEventListener('click', () => setGameplayStage(4));
-document.getElementById('gpAskWhyBtn')?.addEventListener('click', () => sendChat('Why is the selected PredictAsiaX market priced here and what are the resolution risks?'));
 document.getElementById('gpRunPaxQuoteBtn')?.addEventListener('click', runGameplayPaxQuote);
-document.getElementById('gpConnectPaxBtn')?.addEventListener('click', () => document.getElementById('paxConnectBtn')?.click());
-document.getElementById('gpBackIntelBtn')?.addEventListener('click', () => setGameplayStage(3));
 document.getElementById('gpNextMissionBtn')?.addEventListener('click', () => setGameplayStage(1));
 
 // Dynamic click delegation for stage-aware RPG Dialogue choices
@@ -2584,11 +2667,10 @@ document.querySelector('#rpgDialogueDock .rpg-actions')?.addEventListener('click
       const pax = (term.rows || []).filter(r => r.venue === 'predictasiax');
       const pick = pax.find(r => r.isAsiaFocused) || pax[0] || (term.rows || [])[0];
       if (pick) { selectMarket(pick); setGameplayStage(2); }
-    } else if (ga === 'filter-asia') setGpFilter('asia');
-    else if (ga === 'stage1') setGameplayStage(1);
+    } else if (ga === 'stage1') setGameplayStage(1);
     else if (ga === 'stage2') setGameplayStage(2);
-    else if (ga === 'stage3') setGameplayStage(3, { autoScan: true });
-    else if (ga === 'stage4') setGameplayStage(4);
+    else if (ga === 'stage3') setGameplayStage(3);
+    else if (ga === 'scan-tereno') runTermCheck();
     else if (ga === 'toggle-ob') document.getElementById('gpToggleObBtn')?.click();
     else if (ga === 'why-move') sendChat('Why is the selected PredictAsiaX market priced here and what are the resolution risks?');
     else if (ga === 'pax-quote') runGameplayPaxQuote();
@@ -2640,12 +2722,6 @@ function renderGoals(goal, progress) {
   };
   const pill = document.getElementById('hudGoalBtn');
   if (pill) pill.textContent = (g.active ? 'GOAL: ' : 'SET GOAL: ') + '$' + g.bankrollUsd + ' · +' + g.dailyTargetPct + '%/D';
-  const gpTitle = document.getElementById('gpBannerTitle');
-  const gpSub = document.getElementById('gpBannerSub');
-  if (gpTitle && g.active) {
-    gpTitle.textContent = 'Mission Active: $' + g.bankrollUsd + ' Bankroll · +$' + Number(p.dailyTargetUsd || 0).toFixed(2) + '/Day Target';
-    if (gpSub) gpSub.textContent = 'Hard daily loss stop -$' + Number(p.maxDailyLossUsd || 0).toFixed(2) + ' · Max $' + Number(p.suggestedMaxPositionUsd || 1).toFixed(2) + '/setup · Practice/Sandbox playbook only (no guaranteed returns).';
-  }
   const statusPill = document.getElementById('goalStatusPill');
   if (statusPill) {
     statusPill.textContent = p.stopTriggered ? 'STOP TRIGGERED' : (g.active ? 'ACTIVE · PRACTICE' : 'READY TO LOCK');
@@ -2659,6 +2735,11 @@ function renderGoals(goal, progress) {
   setText('goalPnlVal', (p.currentPnlUsd >= 0 ? '+$' : '-$') + Math.abs(Number(p.currentPnlUsd || 0)).toFixed(2));
   const fill = document.getElementById('goalBarFill');
   if (fill) fill.style.width = Math.max(0, Math.min(100, Number(p.progressPct || 0))) + '%';
+  setText('sideGoalTarget', '+$' + Number(p.dailyTargetUsd || 0).toFixed(2));
+  setText('sideGoalPace', '$' + g.bankrollUsd + ' · +' + g.dailyTargetPct + '%/D');
+  setText('sideGoalRisk', 'HARD STOP −$' + Number(p.maxDailyLossUsd || 0).toFixed(2) + ' · MAX $' + Number(p.suggestedMaxPositionUsd || 1).toFixed(0) + '/SETUP');
+  const sfill = document.getElementById('sideGoalBar');
+  if (sfill) sfill.style.width = Math.max(0, Math.min(100, Number(p.progressPct || 0))) + '%';
   const candEl = document.getElementById('goalCandidates');
   if (candEl && term && Array.isArray(term.rows) && term.rows.length) {
     const paxRows = term.rows.filter(r => r.venue === 'predictasiax');
@@ -4207,8 +4288,6 @@ async function loadPaxDetail() {
       ? (rs.rulesText || ('Status: ' + rs.status + (rs.settlementTime ? ' · settles ' + rs.settlementTime.slice(0, 10) : '')))
       : 'Resolution metadata unavailable.';
     document.getElementById('paxResText').textContent = rulesTxt;
-    const gpRules = document.getElementById('gpIntelRules');
-    if (gpRules) gpRules.textContent = rulesTxt;
   } catch {
     document.getElementById('paxResText').textContent = 'Could not load PredictAsiaX detail.';
   }
@@ -4330,7 +4409,7 @@ function renderOracleBuffs(report) {
   if (term.sel && (term.sel.liquidityUsd || 0) >= 5000) chips.push('<span class="buff-chip info">◆ LIQUIDITY OK</span>');
   else if (term.sel) chips.push('<span class="buff-chip warn">◆ THIN LIQUIDITY</span>');
   const html = chips.join('');
-  const b1 = document.getElementById('gpIntelBuffs');
+  const b1 = document.getElementById('arenaBuffs');
   const b2 = document.getElementById('ticketBuffs');
   if (b1) b1.innerHTML = html;
   if (b2) b2.innerHTML = html;
@@ -4654,14 +4733,6 @@ async function runTermCheck() {
     if (!data.ok) { document.getElementById('termCheck').textContent = 'Check failed: ' + (data.error || ('HTTP ' + res.status)); return; }
     document.getElementById('invResult').innerHTML = renderVerdictCard(data.report);
     renderOracleBuffs(data.report);
-    const gpBody = document.getElementById('gpIntelBody');
-    const gpPill = document.getElementById('gpIntelVerdictPill');
-    if (gpBody) gpBody.innerHTML = renderVerdictCard(data.report);
-    if (gpPill && data.report && data.report.overallVerdict) {
-      const ov = String(data.report.overallVerdict).toUpperCase();
-      gpPill.textContent = ov;
-      gpPill.className = 'pill ' + (ov === 'ALLOW' ? 'ok' : ov === 'BLOCK' ? 'bad' : 'warn');
-    }
     if (!checkRan(data.report)) {
       term.lastPayload = payload;
       document.getElementById('termCheck').innerHTML = '<span class="pill warn">Did not run</span> <span class="t-dim">' + esc(String(notRunReason(data.report)).slice(0, 140)) + '</span> <button type="button" class="btn secondary sm" style="min-height:28px;" data-paid-check="1">Paid check</button>';
