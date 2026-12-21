@@ -57,6 +57,7 @@ import {
 import { ApprovalQueue, type ApprovalRecord } from "./approvals.js";
 import { isKeyKind, KEY_SPECS, keyStatus, sanitizeKeyValue, testKey, writeEnvVar } from "./secrets.js";
 import { renderAgentDashboardHtml } from "./ui.js";
+import { computeGoalProgress, GoalStore } from "./goals.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 import { buildWeeklyReport } from "./report.js";
 import { buildProgress, ProgressStore, type ProgressView } from "./progress.js";
@@ -541,6 +542,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   void syncShop(0);
   const marketData = options.marketData ?? new MarketDataClient();
   const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
+  const goalStore = new GoalStore(join(homeDir, "goal.json"));
   const watchlist = options.watchlist ?? new WatchlistStore(join(homeDir, "watchlist.json"));
   const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
   const runtimeEnv = options.runtimeEnv ?? process.env;
@@ -1086,8 +1088,52 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           paxSandbox: runtimeEnv.NAMI_PAX_SANDBOX_ENABLED?.trim().toLowerCase() === "true",
         },
         watchlist: watchlist.list(),
+        ...(() => {
+          const g = goalStore.get();
+          const p = paperBook.mark(new Map());
+          const pnl = Number((p.realizedUsd + p.openPnlUsd).toFixed(4));
+          return { goal: g, goalProgress: computeGoalProgress(g, pnl) };
+        })(),
         hosted: options.hosted ? { publicOrigin: options.hosted.publicOrigin, label: options.hosted.label ?? null } : null,
       });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/goals") {
+      const g = goalStore.get();
+      const p = paperBook.mark(new Map());
+      const pnl = Number((p.realizedUsd + p.openPnlUsd).toFixed(4));
+      sendJson(res, 200, { ok: true, goal: g, progress: computeGoalProgress(g, pnl) });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/goals") {
+      try {
+        const body = await readJsonBody(req);
+        const updated = goalStore.update({
+          active: body.active !== undefined ? Boolean(body.active) : true,
+          title: typeof body.title === "string" ? body.title : undefined,
+          bankrollUsd: body.bankrollUsd !== undefined ? Number(body.bankrollUsd) : undefined,
+          dailyTargetPct: body.dailyTargetPct !== undefined ? Number(body.dailyTargetPct) : undefined,
+          maxDailyLossPct: body.maxDailyLossPct !== undefined ? Number(body.maxDailyLossPct) : undefined,
+          venue: body.venue === "all" ? "all" : "predictasiax",
+          asiaFocus: body.asiaFocus !== undefined ? Boolean(body.asiaFocus) : undefined,
+        });
+        const p = paperBook.mark(new Map());
+        const pnl = Number((p.realizedUsd + p.openPnlUsd).toFixed(4));
+        const progress = computeGoalProgress(updated, pnl);
+        emitCompanion({
+          type: "notification",
+          at: new Date().toISOString(),
+          state: "speaking",
+          text: updated.active
+            ? `Goal locked (Practice): $${updated.bankrollUsd} bankroll · +${updated.dailyTargetPct}%/day (+$${progress.dailyTargetUsd.toFixed(2)}) · hard stop -$${progress.maxDailyLossUsd.toFixed(2)}. Pick an Asia market and audit via Tereno first.`
+            : "Tactical goal paused.",
+        });
+        sendJson(res, 200, { ok: true, goal: updated, progress });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
       return;
     }
 

@@ -5,3 +5,4 @@ export * from "./report.js";
 export * from "./progress.js";
 export * from "./wardrobe.js";
 export * from "./trust.js";
+export * from "./goals.js";

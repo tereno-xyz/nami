@@ -519,9 +519,263 @@ export function renderAgentDashboardHtml(): string {
   .wiz-choice small { color: var(--text-2); font-size: 13px; }
   /* ---------- v0.2: weekly report ---------- */
   .report-note { font-size: 12px; color: var(--dim); font-family: var(--mono); }
+
+  /* =========================================================================
+     NAMI ZERO PROTOCOL x OPERA GX x WEB3 RPG HUD THEME (v0.2.1)
+     Flat squared tactical chrome · Neon Orange (#FF4F00) + Electric Cyan (#00F0FF)
+     Zero-scroll top HUD nav · Bottom-center RPG Dialogue Box
+     ========================================================================= */
+  :root {
+    --bg: #07070A;
+    --surface: #0E0E13;
+    --surface-2: #15151D;
+    --line: #23232F;
+    --line-2: #363649;
+    --bone: #F4F3EE;
+    --text-2: #D3D3DC;
+    --muted: #9292A4;
+    --dim: #737386;
+    --faint: #555566;
+    --action: #FF4F00;
+    --cyan: #00F0FF;
+    --cyan-bg: rgba(0, 240, 255, 0.10);
+    --gain: #19C38A;
+    --gain-bg: rgba(25, 195, 138, 0.12);
+    --risk: #FF3355;
+    --risk-bg: rgba(255, 51, 85, 0.14);
+    --info: #00F0FF;
+    --info-bg: rgba(0, 240, 255, 0.10);
+    --money: #FFB800;
+    --money-bg: rgba(255, 184, 0, 0.12);
+    --radius: 0px;
+    --sans: "Space Grotesk", "Chakra Petch", "Instrument Sans", system-ui, -apple-system, sans-serif;
+  }
+  html, body {
+    background:
+      linear-gradient(rgba(0, 240, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 79, 0, 0.025) 1px, transparent 1px),
+      radial-gradient(900px 460px at 14% 0%, rgba(255, 79, 0, 0.11), transparent 60%),
+      radial-gradient(800px 440px at 92% 6%, rgba(0, 240, 255, 0.09), transparent 55%),
+      var(--bg);
+    background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%, 100% 100%;
+    color: var(--bone);
+  }
+  /* Top Fixed RPG Game HUD Navigation Bar */
+  .hud-topbar {
+    position: sticky; top: 0; z-index: 60; height: 50px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 0 14px;
+    background: rgba(8, 8, 12, 0.96);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 1px 0 rgba(255, 79, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(10px);
+  }
+  .hud-brand { display: flex; align-items: center; gap: 8px; flex: none; }
+  .hud-logo {
+    font-family: var(--mono); font-weight: 800; font-size: 14px; letter-spacing: 0.14em;
+    color: var(--bone); padding: 4px 8px; background: var(--action); color: #07070A;
+    box-shadow: 0 0 14px rgba(255, 79, 0, 0.45);
+  }
+  .hud-sub { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; color: var(--cyan); text-transform: uppercase; }
+  @media (max-width: 1520px) { .hud-sub { display: none; } }
+  .hud-nav {
+    display: flex; align-items: center; gap: 3px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: flex-start; min-width: 0;
+  }
+  .hud-nav::-webkit-scrollbar { display: none; }
+  .hud-nav .nav-btn {
+    width: auto !important; min-height: 32px; padding: 0 7px; border-radius: 0 !important; border: 1px solid transparent;
+    background: transparent; color: var(--muted); font-family: var(--mono); font-size: 10.5px;
+    font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none;
+    transition: border-color .14s, color .14s, background .14s, box-shadow .14s;
+  }
+  .hud-nav .nav-btn svg { width: 14px; height: 14px; flex: none; }
+  .hud-nav .nav-btn:hover { color: var(--cyan); border-color: rgba(0, 240, 255, 0.45); background: rgba(0, 240, 255, 0.06); }
+  .hud-nav .nav-btn.active {
+    color: #07070A; background: var(--action); border-color: var(--action);
+    box-shadow: 0 0 14px rgba(255, 79, 0, 0.45);
+  }
+  .hud-nav .nav-badge {
+    font-size: 9px; padding: 1px 4px; background: rgba(0, 240, 255, 0.18); color: var(--cyan);
+  }
+  .hud-nav .nav-badge:empty { display: none; }
+  .hud-nav .nav-btn.active .nav-badge { background: #07070A; color: var(--action); }
+  .hud-right { display: flex; align-items: center; gap: 8px; flex: none; }
+  .hud-goal-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border: 1px solid rgba(0, 240, 255, 0.45); background: rgba(0, 240, 255, 0.08);
+    color: var(--cyan); font-family: var(--mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.06em; cursor: pointer; text-transform: uppercase;
+  }
+  .hud-goal-pill:hover { background: rgba(0, 240, 255, 0.16); box-shadow: 0 0 12px rgba(0, 240, 255, 0.25); }
+  .hud-kill {
+    min-height: 32px; padding: 0 10px; border: 1px solid var(--risk); background: rgba(255, 51, 85, 0.14);
+    color: #FFD0D8; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .hud-kill:hover { background: var(--risk); color: #07070A; box-shadow: 0 0 14px rgba(255, 51, 85, 0.5); }
+
+  /* Sharp Flat NAMI Zero Protocol Chrome across ALL controls */
+  .card, .tpanel, .nami-window, .need, .verdict-box, .notice-card, .shop-confirm {
+    border-radius: 0 !important;
+    border-color: var(--line);
+    background: rgba(14, 14, 19, 0.94);
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  }
+  .card { padding: 16px; }
+  .btn, .subtab, .chip, .pill, .mchip, .trow, input, select, textarea, .nw-xp, .nw-ask input, .nw-send, .work-hook, .side-seg, .side-seg button, .quick button, .amount, .nw-lvl {
+    border-radius: 0 !important;
+  }
+  .nw-ver { display: none; }
+  .btn {
+    min-height: 36px; padding: 0 14px; font-family: var(--mono); font-size: 12px;
+    font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    border: 1px solid var(--line-2); transition: border-color .14s, box-shadow .14s, background .14s;
+  }
+  .btn.accent {
+    background: var(--action); border-color: var(--action); color: #07070A;
+    box-shadow: 0 0 16px rgba(255, 79, 0, 0.35);
+  }
+  .btn.accent:hover { box-shadow: 0 0 22px rgba(255, 79, 0, 0.6); filter: brightness(1.06); }
+  .btn.secondary { background: #12121A; border-color: var(--line-2); color: var(--bone); }
+  .btn.secondary:hover { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.22); }
+  .btn.sm { min-height: 30px; padding: 0 10px; font-size: 11px; }
+  .btn.lg { min-height: 42px; padding: 0 18px; font-size: 12px; }
+  .seg { border-radius: 0 !important; padding: 2px; background: #07070A; border: 1px solid var(--line-2); }
+  .subtab {
+    min-height: 28px; padding: 0 11px; font-family: var(--mono); font-size: 11px;
+    font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+  }
+  .subtab.active { background: var(--action); color: #07070A; box-shadow: 0 0 10px rgba(255, 79, 0, 0.35); }
+  .subtab:not(.active):hover { color: var(--cyan); }
+  .chip {
+    min-height: 28px; padding: 0 10px; font-family: var(--mono); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em; background: #101018; border: 1px solid var(--line-2);
+  }
+  .chip:hover { border-color: var(--cyan); color: var(--cyan); }
+  .chip.active { background: rgba(255, 79, 0, 0.2); border-color: var(--action); color: var(--action); box-shadow: inset 0 0 10px rgba(255, 79, 0, 0.25); }
+  .pill { padding: 3px 9px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .eyebrow { color: var(--cyan); letter-spacing: 0.14em; font-weight: 700; }
+  .view-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; margin-top: 2px; }
+  .pax-strip {
+    border-radius: 0 !important; border: 1px solid rgba(255, 79, 0, 0.45); border-left: 3px solid var(--action);
+    background: linear-gradient(90deg, rgba(255, 79, 0, 0.12), rgba(0, 240, 255, 0.05));
+    padding: 7px 12px;
+  }
+  .pax-attr { color: var(--cyan); font-family: var(--mono); font-size: 11px; }
+  .venue-tag.predictasiax { color: var(--action); font-weight: 700; }
+  .trow { border-bottom: 1px solid var(--line); }
+  .trow.active { background: rgba(255, 79, 0, 0.12) !important; border-left: 3px solid var(--action); }
+  .trow:hover { background: rgba(0, 240, 255, 0.06); }
+  .term-price { color: var(--cyan) !important; text-shadow: 0 0 12px rgba(0, 240, 255, 0.35); }
+  .side-seg button[data-side="yes"].active, .side-seg button[data-side="long"].active { background: var(--gain); color: #07070A; }
+  .side-seg button[data-side="no"].active { background: var(--risk); color: #07070A; }
+
+  /* NAMI Character Portrait Frame (NAMI Zero vertical katakana + neon accents) */
+  .nami-window {
+    border: 1px solid rgba(255, 79, 0, 0.55) !important;
+    box-shadow: 0 0 24px rgba(255, 79, 0, 0.14), inset 0 0 0 1px rgba(0, 240, 255, 0.12);
+  }
+  .nw-stage { height: clamp(270px, 44vh, 380px); border-bottom: 2px solid var(--action); }
+  .nw-kana {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 24px; z-index: 4;
+    background: rgba(7, 7, 10, 0.88); border-right: 1px solid rgba(255, 79, 0, 0.6);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--bone); pointer-events: none;
+  }
+  .nw-kana span { writing-mode: vertical-rl; letter-spacing: 0.16em; }
+  .nw-kana i { width: 4px; height: 42px; background: var(--action); box-shadow: 0 0 8px var(--action); display: block; }
+  .nw-lvl { background: var(--cyan); color: #07070A; border-radius: 0; }
+  .nw-xp-bar > div { background: linear-gradient(90deg, var(--action), var(--cyan)); }
+
+  /* Full-Viewport Game HUD Layout on Desktop (NO page scrolling to reach menus!) */
+  .app { padding: 12px 14px 118px; gap: 14px; max-width: 1920px; }
+  .companion-col { flex: 0 0 286px; top: 62px; max-height: calc(100vh - 76px); gap: 10px; }
+  main { gap: 12px; }
+  .topbar { padding: 6px 10px; background: rgba(14, 14, 19, 0.88); border: 1px solid var(--line); }
+  .view { gap: 12px; }
+  .terminal { gap: 10px; }
+  .term-list { max-height: 460px; }
+  .chart-wrap { height: 220px; }
+  @media (min-width: 1120px) {
+    .nw-bubble { display: none !important; }
+    .nw-ask, .nw-quick, .rail-footer { display: none !important; }
+  }
+
+  /* Bottom-Center RPG Visual-Novel Dialogue Box */
+  .rpg-dock {
+    position: fixed; left: 314px; right: 14px; bottom: 10px; z-index: 55;
+    background: rgba(9, 9, 14, 0.96);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    border-top: 2px solid var(--action);
+    box-shadow: 0 -6px 32px rgba(0, 0, 0, 0.72), 0 0 20px rgba(255, 79, 0, 0.16);
+    backdrop-filter: blur(12px);
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+    padding: 9px 14px 10px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  @media (max-width: 1119px) { .rpg-dock { left: 10px; right: 10px; } }
+  .rpg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .rpg-speaker { display: inline-flex; align-items: center; gap: 8px; }
+  .rpg-nameplate {
+    font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.14em;
+    background: var(--action); color: #07070A; padding: 2px 8px; text-transform: uppercase;
+  }
+  .rpg-tag {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; color: var(--cyan);
+    border: 1px solid rgba(0, 240, 255, 0.4); padding: 1px 6px; text-transform: uppercase;
+  }
+  .rpg-context { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
+  .rpg-text {
+    font-size: 13.5px; line-height: 1.45; color: var(--bone);
+    max-height: 62px; overflow-y: auto; white-space: pre-wrap; scrollbar-width: thin;
+  }
+  .rpg-dock.expanded .rpg-text { max-height: 220px; }
+  .rpg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .rpg-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .rpg-choice {
+    min-height: 28px; padding: 0 9px; border: 1px solid var(--line-2); background: #14141E;
+    color: var(--bone); font-family: var(--mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+  }
+  .rpg-choice b { color: var(--cyan); margin-right: 4px; }
+  .rpg-choice:hover { border-color: var(--action); color: var(--action); background: rgba(255, 79, 0, 0.10); }
+  .rpg-form { display: flex; align-items: center; gap: 6px; flex: 1 1 280px; max-width: 460px; }
+  .rpg-form input {
+    flex: 1; min-height: 30px; height: 30px; padding: 0 10px; font-size: 12.5px;
+    background: #07070A; border: 1px solid var(--line-2); color: var(--bone);
+  }
+  .rpg-form input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 8px rgba(0, 240, 255, 0.25); }
+
+  /* Tactical Goals Grid */
+  .goal-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .goal-bar-wrap { height: 12px; background: #07070A; border: 1px solid var(--line-2); overflow: hidden; margin: 10px 0; }
+  .goal-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--action), var(--cyan)); box-shadow: 0 0 12px rgba(0, 240, 255, 0.45); transition: width .4s ease; }
+  .goal-cand { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .toast { bottom: 126px !important; border-radius: 0 !important; border: 1px solid var(--cyan) !important; background: rgba(9, 9, 14, 0.96) !important; font-family: var(--mono); font-size: 12px; }
 </style>
 </head>
 <body data-pm="off" data-pax="off">
+<header class="hud-topbar" aria-label="NAMI Game HUD Navigation">
+  <div class="hud-brand">
+    <span class="hud-logo">NAMI // ZERO</span>
+    <span class="hud-sub" id="hudVenueSub">PREDICTASIAX · TERENO</span>
+  </div>
+  <nav class="hud-nav" id="mainNav" aria-label="Main">
+    <button type="button" class="nav-btn" data-view="investigate"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span class="nav-label">Markets</span><span class="nav-badge" id="navMarketsBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="goals"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M21 12h-3"/></svg><span class="nav-label">Goals</span><span class="nav-badge" id="navGoalsBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="work"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13"/><path d="M9 7V5h6v2"/></svg><span class="nav-label">Missions</span><span class="nav-badge" id="navWorkBadge"></span></button>
+    <button type="button" class="nav-btn active" data-view="home"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span class="nav-label">Today</span><span class="nav-badge" id="navHomeBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="economy"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13"/><circle cx="16" cy="13.5" r="1.3"/></svg><span class="nav-label">Wallet</span><span class="nav-badge" id="navEconBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="profile"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .8-4.5 4.4 1.1 6.4L12 16.6 6.4 19.6l1.1-6.4L3 8.8 9 8z"/></svg><span class="nav-label">Profile</span><span class="nav-badge" id="navProfileBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="wardrobe"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4a2 2 0 0 1 2 2c0 1.5-2 2-2 3.5M12 9.5 3 17h18z"/></svg><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-label">Settings</span></button>
+  </nav>
+  <div class="hud-right">
+    <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open Tactical Goals">GOAL: $10 · +2%/D</button>
+    <button type="button" class="hud-kill kill-btn" id="killBtn"><span id="killBtnLabel">HALT</span></button>
+  </div>
+</header>
 <div class="app">
   <aside class="companion-col" aria-label="NAMI companion">
     <section class="nami-window" id="namiWindow" data-mood="idle">
@@ -539,6 +793,7 @@ export function renderAgentDashboardHtml(): string {
         </div>
       </div>
       <div class="nw-stage" id="namiStage" title="Click NAMI">
+        <div class="nw-kana" aria-hidden="true"><span>ナミ // ゼロ</span><i></i><span>PAX</span></div>
         <div class="fx fx-bang" aria-hidden="true">!</div>
         <svg class="fx fx-lines" aria-hidden="true" viewBox="0 0 120 120"><g stroke="#FF4F00" stroke-width="5" stroke-linecap="round"><path d="M10 30 L44 44"/><path d="M6 62 L42 62"/><path d="M14 94 L46 80"/></g></svg>
         <canvas id="namiRigCanvas" width="344" height="420"></canvas>
@@ -584,18 +839,6 @@ export function renderAgentDashboardHtml(): string {
       <span aria-hidden="true">→</span>
     </button>
 
-    <nav class="rail-card" id="mainNav" aria-label="Main">
-      <button type="button" class="nav-btn active" data-view="home"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="nav-label">Today</span><span class="nav-badge" id="navHomeBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span class="nav-label">Missions</span><span class="nav-badge" id="navWorkBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="investigate"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span class="nav-label">Investigate</span><span class="nav-badge" id="navMarketsBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="economy"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16" cy="13.5" r="1.3"/></svg><span class="nav-label">Wallet</span><span class="nav-badge" id="navEconBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="profile"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 16.8 6.1 20l1.3-6.5L2.5 8.9l6.6-.8z"/></svg><span class="nav-label">Profile</span><span class="nav-badge" id="navProfileBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="wardrobe"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a2 2 0 0 1 2 2c0 1.5-2 2-2 3.5M12 9.5 3 17h18z"/></svg><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
-      <button type="button" class="nav-btn" data-view="settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-label">Settings</span></button>
-      <div class="rail-sep"></div>
-      <button type="button" class="nav-btn kill-btn" id="killBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="nav-label" id="killBtnLabel">Stop everything</span></button>
-    </nav>
-
     <div class="rail-footer">
       <div class="tagline">Designed to work. Built for shared intelligence.</div>
       <div class="rail-brand">
@@ -612,6 +855,67 @@ export function renderAgentDashboardHtml(): string {
       <div class="topbar-status" id="topbarPills"><span class="pill">Syncing…</span></div>
       <button type="button" class="btn secondary sm" id="askNamiBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Ask NAMI</button>
     </div>
+
+    <!-- TACTICAL GOALS (Playbook & Practice Tracker) -->
+    <section class="view" id="view-goals" aria-labelledby="goalsTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow">Tactical Objective // Practice &amp; Sandbox Playbook</div>
+          <h1 class="view-title" id="goalsTitle">Mission Objectives</h1>
+          <p class="view-sub">Set a bankroll, daily target pace, and hard loss guardrail. NAMI ranks liquid PredictAsiaX markets and runs Tereno verification before any setup.</p>
+        </div>
+        <span class="pill info" id="goalStatusPill">GOAL IDLE</span>
+      </div>
+
+      <div class="card" style="border-left:3px solid var(--cyan);background:rgba(0,240,255,0.06);">
+        <div class="mono" style="font-size:11.5px;color:var(--text-2);" id="goalGuardrailText">
+          Practice &amp; sandbox research goal only — prediction markets carry risk of total loss, daily returns are never guaranteed, and NAMI never submits live real-money orders without your explicit approval.
+        </div>
+      </div>
+
+      <div class="row">
+        <section class="card grow-1">
+          <div class="card-head"><h2 class="card-title">Configure Objective</h2><span class="card-sub mono">PredictAsiaX Primary</span></div>
+          <div class="goal-presets">
+            <button type="button" class="chip" data-goal-preset="10,2,5">$10 · +2%/DAY</button>
+            <button type="button" class="chip" data-goal-preset="50,1.5,5">$50 · +1.5%/DAY</button>
+            <button type="button" class="chip" data-goal-preset="100,1,4">$100 · +1%/DAY</button>
+          </div>
+          <form id="goalForm">
+            <div class="form-grid-2">
+              <div class="field"><label for="goalBankroll">Practice Bankroll (USD)</label><input type="number" id="goalBankroll" min="1" max="100000" step="1" value="10" /></div>
+              <div class="field"><label for="goalDailyPct">Daily Target (%)</label><input type="number" id="goalDailyPct" min="0.1" max="25" step="0.1" value="2" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field"><label for="goalStopPct">Hard Daily Loss Stop (%)</label><input type="number" id="goalStopPct" min="0.5" max="50" step="0.5" value="5" /></div>
+              <div class="field"><label for="goalVenue">Target Venue</label><select id="goalVenue"><option value="predictasiax">PredictAsiaX (Asia Focus)</option><option value="all">All Enabled Venues</option></select></div>
+            </div>
+            <div class="action-row">
+              <button type="submit" class="btn accent">Lock Tactical Goal</button>
+              <button type="button" class="btn secondary" id="goalOpenPaxBtn">Open PredictAsiaX Terminal →</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card grow-1">
+          <div class="card-head"><h2 class="card-title">Live Telemetry &amp; Risk Math</h2><span class="pill" id="goalPctPill">0%</span></div>
+          <div class="grid-3">
+            <div><div class="eyebrow">Daily Target</div><div class="stat-val t-gain" id="goalTargetUsd">+$0.20</div></div>
+            <div><div class="eyebrow">Hard Stop</div><div class="stat-val t-risk" id="goalStopUsd">-$0.50</div></div>
+            <div><div class="eyebrow">Max / Setup</div><div class="stat-val t-info" id="goalMaxPosUsd">$1.00</div></div>
+          </div>
+          <div class="goal-bar-wrap"><div class="goal-bar-fill" id="goalBarFill"></div></div>
+          <div class="row mono" style="justify-content:space-between;font-size:12px;">
+            <span class="mono t-dim">Practice P&amp;L: <strong id="goalPnlVal" style="color:var(--bone);">$0.00</strong></span>
+            <span class="mono t-dim">Mode: PRACTICE / SANDBOX</span>
+          </div>
+          <div style="margin-top:14px;">
+            <div class="eyebrow" style="margin-bottom:6px;">Top PredictAsiaX Asia Setups (Audit via Tereno First)</div>
+            <div id="goalCandidates"><div class="empty">Switch to Markets or click Refresh to scan live PredictAsiaX markets.</div></div>
+          </div>
+        </section>
+      </div>
+    </section>
 
     <!-- TODAY -->
     <section class="view active" id="view-home" aria-labelledby="heroHeadline">
@@ -1248,6 +1552,35 @@ export function renderAgentDashboardHtml(): string {
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- BOTTOM-CENTER RPG DIALOGUE BOX -->
+<section class="rpg-dock" id="rpgDialogueDock" aria-label="NAMI RPG Dialogue Box">
+  <div class="rpg-head">
+    <div class="rpg-speaker">
+      <span class="rpg-nameplate">NAMI // ナミ</span>
+      <span class="rpg-tag" id="rpgMoodTag">ONLINE · PREDICTASIAX</span>
+      <span class="rpg-context" id="rpgContextTag">No market selected</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button type="button" class="btn secondary sm" id="rpgExpandBtn">Expand</button>
+    </div>
+  </div>
+  <div class="rpg-text" id="rpgDialogueText" role="status" aria-live="polite">Ready on PredictAsiaX. Pick an Asia market or tell me a practice goal (e.g. "$10, target +2%/day") — I will audit rules on Tereno before any move.</div>
+  <div class="rpg-row">
+    <div class="rpg-actions">
+      <button type="button" class="rpg-choice" data-rpg-act="audit"><b>[1]</b>Audit Market</button>
+      <button type="button" class="rpg-choice pax-only" data-rpg-act="quote"><b>[2]</b>$1 PAX Quote</button>
+      <button type="button" class="rpg-choice pax-only" data-rpg-act="asia"><b>[3]</b>Asia Filter</button>
+      <button type="button" class="rpg-choice" data-rpg-act="goals"><b>[4]</b>Goal Playbook</button>
+      <button type="button" class="rpg-choice" data-rpg-act="log"><b>[5]</b>Full Log</button>
+    </div>
+    <form class="rpg-form" id="rpgForm" autocomplete="off">
+      <input id="rpgInput" type="text" maxlength="2000" placeholder='Talk to NAMI or type "$10, +2%/day"…' />
+      <button type="submit" class="btn accent sm">Send</button>
+    </form>
+  </div>
+</section>
+
 <div class="scrim" id="chatScrim"></div>
 <aside class="chat-drawer" id="chatDrawer" aria-label="Ask NAMI" aria-hidden="true">
   <div class="chat-header">
@@ -1286,6 +1619,7 @@ let currentState = null;
 let currentNetwork = null;
 let currentInvMarket = 'base';
 let invMarketPicked = false;
+let userPickedView = false;
 let feedFilter = 'all';
 let lastDeepPayload = null;
 
@@ -1556,18 +1890,154 @@ document.getElementById('shopGrid').addEventListener('click', onWearClick);
 
 document.getElementById('namiXp').addEventListener('click', (e) => { e.stopPropagation(); switchView('profile'); });
 
-function switchView(viewId) {
+function switchView(viewId, isUser) {
   if (viewId === 'chat') { openChat(); return; }
+  if (isUser) userPickedView = true;
   const id = VIEW_ALIAS[viewId] || viewId;
   document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === id));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
   if (id === 'work') loadNetworkAndWork();
   if (id === 'investigate') onMarketsOpen();
+  if (id === 'goals') { loadMarkets(); renderGoals(currentState && currentState.goal, currentState && currentState.goalProgress); }
   if (id === 'economy') loadReport();
   if (id === 'wardrobe' && lastWardrobe) renderWardrobe(lastWardrobe);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view, true)));
+document.getElementById('hudGoalBtn')?.addEventListener('click', () => switchView('goals', true));
+
+function updateRpgDialogue(text, tag) {
+  const txtEl = document.getElementById('rpgDialogueText');
+  const tagEl = document.getElementById('rpgMoodTag');
+  if (txtEl && text) txtEl.textContent = String(text);
+  if (tagEl && tag) tagEl.textContent = String(tag);
+}
+function syncRpgContext() {
+  const ctxEl = document.getElementById('rpgContextTag');
+  if (!ctxEl) return;
+  if (term && term.sel) {
+    ctxEl.textContent = String(term.sel.venue || '').toUpperCase() + ' · ' + String(term.sel.title || '').slice(0, 62) + ' (' + fmtPrice(term.sel) + ')';
+  } else {
+    ctxEl.textContent = 'PredictAsiaX Primary · Ready';
+  }
+}
+function renderGoals(goal, progress) {
+  const g = goal || { active: false, bankrollUsd: 10, dailyTargetPct: 2, maxDailyLossPct: 5, venue: 'predictasiax' };
+  const p = progress || {
+    dailyTargetUsd: Number(((g.bankrollUsd * g.dailyTargetPct) / 100).toFixed(2)),
+    maxDailyLossUsd: Number(((g.bankrollUsd * g.maxDailyLossPct) / 100).toFixed(2)),
+    suggestedMaxPositionUsd: g.bankrollUsd <= 10 ? 1 : Math.min(25, Number((g.bankrollUsd * 0.2).toFixed(2))),
+    currentPnlUsd: 0,
+    progressPct: 0,
+    stopTriggered: false,
+  };
+  const pill = document.getElementById('hudGoalBtn');
+  if (pill) pill.textContent = (g.active ? 'GOAL: ' : 'SET GOAL: ') + '$' + g.bankrollUsd + ' · +' + g.dailyTargetPct + '%/D';
+  const statusPill = document.getElementById('goalStatusPill');
+  if (statusPill) {
+    statusPill.textContent = p.stopTriggered ? 'STOP TRIGGERED' : (g.active ? 'ACTIVE · PRACTICE' : 'READY TO LOCK');
+    statusPill.className = 'pill ' + (p.stopTriggered ? 'bad' : (g.active ? 'ok' : 'info'));
+  }
+  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setText('goalTargetUsd', '+$' + Number(p.dailyTargetUsd || 0).toFixed(2));
+  setText('goalStopUsd', '-$' + Number(p.maxDailyLossUsd || 0).toFixed(2));
+  setText('goalMaxPosUsd', '$' + Number(p.suggestedMaxPositionUsd || 1).toFixed(2));
+  setText('goalPctPill', String(p.progressPct || 0) + '%');
+  setText('goalPnlVal', (p.currentPnlUsd >= 0 ? '+$' : '-$') + Math.abs(Number(p.currentPnlUsd || 0)).toFixed(2));
+  const fill = document.getElementById('goalBarFill');
+  if (fill) fill.style.width = Math.max(0, Math.min(100, Number(p.progressPct || 0))) + '%';
+  const candEl = document.getElementById('goalCandidates');
+  if (candEl && term && Array.isArray(term.rows) && term.rows.length) {
+    const paxRows = term.rows.filter(r => r.venue === 'predictasiax');
+    const asiaRows = paxRows.filter(r => r.isAsiaFocused);
+    const pool = asiaRows.length ? asiaRows : paxRows;
+    const top = pool.sort((a, b) => (b.volume24hUsd || 0) - (a.volume24hUsd || 0)).slice(0, 4);
+    candEl.innerHTML = top.length
+      ? top.map(r => '<div class="goal-cand"><div style="min-width:0;"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;">' + esc(r.title) + '</div><div class="mono t-dim" style="font-size:11px;">YES ' + fmtPrice(r) + ' · VOL ' + fmtUsdShort(r.volume24hUsd) + ' · PREDICTASIAX</div></div><button type="button" class="btn secondary sm" data-goal-pick="' + esc(rowKey(r)) + '">Load</button></div>').join('')
+      : '<div class="empty">Open Markets tab to sync live PredictAsiaX Asia markets.</div>';
+  }
+}
+async function saveGoalPayload(payload) {
+  const res = await fetch('/api/goals', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await res.json();
+  if (res.ok && data.ok) {
+    renderGoals(data.goal, data.progress);
+    const msg = 'Goal locked (Practice/Sandbox): $' + data.goal.bankrollUsd + ' bankroll, +' + data.goal.dailyTargetPct + '%/day (+$' + Number(data.progress.dailyTargetUsd).toFixed(2) + '/day), hard stop -$' + Number(data.progress.maxDailyLossUsd).toFixed(2) + ', max $' + Number(data.progress.suggestedMaxPositionUsd).toFixed(2) + '/setup. Note: returns are never guaranteed — audit a PredictAsiaX market on Tereno first!';
+    updateRpgDialogue(msg, 'GOAL LOCKED · PRACTICE');
+    toast('Tactical goal saved');
+    refreshState();
+  }
+}
+document.querySelectorAll('[data-goal-preset]').forEach(btn => btn.addEventListener('click', () => {
+  const [b, d, s] = String(btn.getAttribute('data-goal-preset') || '10,2,5').split(',').map(Number);
+  document.getElementById('goalBankroll').value = String(b);
+  document.getElementById('goalDailyPct').value = String(d);
+  document.getElementById('goalStopPct').value = String(s);
+  saveGoalPayload({ active: true, bankrollUsd: b, dailyTargetPct: d, maxDailyLossPct: s, venue: 'predictasiax', asiaFocus: true });
+}));
+document.getElementById('goalForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  saveGoalPayload({
+    active: true,
+    bankrollUsd: Number(document.getElementById('goalBankroll').value || 10),
+    dailyTargetPct: Number(document.getElementById('goalDailyPct').value || 2),
+    maxDailyLossPct: Number(document.getElementById('goalStopPct').value || 5),
+    venue: document.getElementById('goalVenue').value || 'predictasiax',
+    asiaFocus: true,
+  });
+});
+document.getElementById('goalOpenPaxBtn')?.addEventListener('click', () => switchView('investigate', true));
+document.getElementById('goalCandidates')?.addEventListener('click', (e) => {
+  const btn = e.target instanceof Element ? e.target.closest('[data-goal-pick]') : null;
+  if (!btn) return;
+  const row = (term.rows || []).find(r => rowKey(r) === btn.getAttribute('data-goal-pick'));
+  switchView('investigate', true);
+  if (row) setTimeout(() => selectMarket(row), 80);
+});
+document.getElementById('rpgExpandBtn')?.addEventListener('click', () => {
+  const dock = document.getElementById('rpgDialogueDock');
+  const btn = document.getElementById('rpgExpandBtn');
+  if (!dock) return;
+  const exp = dock.classList.toggle('expanded');
+  if (btn) btn.textContent = exp ? 'Compact' : 'Expand';
+});
+document.querySelectorAll('[data-rpg-act]').forEach(btn => btn.addEventListener('click', () => {
+  const act = btn.getAttribute('data-rpg-act');
+  if (act === 'audit') {
+    if (!document.getElementById('view-investigate')?.classList.contains('active')) switchView('investigate', true);
+    sendChat('Why is this selected market priced here and what are the resolution risks?');
+  } else if (act === 'quote') {
+    if (!document.getElementById('view-investigate')?.classList.contains('active')) switchView('investigate', true);
+    document.getElementById('paxSimQuoteBtn')?.click();
+    updateRpgDialogue('Previewing $1 virtual PredictAsiaX quote via Tereno (exact BigInt tick-grid + PAF fee estimate)…', 'QUOTE · TERENO');
+  } else if (act === 'asia') {
+    if (!document.getElementById('view-investigate')?.classList.contains('active')) switchView('investigate', true);
+    document.getElementById('paxAsiaToggle')?.click();
+  } else if (act === 'goals') {
+    switchView('goals', true);
+  } else if (act === 'log') {
+    openChat();
+  }
+}));
+document.getElementById('rpgForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('rpgInput');
+  const txt = (inp && inp.value || '').trim();
+  if (!txt) return;
+  inp.value = '';
+  const goalMatch = txt.match(/(?:\\$|usd|d[oó]lar(?:es)?)\\s*([0-9]+(?:\\.[0-9]+)?)|([0-9]+(?:\\.[0-9]+)?)\\s*(?:usd|d[oó]lar(?:es)?)/i);
+  const pctMatch = txt.match(/([0-9]+(?:\\.[0-9]+)?)\\s*%/);
+  if (goalMatch && pctMatch) {
+    const bankroll = Number(goalMatch[1] || goalMatch[2] || 10);
+    const pct = Number(pctMatch[1] || 2);
+    document.getElementById('goalBankroll').value = String(bankroll);
+    document.getElementById('goalDailyPct').value = String(pct);
+    saveGoalPayload({ active: true, bankrollUsd: bankroll, dailyTargetPct: pct, maxDailyLossPct: 5, venue: 'predictasiax', asiaFocus: true });
+    return;
+  }
+  updateRpgDialogue('Thinking about: "' + txt.slice(0, 90) + '"…', 'PROCESSING · TERENO');
+  sendChat(txt);
+});
 
 function openChat() {
   document.getElementById('chatDrawer').classList.add('open');
@@ -1590,6 +2060,10 @@ function setActivity(act) {
   if (typeof window.__namiSetActivity === 'function') window.__namiSetActivity(act);
 }
 function namiEvent(ev) {
+  if (ev && ev.text) {
+    const tag = ev.state === 'risk_detected' ? 'RISK FLAG · TERENO' : ev.state === 'victory' ? 'COMPLETED' : 'NAMI · SPEAKING';
+    updateRpgDialogue(ev.text, tag);
+  }
   if (typeof window.__namiCompanionEvent === 'function') window.__namiCompanionEvent(ev);
 }
 
@@ -2581,6 +3055,10 @@ async function refreshState() {
   if (s.features && s.features.pax && !invMarketPicked && currentInvMarket !== 'predictasiax') {
     setInvestigateMarket('predictasiax');
   }
+  if (s.features && s.features.pax && !userPickedView && !document.getElementById('view-investigate')?.classList.contains('active')) {
+    switchView('investigate', false);
+  }
+  if (s.goal) renderGoals(s.goal, s.goalProgress);
   if (Array.isArray(s.watchlist)) term.watchlist = s.watchlist;
 }
 
@@ -2986,6 +3464,10 @@ function selectMarket(r) {
   term.paxDetail = null;
   term.side = r.kind === 'token' ? 'long' : 'yes';
   term.candles = [];
+  syncRpgContext();
+  if (r && r.venue === 'predictasiax') {
+    updateRpgDialogue('Selected PredictAsiaX market: "' + r.title + '" (observed YES ' + fmtPrice(r) + ', vol ' + fmtUsdShort(r.volume24hUsd) + '). Click [1] Audit Market to verify rules & independent evidence on Tereno, or [2] $1 PAX Quote to preview sizing.', 'PREDICTASIAX · LIVE');
+  }
   renderTermHead();
   renderTermList();
   renderTermCheck();
