@@ -539,6 +539,8 @@ export function renderAgentDashboardHtml(): string {
     --action: #FF4F00;
     --cyan: #00F0FF;
     --cyan-bg: rgba(0, 240, 255, 0.10);
+    --no: #FF2E88;
+    --no-bg: rgba(255, 46, 136, 0.12);
     --gain: #19C38A;
     --gain-bg: rgba(25, 195, 138, 0.12);
     --risk: #FF3355;
@@ -668,8 +670,91 @@ export function renderAgentDashboardHtml(): string {
   .trow.active { background: rgba(255, 79, 0, 0.12) !important; border-left: 3px solid var(--action); }
   .trow:hover { background: rgba(0, 240, 255, 0.06); }
   .term-price { color: var(--cyan) !important; text-shadow: 0 0 12px rgba(0, 240, 255, 0.35); }
-  .side-seg button[data-side="yes"].active, .side-seg button[data-side="long"].active { background: var(--gain); color: #07070A; }
-  .side-seg button[data-side="no"].active { background: var(--risk); color: #07070A; }
+  .side-seg button[data-side="yes"].active, .side-seg button[data-side="long"].active {
+    background: rgba(0, 240, 255, 0.16); border: 1px solid var(--cyan); color: var(--cyan);
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.28), inset 0 0 14px rgba(0, 240, 255, 0.14);
+  }
+  .side-seg button[data-side="no"].active {
+    background: var(--no-bg); border: 1px solid var(--no); color: var(--no);
+    box-shadow: 0 0 18px rgba(255, 46, 136, 0.28), inset 0 0 14px rgba(255, 46, 136, 0.14);
+  }
+
+  /* Oracle Run P0: Tug-of-War, Buffs/Debuffs, Hold-to-Seal, Timeline & Streamer Mode */
+  .tug-bar {
+    position: relative; height: 26px; display: flex; border: 1px solid var(--line-2); overflow: hidden;
+    background: #08080D; font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+  }
+  .tug-bar.lg { height: 42px; font-size: 15px; margin: 10px 16px 0; border-color: rgba(0, 240, 255, 0.32); }
+  .tug-yes-fill {
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.14), rgba(0, 240, 255, 0.45));
+    height: 100%; transition: width .45s ease;
+  }
+  .tug-no-fill {
+    flex: 1; background: linear-gradient(90deg, rgba(255, 46, 136, 0.45), rgba(255, 46, 136, 0.14));
+    height: 100%;
+  }
+  .tug-labels {
+    position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px; pointer-events: none;
+  }
+  .tug-bar.lg .tug-labels { padding: 0 14px; }
+  .tug-yes-lbl { color: #C8FCFF; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+  .tug-no-lbl { color: #FFD2E7; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+  .tug-spark {
+    position: absolute; top: -2px; bottom: -2px; width: 3px; z-index: 2; background: #FFFFFF;
+    box-shadow: 0 0 10px #FFFFFF, 0 0 18px var(--action); transition: left .45s ease; pointer-events: none;
+  }
+  .buff-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; }
+  .buff-chip {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 4px 8px; border: 1px solid var(--line-2); background: #0C0C14;
+  }
+  .buff-chip.allow { border-color: rgba(25, 195, 138, 0.65); color: var(--gain); background: rgba(25, 195, 138, 0.08); }
+  .buff-chip.warn { border-color: rgba(255, 184, 0, 0.65); color: var(--money); background: rgba(255, 184, 0, 0.08); }
+  .buff-chip.block { border-color: rgba(255, 51, 85, 0.7); color: var(--risk); background: rgba(255, 51, 85, 0.12); }
+  .buff-chip.info { border-color: rgba(0, 240, 255, 0.55); color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
+
+  .hold-seal-btn {
+    position: relative; width: 100%; min-height: 48px; overflow: hidden; user-select: none;
+    background: var(--action); border: 1px solid var(--action); color: #07070A;
+    font-family: var(--mono); font-size: 12.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+    cursor: pointer; box-shadow: 0 0 18px rgba(255, 79, 0, 0.42); transition: filter .15s;
+  }
+  .hold-seal-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  .hold-seal-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: rgba(255, 255, 255, 0.38); pointer-events: none;
+  }
+  .hold-seal-btn.sealed { background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 22px rgba(0, 240, 255, 0.5); }
+  .hold-seal-btn span { position: relative; z-index: 1; }
+
+  .order-tl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 4px; }
+  .order-tl-step {
+    padding: 6px 3px; text-align: center; border: 1px solid var(--line-2); background: #0A0A10;
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted);
+  }
+  .order-tl-step.done { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
+  .order-tl-step.now { border-color: var(--action); background: var(--action); color: #07070A; }
+
+  /* Streamer Mode (Kick & X Live) */
+  .hud-stream-btn {
+    min-height: 30px; padding: 0 10px; border: 1px solid var(--line-2); background: #0E0E15; white-space: nowrap;
+    color: var(--muted); font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  #view-investigate[data-play-mode="gameplay"][data-stage="4"] .ticket { padding: 12px 14px; gap: 8px; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="4"] .ticket .checklist { gap: 4px; font-size: 12px; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="4"] .term-ticket .acct { padding: 10px 14px; }
+  .hud-stream-btn:hover { border-color: var(--no); color: var(--no); }
+  body.streamer-mode .hud-stream-btn { border-color: var(--no); background: var(--no-bg); color: var(--no); box-shadow: 0 0 12px rgba(255, 46, 136, 0.3); }
+  body.streamer-mode #acctCash,
+  body.streamer-mode #acctEq,
+  body.streamer-mode #acctPnl,
+  body.streamer-mode #acctPill,
+  body.streamer-mode .nw-xp-num { filter: blur(6px); user-select: none; }
+  body.streamer-mode .rpg-text { font-size: 16.5px; line-height: 1.5; max-height: 82px; color: #FFFFFF; }
+  .stream-live-pill { display: none; font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; padding: 2px 7px; background: var(--no); color: #07070A; }
+  body.streamer-mode .stream-live-pill { display: inline-block; }
 
   /* NAMI Character Portrait Frame (NAMI Zero vertical katakana + neon accents) */
   .nami-window {
@@ -888,6 +973,7 @@ export function renderAgentDashboardHtml(): string {
   </nav>
   <div class="hud-right">
     <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open Tactical Goals">GOAL: $10 · +2%/D</button>
+    <button type="button" class="hud-stream-btn" id="streamerModeBtn" title="Hide balances & enlarge RPG captions for Kick/X streams">STREAMER MODE</button>
     <div class="hud-sys-wrap" id="hudSysWrap">
       <button type="button" class="btn secondary sm" id="hudSysBtn" aria-expanded="false">System ▾</button>
       <div class="hud-sys-menu" id="hudSysMenu" role="menu">
@@ -1257,12 +1343,17 @@ export function renderAgentDashboardHtml(): string {
 
         <div class="gp-radar-bar">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="chip active" id="gpFilterAllPax">PredictAsiaX Live</button>
+            <button type="button" class="chip active" id="gpFilterAllPax">All PredictAsiaX</button>
+            <button type="button" class="chip" id="gpFilterKorea">Korea</button>
+            <button type="button" class="chip" id="gpFilterJapan">Japan</button>
+            <button type="button" class="chip" id="gpFilterChina">China</button>
+            <button type="button" class="chip" id="gpFilterSea">SEA / India</button>
+            <button type="button" class="chip" id="gpFilterEsports">Esports</button>
             <button type="button" class="chip" id="gpFilterAsia">Asia Focus</button>
             <button type="button" class="chip" id="gpFilterWatch">Watchlist ★</button>
             <button type="button" class="chip" id="gpFilterOther">Other Venues</button>
           </div>
-          <input type="search" id="gpSearch" aria-label="Filter radar targets" placeholder="Scan targets…" style="height:30px;min-height:30px;width:220px;padding:0 10px;font-family:var(--mono);font-size:11.5px;background:#08080D;border:1px solid var(--line-2);color:var(--bone);" />
+          <input type="search" id="gpSearch" aria-label="Filter radar targets" placeholder="Scan targets…" style="height:30px;min-height:30px;width:200px;padding:0 10px;font-family:var(--mono);font-size:11.5px;background:#08080D;border:1px solid var(--line-2);color:var(--bone);" />
         </div>
 
         <div class="gp-radar-grid" id="gpRadarGrid">
@@ -1288,6 +1379,7 @@ export function renderAgentDashboardHtml(): string {
             <div class="term-stat"><div class="label t-dim">Volume 24h</div><div class="v" id="termVol">—</div></div>
             <div class="term-stat"><div class="label t-dim">Liquidity</div><div class="v" id="termLiq">—</div></div>
           </div>
+          <div class="tug-bar lg" id="gpTugBar" style="display:none;"><div class="tug-yes-fill" id="gpTugYesFill" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-spark" id="gpTugSpark" style="left:50%"></div><div class="tug-labels"><span class="tug-yes-lbl" id="gpTugYes">YES 50¢</span><span class="tug-no-lbl" id="gpTugNo">NO 50¢</span></div></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px 0;position:relative;z-index:1;">
             <div style="display:flex;align-items:center;gap:8px;">
               <button type="button" class="btn secondary sm gp-only" id="gpBackRadarBtn">← Radar</button>
@@ -1340,16 +1432,18 @@ export function renderAgentDashboardHtml(): string {
         </section>
 
         <aside class="tpanel term-ticket" id="termTicketPanel" aria-label="Order ticket">
-          <div class="tpanel-head"><span class="eyebrow">Order</span><span class="pill ok" style="padding:4px 10px;">Practice</span></div>
+          <div class="tpanel-head"><span class="eyebrow" style="color:var(--action);">Commit Your Move</span><span class="pill ok" style="padding:4px 10px;">Practice · 18+</span></div>
           <div class="ticket">
             <div class="side-seg" role="group" aria-label="Side" id="sideSeg"></div>
-            <label class="label" for="orderSize">Amount (USD)</label>
+            <label class="label" for="orderSize">Stake (USD)</label>
             <div class="amount"><input type="text" inputmode="decimal" id="orderSize" value="1" /><span class="card-sub">USD</span></div>
             <div class="quick" id="quickSizes"><button type="button" data-size="1">$1</button><button type="button" data-size="5">$5</button><button type="button" data-size="10">$10</button><button type="button" data-size="25">$25</button><button type="button" data-size="max">Max</button></div>
             <div id="orderCalc"></div>
+            <div class="buff-row" id="ticketBuffs"></div>
             <div class="checklist" id="ticketChecks"></div>
-            <button type="button" class="btn accent lg glow" id="orderBtn">Place practice order</button>
-            <div class="card-sub" style="line-height:1.5;">NAMI asks you in her window before any order fills. Real orders need a separate trade wallet and are not live yet.</div>
+            <button type="button" class="hold-seal-btn gp-only" id="holdSealBtn"><div class="hold-seal-fill" id="holdSealFill"></div><span id="holdSealLabel">HOLD TO SEAL · $1 YES</span></button>
+            <button type="button" class="btn accent lg glow pro-only" id="orderBtn">Place practice order</button>
+            <div class="card-sub" style="line-height:1.5;">Practice / sandbox only — not financial advice. Holding seals your explicit intent; NAMI still confirms in her window.</div>
           </div>
           <div class="acct">
             <div><div class="label t-dim">Cash</div><div class="v" id="acctCash">—</div></div>
@@ -1358,14 +1452,25 @@ export function renderAgentDashboardHtml(): string {
           </div>
         </aside>
 
-        <!-- STAGE 04 COMPANION PANEL: Mission Telemetry & PAX Sandbox Quote/Receipt -->
+        <!-- STAGE 04 COMPANION PANEL: Mission Telemetry, Order Timeline & PAX Sandbox Quote/Receipt -->
         <section class="tpanel" id="gpReceiptPanel" style="padding:16px;flex-direction:column;gap:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div>
-              <div class="eyebrow">STAGE 04 // TACTICAL EXECUTION &amp; RECEIPT</div>
+              <div class="eyebrow">STAGE 04 // EXECUTION TIMELINE &amp; RECEIPT</div>
               <div style="font-size:17px;font-weight:800;margin-top:2px;" id="gpExecTargetTitle">—</div>
             </div>
             <span class="pill info">SIMULATED / PRACTICE</span>
+          </div>
+          <div>
+            <div class="mono" style="font-size:10px;color:var(--cyan);letter-spacing:0.1em;margin-bottom:4px;">HONEST ORDER STATE TIMELINE (PAX / PRACTICE)</div>
+            <div class="order-tl" id="gpOrderTimeline">
+              <div class="order-tl-step" data-tl="sealed">SEALED</div>
+              <div class="order-tl-step" data-tl="sent">SENT</div>
+              <div class="order-tl-step" data-tl="open">OPEN</div>
+              <div class="order-tl-step" data-tl="partial">PARTIAL</div>
+              <div class="order-tl-step" data-tl="filled">FILLED</div>
+              <div class="order-tl-step" data-tl="resolved">RESOLVED</div>
+            </div>
           </div>
           <div class="card" style="padding:12px;border-left:3px solid var(--cyan);background:rgba(0,240,255,0.05);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
@@ -1375,12 +1480,13 @@ export function renderAgentDashboardHtml(): string {
             <div class="mono" style="font-size:12px;color:var(--muted);" id="gpExecGoalAdvice">Suggested max setup size: $1.00 · Hard daily loss stop: -$0.50 · Returns are never guaranteed.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn accent sm" id="gpRunPaxQuoteBtn">⚡ Preview $1 PAX Sandbox Quote (Tereno)</button>
-            <button type="button" class="btn secondary sm" id="gpConnectPaxBtn">Connect PAX (Device)</button>
+            <button type="button" class="btn accent sm" id="gpRunPaxQuoteBtn">⚡ Preview $1 PAX Sandbox Quote</button>
+            <button type="button" class="btn secondary sm" id="gpShareClipBtn">⤴ Share X / Kick Card</button>
+            <button type="button" class="btn secondary sm" id="gpConnectPaxBtn">Connect PAX</button>
             <button type="button" class="btn secondary sm" id="gpBackIntelBtn">← Intel</button>
             <button type="button" class="btn secondary sm" id="gpNextMissionBtn">New Target ▸</button>
           </div>
-          <pre id="gpQuoteReceiptBox" style="margin:0;padding:12px;background:#07070B;border:1px solid rgba(0,240,255,0.3);color:#E7E4DC;font-family:var(--mono);font-size:11px;overflow:auto;max-height:240px;white-space:pre-wrap;">Click "Preview $1 PAX Sandbox Quote" to run a deterministic Tereno dry-run quote (tick-grid + PAF fee preview), or lock a Practice Order on the left.</pre>
+          <pre id="gpQuoteReceiptBox" style="margin:0;padding:12px;background:#07070B;border:1px solid rgba(0,240,255,0.3);color:#E7E4DC;font-family:var(--mono);font-size:11px;overflow:auto;max-height:210px;white-space:pre-wrap;">Hold "HOLD TO SEAL" on the left to seal your intent, or click "Preview $1 PAX Sandbox Quote" for a deterministic Tereno dry-run quote.</pre>
         </section>
       </div>
 
@@ -1400,7 +1506,8 @@ export function renderAgentDashboardHtml(): string {
         </div>
         <div class="gp-intel-grid">
           <div class="card">
-            <div class="card-head"><h2 class="card-title">Tereno Verification Dossier</h2><span class="pill info" id="gpIntelVerdictPill">READY</span></div>
+            <div class="card-head"><h2 class="card-title">Tereno Oracle Buffs &amp; Dossier</h2><span class="pill info" id="gpIntelVerdictPill">READY</span></div>
+            <div class="buff-row" id="gpIntelBuffs"></div>
             <div id="gpIntelBody" style="font-size:13px;line-height:1.55;color:var(--muted);">Click <strong>Run / Refresh Scan</strong> to verify oracle dispute risk and independent evidence on Tereno before sizing any position.</div>
           </div>
           <div class="card">
@@ -1797,10 +1904,12 @@ export function renderAgentDashboardHtml(): string {
   <div class="rpg-head">
     <div class="rpg-speaker">
       <span class="rpg-nameplate">NAMI // ナミ</span>
+      <span class="stream-live-pill">STREAMER ON</span>
       <span class="rpg-tag" id="rpgMoodTag">ONLINE · PREDICTASIAX</span>
       <span class="rpg-context" id="rpgContextTag">No market selected</span>
     </div>
-    <div style="display:flex;gap:6px;align-items:center;">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="mono" style="font-size:9.5px;color:var(--money);letter-spacing:0.08em;">PRACTICE · NFA · 18+</span>
       <button type="button" class="btn secondary sm" id="rpgExpandBtn">Expand</button>
     </div>
   </div>
@@ -2162,6 +2271,14 @@ document.addEventListener('click', (e) => {
 // ---- 4-Stage Gameplay Campaign Controller ----
 const gameplay = { mode: 'gameplay', stage: 1, filter: 'pax' };
 
+const REGION_KEYWORDS = {
+  korea: /\b(korea|korean|seoul|samsung|kospi|won|yoon|lee jae)\b/i,
+  japan: /\b(japan|japanese|tokyo|boj|yen|nikkei|takaichi|ishiba)\b/i,
+  china: /\b(china|chinese|beijing|taiwan|tsmc|hong kong|yuan|rmb|ccp|xi|deepseek|qwen)\b/i,
+  sea: /\b(singapore|vietnam|indonesia|thailand|malaysia|philippines|india|mumbai|delhi|modi|rupee)\b/i,
+  esports: /\b(esports|pgl|major|dota|valorant|lol|league of legends|cs2|counter-strike|vitality|t1|faze|msi|worlds)\b/i,
+};
+
 function renderGpRadar() {
   const grid = document.getElementById('gpRadarGrid');
   if (!grid) return;
@@ -2171,25 +2288,33 @@ function renderGpRadar() {
     if (gameplay.filter === 'asia') return r.venue === 'predictasiax' && r.isAsiaFocused;
     if (gameplay.filter === 'watch') return watchIds.has(rowKey(r));
     if (gameplay.filter === 'pax') return r.venue === 'predictasiax';
+    if (REGION_KEYWORDS[gameplay.filter]) {
+      return r.venue === 'predictasiax' && REGION_KEYWORDS[gameplay.filter].test(r.title + ' ' + (r.category || ''));
+    }
     return true;
   });
   if (q) rows = rows.filter(r => (r.title + ' ' + (r.category || '') + ' ' + r.id).toLowerCase().includes(q));
   if (!rows.length && gameplay.filter === 'pax' && (term.rows || []).length) rows = term.rows;
   const top = rows.slice(0, 6);
   if (!top.length) {
-    grid.innerHTML = '<div class="empty">No live targets match this filter yet. Try PredictAsiaX Live or clear search.</div>';
+    grid.innerHTML = '<div class="empty">No live targets match this region filter yet. Try All PredictAsiaX or clear search.</div>';
     return;
   }
   grid.innerHTML = top.map(r => {
     const k = rowKey(r);
     const active = term.sel && rowKey(term.sel) === k;
     const tag = r.venue === 'predictasiax' ? (r.isAsiaFocused ? 'ASIA · PREDICTASIAX' : 'PREDICTASIAX · LIVE') : String(r.venue).toUpperCase();
+    const pct = r.kind === 'prediction' ? Math.max(4, Math.min(96, Math.round(r.price * 100))) : 50;
+    const tugHtml = r.kind === 'prediction'
+      ? '<div class="tug-bar" style="height:20px;font-size:10px;"><div class="tug-yes-fill" style="width:' + pct + '%"></div><div class="tug-no-fill"></div><div class="tug-spark" style="left:' + pct + '%"></div><div class="tug-labels"><span class="tug-yes-lbl">YES ' + fmtPrice(r) + '</span><span class="tug-no-lbl">NO ' + fmtPrice(r, 1 - r.price) + '</span></div></div>'
+      : '';
     return '<div class="gp-target-card' + (active ? ' selected' : '') + '" data-gp-engage="' + esc(k) + '" role="button" tabindex="0">'
       + '<div><div class="gp-tc-head"><span class="gp-tc-tag">' + esc(tag) + '</span><span class="mono t-dim" style="font-size:10px;">' + (r.endDate ? esc(String(r.endDate).slice(0, 10)) : 'OPEN') + '</span></div>'
       + '<div class="gp-tc-title" style="margin-top:6px;">' + esc(r.title) + '</div></div>'
+      + tugHtml
       + '<div><div class="gp-tc-mid"><div class="gp-tc-prob">' + fmtPrice(r) + '</div>'
       + '<div class="gp-tc-stats"><div>VOL ' + fmtUsdShort(r.volume24hUsd) + '</div><div>LIQ ' + fmtUsdShort(r.liquidityUsd) + '</div></div></div>'
-      + '<div class="gp-tc-foot" style="margin-top:10px;"><span class="mono" style="font-size:10px;color:var(--muted);">OBSERVED YES</span><span class="btn accent sm" style="pointer-events:none;">Lock Target →</span></div></div></div>';
+      + '<div class="gp-tc-foot" style="margin-top:8px;"><span class="mono" style="font-size:10px;color:var(--muted);">OBSERVED YES</span><span class="btn accent sm" style="pointer-events:none;">Lock Target →</span></div></div></div>';
   }).join('');
 }
 
@@ -2334,20 +2459,99 @@ document.querySelectorAll('[data-gp-goal]').forEach(btn => btn.addEventListener(
 }));
 function setGpFilter(f) {
   gameplay.filter = f;
-  ['gpFilterAllPax', 'gpFilterAsia', 'gpFilterWatch', 'gpFilterOther'].forEach(id => document.getElementById(id)?.classList.remove('active'));
-  if (f === 'pax') document.getElementById('gpFilterAllPax')?.classList.add('active');
-  if (f === 'asia') document.getElementById('gpFilterAsia')?.classList.add('active');
-  if (f === 'watch') document.getElementById('gpFilterWatch')?.classList.add('active');
-  if (f === 'all') {
-    document.getElementById('gpFilterOther')?.classList.add('active');
-    if (term.venue === 'predictasiax') { term.venue = 'all'; loadMarkets(); }
-  }
+  ['gpFilterAllPax', 'gpFilterKorea', 'gpFilterJapan', 'gpFilterChina', 'gpFilterSea', 'gpFilterEsports', 'gpFilterAsia', 'gpFilterWatch', 'gpFilterOther'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+  const map = { pax: 'gpFilterAllPax', korea: 'gpFilterKorea', japan: 'gpFilterJapan', china: 'gpFilterChina', sea: 'gpFilterSea', esports: 'gpFilterEsports', asia: 'gpFilterAsia', watch: 'gpFilterWatch', all: 'gpFilterOther' };
+  document.getElementById(map[f])?.classList.add('active');
+  if (f === 'all' && term.venue === 'predictasiax') { term.venue = 'all'; loadMarkets(); }
   renderGpRadar();
 }
 document.getElementById('gpFilterAllPax')?.addEventListener('click', () => setGpFilter('pax'));
+document.getElementById('gpFilterKorea')?.addEventListener('click', () => setGpFilter('korea'));
+document.getElementById('gpFilterJapan')?.addEventListener('click', () => setGpFilter('japan'));
+document.getElementById('gpFilterChina')?.addEventListener('click', () => setGpFilter('china'));
+document.getElementById('gpFilterSea')?.addEventListener('click', () => setGpFilter('sea'));
+document.getElementById('gpFilterEsports')?.addEventListener('click', () => setGpFilter('esports'));
 document.getElementById('gpFilterAsia')?.addEventListener('click', () => setGpFilter('asia'));
 document.getElementById('gpFilterWatch')?.addEventListener('click', () => setGpFilter('watch'));
 document.getElementById('gpFilterOther')?.addEventListener('click', () => setGpFilter('all'));
+
+// Streamer Mode (Kick & X Live)
+(function wireStreamerMode() {
+  const btn = document.getElementById('streamerModeBtn');
+  if (!btn) return;
+  try {
+    if (localStorage.getItem('nami.streamer.v1') === '1') document.body.classList.add('streamer-mode');
+  } catch {}
+  btn.addEventListener('click', () => {
+    const on = document.body.classList.toggle('streamer-mode');
+    try { localStorage.setItem('nami.streamer.v1', on ? '1' : '0'); } catch {}
+    toast(on ? 'Streamer Mode ON (balances hidden, captions enlarged).' : 'Streamer Mode OFF.');
+  });
+})();
+
+// Hold-to-Seal Order Button (~850ms press & hold) + Honest Timeline
+function setOrderTimeline(activeStep) {
+  const order = ['sealed', 'sent', 'open', 'partial', 'filled', 'resolved'];
+  const idx = order.indexOf(activeStep);
+  document.querySelectorAll('#gpOrderTimeline .order-tl-step').forEach((el, i) => {
+    el.classList.remove('done', 'now');
+    if (idx >= 0) {
+      if (i < idx) el.classList.add('done');
+      else if (i === idx) el.classList.add('now');
+    }
+  });
+}
+
+(function wireHoldToSeal() {
+  const btn = document.getElementById('holdSealBtn');
+  const fill = document.getElementById('holdSealFill');
+  if (!btn || !fill) return;
+  let raf = 0;
+  let t0 = 0;
+  const DURATION = 850;
+  function cancel() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (!btn.classList.contains('sealed')) fill.style.width = '0%';
+  }
+  function triggerSeal() {
+    btn.classList.add('sealed');
+    fill.style.width = '100%';
+    setOrderTimeline('sealed');
+    setTimeout(() => setOrderTimeline('open'), 380);
+    updateRpgDialogue('Order sealed! Waiting for your explicit confirmation in NAMI\\'s window — a fill is never a win until the market resolves.', 'SEALED · AWAITING OK');
+    placeOrder();
+    setTimeout(() => { btn.classList.remove('sealed'); fill.style.width = '0%'; }, 1800);
+  }
+  function start(e) {
+    if (btn.disabled || btn.classList.contains('sealed')) return;
+    if (e && e.type === 'mousedown' && e.button !== 0) return;
+    t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / DURATION);
+      fill.style.width = (p * 100) + '%';
+      if (p >= 1) { raf = 0; triggerSeal(); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('touchstart', start, { passive: true });
+  ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => btn.addEventListener(ev, cancel));
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!btn.disabled) triggerSeal(); }
+  });
+})();
+
+document.getElementById('gpShareClipBtn')?.addEventListener('click', async () => {
+  const r = term.sel;
+  const title = r ? r.title : 'PredictAsiaX Market';
+  const side = term.side ? term.side.toUpperCase() : 'YES';
+  const txt = 'NAMI // ORACLE RUN (' + side + ' @ ' + (r ? fmtPrice(r) : '—') + ')\\n"' + title + '"\\nMarket data via PredictAsiaX · Intelligence by Tereno (Practice/Sandbox · NFA)';
+  try { await navigator.clipboard.writeText(txt); toast('Stream card copied for X / Kick!'); }
+  catch { toast('Copy failed — summary printed in dialogue.'); }
+  updateRpgDialogue('Share card ready for X / Kick (no wallet or balances included): ' + txt.replace(/\\n/g, ' · '), 'SHARE · X / KICK');
+});
 document.getElementById('gpSearch')?.addEventListener('input', () => renderGpRadar());
 document.getElementById('gpBackRadarBtn')?.addEventListener('click', () => setGameplayStage(1));
 document.getElementById('gpToggleObBtn')?.addEventListener('click', () => {
@@ -2388,7 +2592,7 @@ document.querySelector('#rpgDialogueDock .rpg-actions')?.addEventListener('click
     else if (ga === 'toggle-ob') document.getElementById('gpToggleObBtn')?.click();
     else if (ga === 'why-move') sendChat('Why is the selected PredictAsiaX market priced here and what are the resolution risks?');
     else if (ga === 'pax-quote') runGameplayPaxQuote();
-    else if (ga === 'practice-order') document.getElementById('orderBtn')?.click();
+    else if (ga === 'practice-order') { setOrderTimeline('sealed'); placeOrder(); }
     return;
   }
   const act = btn.getAttribute('data-rpg-act');
@@ -3838,6 +4042,7 @@ async function decideApproval(id, decision) {
       }
     } else if (data.approval && data.approval.kind === 'paper_order') {
       toast('Practice order filled.');
+      setOrderTimeline('filled');
       loadPaper();
     } else if (data.approval && data.approval.kind === 'quest_submit') {
       const r = data.result || {};
@@ -4087,10 +4292,48 @@ function renderTermHead() {
   document.getElementById('termChg').innerHTML = fmtChg(r);
   document.getElementById('termVol').textContent = fmtUsdShort(r.volume24hUsd);
   document.getElementById('termLiq').textContent = fmtUsdShort(r.liquidityUsd);
+  const tugBar = document.getElementById('gpTugBar');
+  if (tugBar) {
+    if (r.kind === 'prediction') {
+      const pct = Math.max(4, Math.min(96, Math.round(r.price * 100)));
+      tugBar.style.display = 'flex';
+      document.getElementById('gpTugYesFill').style.width = pct + '%';
+      document.getElementById('gpTugYes').textContent = 'YES ' + fmtPrice(r);
+      document.getElementById('gpTugNo').textContent = 'NO ' + fmtPrice(r, 1 - r.price);
+      document.getElementById('gpTugSpark').style.left = pct + '%';
+    } else {
+      tugBar.style.display = 'none';
+    }
+  }
   const link = document.getElementById('termLink');
   const safeUrl = safeHttpUrl(r.url);
   link.href = safeUrl;
   link.style.visibility = safeUrl !== '#' ? 'visible' : 'hidden';
+}
+
+function renderOracleBuffs(report) {
+  const chips = [];
+  if (report && report.overallVerdict) {
+    const ov = String(report.overallVerdict).toLowerCase();
+    if (ov === 'allow') chips.push('<span class="buff-chip allow">✓ RULES CLEAR</span>');
+    else if (ov === 'block') chips.push('<span class="buff-chip block">✕ BLOCKED: RISK</span>');
+    else chips.push('<span class="buff-chip warn">⚠ ORACLE: REVIEW</span>');
+    const txt = JSON.stringify(report).toLowerCase();
+    if (txt.includes('subjective') || txt.includes('resolution_rules')) chips.push('<span class="buff-chip warn">⚠ SUBJECTIVE / RULES CHECK</span>');
+  } else {
+    const v = currentCheck();
+    if (v === 'allow') chips.push('<span class="buff-chip allow">✓ TERENO CLEAR</span>');
+    else if (v === 'block') chips.push('<span class="buff-chip block">✕ RISK BLOCK</span>');
+    else if (v === 'review') chips.push('<span class="buff-chip warn">⚠ ORACLE CAUTION</span>');
+    else chips.push('<span class="buff-chip warn">○ UNSCANNED</span>');
+  }
+  if (term.sel && (term.sel.liquidityUsd || 0) >= 5000) chips.push('<span class="buff-chip info">◆ LIQUIDITY OK</span>');
+  else if (term.sel) chips.push('<span class="buff-chip warn">◆ THIN LIQUIDITY</span>');
+  const html = chips.join('');
+  const b1 = document.getElementById('gpIntelBuffs');
+  const b2 = document.getElementById('ticketBuffs');
+  if (b1) b1.innerHTML = html;
+  if (b2) b2.innerHTML = html;
 }
 
 async function loadHistory() {
@@ -4337,18 +4580,23 @@ function renderTicket() {
   const r = term.sel;
   const seg = document.getElementById('sideSeg');
   const btn = document.getElementById('orderBtn');
-  if (!r) { seg.innerHTML = ''; btn.disabled = true; return; }
+  const sealBtn = document.getElementById('holdSealBtn');
+  const sealLbl = document.getElementById('holdSealLabel');
+  if (!r) { seg.innerHTML = ''; btn.disabled = true; if (sealBtn) sealBtn.disabled = true; return; }
   seg.innerHTML = r.kind === 'token'
     ? '<button type="button" class="side-btn active" data-side="long">Buy ' + esc(r.symbol) + '</button><button type="button" class="side-btn" disabled title="Selling short is not available">Sell</button>'
-    : '<button type="button" class="side-btn' + (term.side === 'yes' ? ' active' : '') + '" data-side="yes">Buy YES ' + fmtPrice(r) + '</button><button type="button" class="side-btn no' + (term.side === 'no' ? ' active' : '') + '" data-side="no">Buy NO ' + fmtPrice(r, 1 - r.price) + '</button>';
+    : '<button type="button" class="side-btn' + (term.side === 'yes' ? ' active' : '') + '" data-side="yes">YES · ' + fmtPrice(r) + '</button><button type="button" class="side-btn no' + (term.side === 'no' ? ' active' : '') + '" data-side="no">NO · ' + fmtPrice(r, 1 - r.price) + '</button>';
   const size = Number(document.getElementById('orderSize').value || 0);
   const unit = term.side === 'no' ? 1 - r.price : r.price;
   const qty = unit > 0 ? size / unit : 0;
   const cash = term.paper ? term.paper.cashUsd : null;
+  const cap = currentState && currentState.goalProgress ? Number(currentState.goalProgress.suggestedMaxPositionUsd || 0) : 0;
   document.getElementById('orderCalc').innerHTML =
-    '<div class="kvline"><span>Fill price</span><span>' + fmtPrice(r, unit) + '</span></div>'
-    + '<div class="kvline"><span>' + (r.kind === 'token' ? 'Tokens' : 'Shares') + '</span><span>' + (qty >= 1000 ? qty.toLocaleString(undefined, { maximumFractionDigits: 0 }) : qty.toFixed(2)) + '</span></div>'
-    + (r.kind === 'prediction' ? '<div class="kvline"><span>If ' + term.side.toUpperCase() + ' wins</span><span style="color:var(--action);">+' + usd(qty - size, 2) + '</span></div>' : '');
+    '<div class="kvline"><span>MAX LOSS</span><span style="color:var(--risk);font-weight:700;">−' + usd(size, 2) + '</span></div>'
+    + (r.kind === 'prediction' ? '<div class="kvline"><span>IF ' + term.side.toUpperCase() + ' WINS</span><span style="color:var(--cyan);font-weight:700;">' + usd(qty, 2) + ' (+' + usd(qty - size, 2) + ')</span></div>' : '')
+    + '<div class="kvline"><span>SHARES / FILL</span><span>' + (qty >= 1000 ? qty.toLocaleString(undefined, { maximumFractionDigits: 0 }) : qty.toFixed(2)) + ' @ ' + fmtPrice(r, unit) + '</span></div>'
+    + (cap > 0 ? '<div class="kvline"><span>GOAL CAP</span><span style="color:' + (size > cap ? 'var(--money)' : 'var(--gain)') + ';">$' + cap.toFixed(2) + (size > cap ? ' (above cap)' : ' (ok)') + '</span></div>' : '');
+  renderOracleBuffs();
   const v = currentCheck();
   const ok = (color) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const warn = (color) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>';
@@ -4361,11 +4609,15 @@ function renderTicket() {
     ? '<div class="ck">' + ok('var(--gain)') + '<span>Within practice cash' + (cash !== null ? ' <span class="t-dim">· ' + usd(cash, 2) + '</span>' : '') + '</span></div>'
     : '<div class="ck">' + warn('var(--risk)') + '<span>More than your practice cash</span></div>');
   checks.push('<div class="ck">' + ok('var(--gain)') + '<span>You approve in NAMI’s window first</span></div>');
-  if (r.kind === 'prediction') checks.push('<div class="ck">' + warn('var(--money)') + '<span>Prediction markets are restricted in many countries. Only use venues that are legal for you.</span></div>');
-  document.getElementById('ticketChecks').innerHTML = '<div style="font-weight:600;font-size:14px;">Before NAMI trades</div>' + checks.join('');
+  document.getElementById('ticketChecks').innerHTML = '<div style="font-weight:600;font-size:13px;">Before NAMI seals</div>' + checks.join('');
   const blocked = v === 'block' || v === 'unavailable';
-  btn.disabled = blocked || !(size > 0) || (cash !== null && size > cash);
+  const disabled = blocked || !(size > 0) || (cash !== null && size > cash);
+  btn.disabled = disabled;
   btn.textContent = blocked ? 'Blocked: risk flags found' : 'Place practice order';
+  if (sealBtn) sealBtn.disabled = disabled;
+  if (sealLbl && !sealBtn?.classList.contains('sealed')) {
+    sealLbl.textContent = blocked ? 'BLOCKED BY TERENO' : ('HOLD TO SEAL · $' + size + ' ' + term.side.toUpperCase());
+  }
 }
 
 async function placeOrder() {
@@ -4401,6 +4653,7 @@ async function runTermCheck() {
     if (approvalHint(data)) { document.getElementById('termCheck').textContent = 'Waiting for your OK in NAMI’s window (paid check).'; return; }
     if (!data.ok) { document.getElementById('termCheck').textContent = 'Check failed: ' + (data.error || ('HTTP ' + res.status)); return; }
     document.getElementById('invResult').innerHTML = renderVerdictCard(data.report);
+    renderOracleBuffs(data.report);
     const gpBody = document.getElementById('gpIntelBody');
     const gpPill = document.getElementById('gpIntelVerdictPill');
     if (gpBody) gpBody.innerHTML = renderVerdictCard(data.report);
