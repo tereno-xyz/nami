@@ -35,7 +35,9 @@ export class PaxAdapter implements MarketAdapter<PaxAuditInput> {
   ) {}
 
   async checkEligibility(): Promise<EligibilityStatus> {
-    const paxEnabled = (this.env.NAMI_PAX_ENABLED || "").trim().toLowerCase() === "true";
+    const rawPax = (this.env.NAMI_PAX_ENABLED || "").trim().toLowerCase();
+    const pmOn = (this.env.NAMI_ENABLE_PREDICTION_MARKETS || "").trim().toLowerCase() === "true";
+    const paxEnabled = rawPax === "false" || rawPax === "0" ? false : rawPax === "true" || rawPax === "1" || pmOn;
     const sandboxAllowed = (this.env.NAMI_PAX_SANDBOX_ENABLED || "").trim().toLowerCase() === "true";
 
     return {

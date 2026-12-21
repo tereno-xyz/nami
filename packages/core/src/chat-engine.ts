@@ -212,7 +212,10 @@ export class NamiChatSession {
   }
 
   private isPaxEnabled(): boolean {
-    return this.env.NAMI_PAX_ENABLED?.trim().toLowerCase() === "true";
+    const raw = this.env.NAMI_PAX_ENABLED?.trim().toLowerCase();
+    if (raw === "false" || raw === "0") return false;
+    if (raw === "true" || raw === "1") return true;
+    return this.isPredictionEnabled();
   }
 
   /** Attaches read-only runtime context, consent/approval hooks & safe $0 quest dry-run hook from the local dashboard/daemon. */

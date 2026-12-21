@@ -122,7 +122,12 @@ export function predictionMarketsEnabled(env: Record<string, string | undefined>
 }
 
 export function paxEnabledFromEnv(env: Record<string, string | undefined>): boolean {
-  return env.NAMI_PAX_ENABLED?.trim().toLowerCase() === "true";
+  const raw = env.NAMI_PAX_ENABLED?.trim().toLowerCase();
+  if (raw === "false" || raw === "0") return false;
+  if (raw === "true" || raw === "1") return true;
+  // When prediction markets are enabled and PAX was not explicitly disabled,
+  // PredictAsiaX is enabled as NAMI's primary prediction-market venue.
+  return predictionMarketsEnabled(env);
 }
 
 const PM_DISABLED_ERROR = "Prediction markets are turned off in this build of NAMI.";
@@ -1928,8 +1933,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     if (req.method === "GET" && url.pathname === "/api/markets") {
       const venueParam = url.searchParams.get("venue") ?? "all";
       const allowedVenues: TerminalVenue[] = [
-        "base",
         ...(paxEnabled ? (["predictasiax"] as const) : []),
+        "base",
         ...(pmEnabled ? (["polymarket", "kalshi"] as const) : []),
       ];
       if (venueParam === "all") {

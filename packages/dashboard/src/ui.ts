@@ -786,8 +786,8 @@ export function renderAgentDashboardHtml(): string {
 
       <div class="term-bar">
         <div class="seg" role="group" aria-label="Venue" id="termVenues">
-          <button type="button" class="subtab active" data-venue="all">All</button>
           <button type="button" class="subtab pax-only" data-venue="predictasiax">PredictAsiaX</button>
+          <button type="button" class="subtab active" data-venue="all">All</button>
           <button type="button" class="subtab" data-venue="base">Base</button>
           <button type="button" class="subtab pm-only" data-venue="polymarket">Polymarket</button>
           <button type="button" class="subtab pm-only" data-venue="kalshi">Kalshi</button>
@@ -897,12 +897,14 @@ export function renderAgentDashboardHtml(): string {
           <div class="card-head">
             <h2 class="card-title" id="checkTitle">Deep check</h2>
             <div class="seg" role="group" aria-label="Venue" id="invTabs">
+              <button type="button" class="subtab pax-only" data-market="predictasiax">PredictAsiaX</button>
               <button type="button" class="subtab active" data-market="base">Base</button>
               <button type="button" class="subtab pm-only" data-market="kalshi">Kalshi vs Poly</button>
               <button type="button" class="subtab pm-only" data-market="polymarket">Polymarket</button>
             </div>
           </div>
           <div class="chips">
+            <button type="button" class="chip pax-only" id="presetPaxAsia">Asia · PredictAsiaX</button>
             <button type="button" class="chip" id="presetBaseUsdc">Base USDC</button>
             <button type="button" class="chip pm-only" id="presetKalshiFed">Fed cut · Kalshi vs Poly</button>
             <button type="button" class="chip pm-only" id="presetPolyUma">Polymarket ETH</button>
@@ -935,7 +937,7 @@ export function renderAgentDashboardHtml(): string {
                 </div>
                 <div class="field">
                   <label for="invUrl">Market link (optional)</label>
-                  <input type="text" id="invUrl" placeholder="https://kalshi.com/… or polymarket.com/…" />
+                  <input type="text" id="invUrl" placeholder="https://predictasiax.com/markets/… or kalshi.com/… or polymarket.com/…" />
                 </div>
               </div>
               <div class="field" id="invCompareWrap">
@@ -1268,6 +1270,7 @@ export function renderAgentDashboardHtml(): string {
       <button type="button" class="chip" data-prompt="solve quest">Practice a quest</button>
       <button type="button" class="chip" data-prompt="show budget">Budget</button>
       <button type="button" class="chip" data-prompt="check contract 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913">Check Base USDC</button>
+      <button type="button" class="chip pax-only" data-prompt="Why is the selected PredictAsiaX market priced here and what are the resolution risks?">PredictAsiaX audit</button>
       <button type="button" class="chip pm-only" data-prompt="compare KXFEDDECISION-26DEC vs polymarket">Kalshi vs Poly</button>
       <button type="button" class="chip" data-prompt="NAMI, wave">Wave</button>
     </div>
@@ -1282,6 +1285,7 @@ export function renderAgentDashboardHtml(): string {
 let currentState = null;
 let currentNetwork = null;
 let currentInvMarket = 'base';
+let invMarketPicked = false;
 let feedFilter = 'all';
 let lastDeepPayload = null;
 
@@ -1599,7 +1603,7 @@ function setInvestigateMarket(m) {
   document.getElementById('invCompareWrap').style.display = m === 'kalshi' ? 'flex' : 'none';
   updateCostPreview();
 }
-document.querySelectorAll('#invTabs .subtab').forEach(t => t.addEventListener('click', () => setInvestigateMarket(t.dataset.market)));
+document.querySelectorAll('#invTabs .subtab').forEach(t => t.addEventListener('click', () => { invMarketPicked = true; setInvestigateMarket(t.dataset.market); }));
 
 function updateCostPreview() {
   const rail = document.getElementById('invRail').value;
@@ -1621,6 +1625,17 @@ function updateCostPreview() {
 document.getElementById('invRail').addEventListener('change', updateCostPreview);
 document.getElementById('invBaseMode').addEventListener('change', updateCostPreview);
 
+document.getElementById('presetPaxAsia')?.addEventListener('click', () => {
+  invMarketPicked = true;
+  setInvestigateMarket('predictasiax');
+  document.getElementById('invQuestion').value = (term.sel && term.sel.venue === 'predictasiax' && term.sel.title)
+    ? term.sel.title
+    : "Will South Korea's SA Unemployment Rate not change between October and November 2026?";
+  document.getElementById('invUrl').value = (term.sel && term.sel.venue === 'predictasiax' && term.sel.url)
+    ? term.sel.url
+    : 'https://predictasiax.com/markets/pm-will-south-koreas-sa-unemployment-rate-not-change-be-9b286d';
+  updateCostPreview();
+});
 document.getElementById('presetBaseUsdc').addEventListener('click', () => {
   setInvestigateMarket('base');
   document.getElementById('invAddress').value = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
@@ -1710,7 +1725,11 @@ document.getElementById('invForm').addEventListener('submit', async (e) => {
   const btn = document.getElementById('invSubmit');
   const out = document.getElementById('invResult');
   const badge = document.getElementById('invStatusBadge');
-  const subject = currentInvMarket === 'base' ? short(document.getElementById('invAddress').value.trim()) : (document.getElementById('invTicker').value.trim() || 'market');
+  const subject = currentInvMarket === 'base'
+    ? short(document.getElementById('invAddress').value.trim())
+    : currentInvMarket === 'predictasiax'
+      ? (document.getElementById('invQuestion').value.trim().slice(0, 56) || 'PredictAsiaX market')
+      : (document.getElementById('invTicker').value.trim() || 'market');
   btn.disabled = true;
   badge.textContent = 'Checking…';
   badge.className = 'pill info';
@@ -2551,6 +2570,17 @@ async function refreshState() {
   document.body.dataset.pax = s.features && s.features.pax ? 'on' : 'off';
   const eb = document.getElementById('marketsEyebrow');
   if (eb) eb.textContent = s.features && s.features.pax ? 'Investigate · PredictAsiaX · Base' : 'Investigate · Base';
+  if (s.features && s.features.pax && !term.venuePicked && term.venue !== 'predictasiax') {
+    term.venue = 'predictasiax';
+    document.querySelectorAll('#termVenues .subtab').forEach(x => x.classList.toggle('active', x.getAttribute('data-venue') === 'predictasiax'));
+    if (document.getElementById('view-investigate')?.classList.contains('active')) {
+      term.sel = null;
+      loadMarkets();
+    }
+  }
+  if (s.features && s.features.pax && !invMarketPicked && currentInvMarket !== 'predictasiax') {
+    setInvestigateMarket('predictasiax');
+  }
   if (Array.isArray(s.watchlist)) term.watchlist = s.watchlist;
 }
 
@@ -2853,7 +2883,7 @@ async function decideApproval(id, decision) {
 }
 
 // ---------- Terminal ----------
-const term = { venue: 'all', rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {}, asiaOnly: false, watchOnly: false, watchlist: [], paxDetail: null, paxConnected: false };
+const term = { venue: 'all', venuePicked: false, rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {}, asiaOnly: false, watchOnly: false, watchlist: [], paxDetail: null, paxConnected: false };
 
 function rowKey(r) { return r.venue + ':' + r.id; }
 function fmtPrice(r, p) {
@@ -3384,6 +3414,7 @@ async function closePosition(id, btn) {
 document.getElementById('termVenues').addEventListener('click', (e) => {
   const b = e.target instanceof Element ? e.target.closest('[data-venue]') : null;
   if (!b) return;
+  term.venuePicked = true;
   term.venue = b.getAttribute('data-venue');
   document.querySelectorAll('#termVenues .subtab').forEach(x => x.classList.toggle('active', x === b));
   term.sel = null;

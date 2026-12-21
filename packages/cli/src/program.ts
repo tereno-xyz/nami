@@ -217,7 +217,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .description("Guided <5-min onboarding: model mode, optional wallet, budgets, markets & free first investigation")
     .option("--non-interactive", "Run without prompts using flags/defaults", false)
     .option("--provider <provider>", "LLM provider (none|ollama|openai|anthropic|gemini|gaib-kiosk)", "none")
-    .option("--markets <list>", "Comma-separated market focus (base; polymarket,kalshi only with NAMI_ENABLE_PREDICTION_MARKETS=true)", "base")
+    .option("--markets <list>", "Comma-separated market focus (base; predictasiax,polymarket,kalshi with NAMI_PAX_ENABLED=true or NAMI_ENABLE_PREDICTION_MARKETS=true)", "base")
     .option("--passphrase <passphrase>", "Passphrase to encrypt local Intel Wallet keystore (min 12 chars; prefer --passphrase-file)")
     .option("--passphrase-file <path>", "Read keystore passphrase from a 0600 file instead of argv")
     .option("--no-wallet", "Skip creating a local Intel Wallet (Zero-USDC MCP trial / local mode)")
@@ -241,12 +241,19 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
       let dailyBudget = Number(opts.dailyBudget);
       let maxPrice = Number(opts.maxPrice);
       let baseRpcUrl = String(opts.baseRpc);
+      const pmInitOn = env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+      const paxInitRaw = env.NAMI_PAX_ENABLED?.trim().toLowerCase();
+      const paxInitOn = paxInitRaw === "false" || paxInitRaw === "0" ? false : paxInitRaw === "true" || paxInitRaw === "1" || pmInitOn;
       let preferredMarkets = String(opts.markets)
         .split(",")
         .map((m) => m.trim().toLowerCase())
-        .filter((m): m is "base" | "polymarket" | "kalshi" => ["base", "polymarket", "kalshi"].includes(m));
-      if (env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() !== "true") preferredMarkets = preferredMarkets.filter((m) => m === "base");
-      if (preferredMarkets.length === 0) preferredMarkets = ["base"];
+        .filter((m): m is "predictasiax" | "base" | "polymarket" | "kalshi" => ["predictasiax", "base", "polymarket", "kalshi"].includes(m));
+      preferredMarkets = preferredMarkets.filter((m) => {
+        if (m === "base") return true;
+        if (m === "predictasiax") return paxInitOn;
+        return pmInitOn;
+      });
+      if (preferredMarkets.length === 0) preferredMarkets = paxInitOn ? ["predictasiax", "base"] : ["base"];
 
       if (!opts.nonInteractive && stdin.isTTY) {
         const rl = createInterface({ input: stdin, output: stdout });
@@ -262,15 +269,17 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
           }
 
           const pmEnabled = ctx.mergedEnv.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
-          if (pmEnabled) {
+          const paxRaw = ctx.mergedEnv.NAMI_PAX_ENABLED?.trim().toLowerCase();
+          const paxOn = paxRaw === "false" || paxRaw === "0" ? false : paxRaw === "true" || paxRaw === "1" || pmEnabled;
+          if (pmEnabled || paxOn) {
             const mktAns = (
-              await rl.question(`2. Focus markets [base,polymarket,kalshi] (${preferredMarkets.join(",")}): `)
+              await rl.question(`2. Focus markets [predictasiax,base,polymarket,kalshi] (${preferredMarkets.join(",")}): `)
             ).trim();
             if (mktAns) {
               const parsed = mktAns
                 .split(",")
                 .map((m) => m.trim().toLowerCase())
-                .filter((m): m is "base" | "polymarket" | "kalshi" => ["base", "polymarket", "kalshi"].includes(m));
+                .filter((m): m is "predictasiax" | "base" | "polymarket" | "kalshi" => ["predictasiax", "base", "polymarket", "kalshi"].includes(m));
               if (parsed.length > 0) preferredMarkets = parsed;
             }
           } else {
@@ -660,9 +669,10 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
     .action(async (opts) => {
       const ctx = loadCliContext(env, fetchImpl);
       const pmEnabled = ctx.mergedEnv.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
-      const [catalogOk, updates, baseElig, kalshiElig] = await Promise.all([
+      const [catalogOk, updates, paxElig, baseElig, kalshiElig] = await Promise.all([
         ctx.bridge.refreshCatalog(),
         ctx.bridge.checkClientUpdates(),
+        ctx.pax.checkEligibility(),
         ctx.base.checkEligibility(),
         pmEnabled ? ctx.kalshi.checkEligibility() : Promise.resolve({ venue: "kalshi" as const, eligible: false, reason: "Disabled by default (NAMI_ENABLE_PREDICTION_MARKETS=false)" }),
       ]);
@@ -685,7 +695,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         privateOnly: ctx.config.privateOnly,
         catalogSynced: catalogOk,
         news: updates?.news ?? [],
-        eligibility: { base: baseElig, kalshi: kalshiElig },
+        eligibility: { predictasiax: paxElig, base: baseElig, kalshi: kalshiElig },
         activation: readActivationRecord(ctx.config.homeDir),
         budget: summary,
       };
@@ -733,6 +743,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         policyGuard: ctx.policyGuard,
         chatSession,
         bridge: ctx.bridge,
+        paxAdapter: ctx.pax,
         baseAdapter: ctx.base,
         polymarketAdapter: ctx.polymarket,
         kalshiAdapter: ctx.kalshi,
@@ -860,6 +871,7 @@ export function createNamiProgram(io: ProgramIo = {}): Command {
         watcher: daemon,
         chatSession,
         bridge: ctx.bridge,
+        paxAdapter: ctx.pax,
         baseAdapter: ctx.base,
         polymarketAdapter: ctx.polymarket,
         kalshiAdapter: ctx.kalshi,
