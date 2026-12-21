@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   formatClientHeader,
   formatViaTag,
@@ -1534,14 +1534,16 @@ export class TerenoBridge {
     return body;
   }
 
-  async startPaxDeviceConnect(input?: { operatorId?: string | null; scopes?: string[] }): Promise<Record<string, unknown>> {
+  async startPaxDeviceConnect(input?: {
+    scopes?: string[];
+    cloudHeaders?: Record<string, string>;
+  }): Promise<Record<string, unknown>> {
     const headers = await this.signedAgentHeaders("pax_connect_device", "pax:device");
     const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/connect/device`), {
       method: "POST",
-      headers: this.defaultHeaders({ ...headers, "content-type": "application/json" }),
+      headers: this.defaultHeaders({ ...headers, ...(input?.cloudHeaders ?? {}), "content-type": "application/json" }),
       body: JSON.stringify({
         wallet: this.options.intelSigner?.address,
-        operatorId: input?.operatorId ?? undefined,
         scopes: input?.scopes ?? ["trade", "read_positions"],
       }),
       signal: AbortSignal.timeout(12_000),
@@ -1597,14 +1599,42 @@ export class TerenoBridge {
     return body;
   }
 
-  async executePaxOrder(intent: Record<string, unknown> & { idempotencyKey: string }): Promise<Record<string, unknown>> {
+  async executePaxOrder(
+    intent: Record<string, unknown> & { idempotencyKey: string },
+    cloudHeaders?: Record<string, string>,
+  ): Promise<Record<string, unknown>> {
     if (this.options.policyGuard.isKillSwitchActive()) {
       throw new Error("Refusing PAX execution while Kill Switch is active.");
     }
-    const headers = await this.signedAgentHeaders("pax_order_execute", intent.idempotencyKey);
+    const rawPrice =
+      intent.price !== undefined && intent.price !== null && String(intent.price).trim() !== ""
+        ? (() => {
+            const s = String(intent.price).trim();
+            const frac = ((s.split(".")[1] || "") + "0000").slice(0, 4);
+            const trimmed = frac.replace(/0+$/, "");
+            return `0.${trimmed.length < 2 ? trimmed.padEnd(2, "0") : trimmed}`;
+          })()
+        : null;
+    const rawSize = (() => {
+      const s = String(intent.size ?? "0").trim();
+      const [w, f = ""] = s.split(".");
+      const trimmed = (f + "000000").slice(0, 6).replace(/0+$/, "");
+      return `${w}.${trimmed.length < 2 ? trimmed.padEnd(2, "0") : trimmed}`;
+    })();
+    const canonicalPayload = JSON.stringify({
+      marketId: String(intent.marketId ?? "").trim(),
+      side: intent.side,
+      action: intent.action ?? "buy",
+      orderType: intent.orderType ?? "limit",
+      price: (intent.orderType ?? "limit") === "market" ? null : rawPrice,
+      size: rawSize,
+      connectionId: typeof intent.connectionId === "string" && intent.connectionId.trim() ? intent.connectionId.trim() : null,
+    });
+    const intentHash = `sha256:${createHash("sha256").update(canonicalPayload, "utf8").digest("hex")}`;
+    const headers = await this.signedAgentHeaders("pax_order_execute", `${intent.idempotencyKey}:${intentHash}`);
     const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/orders/execute`), {
       method: "POST",
-      headers: this.defaultHeaders({ ...headers, "content-type": "application/json" }),
+      headers: this.defaultHeaders({ ...headers, ...(cloudHeaders ?? {}), "content-type": "application/json" }),
       body: JSON.stringify({ ...intent, origin: "nami", wallet: this.options.intelSigner?.address }),
       signal: AbortSignal.timeout(15_000),
     });

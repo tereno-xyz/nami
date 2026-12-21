@@ -405,7 +405,8 @@ export function renderAgentDashboardHtml(): string {
   body[data-pm="off"] .pm-only { display: none !important; }
   body[data-pax="off"] .pax-only { display: none !important; }
   .venue-tag.base { color: #9EC1FF; } .venue-tag.predictasiax { color: #FF7833; } .venue-tag.polymarket { color: #C9B2FF; } .venue-tag.kalshi { color: #8FE3C0; }
-  .pax-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,79,0,0.04); margin-bottom: 12px; font-size: 13px; }
+  .pax-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,79,0,0.04); margin-bottom: 10px; font-size: 12px; }
+  .chip.active { border-color: var(--action); color: var(--action); background: rgba(255,79,0,0.14); }
   .pax-ob-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px; }
   .pax-ob-row { display: flex; justify-content: space-between; padding: 2px 0; }
   .pax-attr { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.03em; }
@@ -761,7 +762,7 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-investigate" aria-labelledby="marketsTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow" style="color:var(--action);">Investigate · Base</div>
+          <div class="eyebrow" id="marketsEyebrow" style="color:var(--action);">Investigate · Base</div>
           <h1 class="view-title" id="marketsTitle">Check before you sign or trade</h1>
         </div>
         <div class="action-row">
@@ -2548,6 +2549,8 @@ async function refreshState() {
   if (s.consent && !s.consent.accepted) openNotice(false);
   document.body.dataset.pm = s.features && s.features.predictionMarkets ? 'on' : 'off';
   document.body.dataset.pax = s.features && s.features.pax ? 'on' : 'off';
+  const eb = document.getElementById('marketsEyebrow');
+  if (eb) eb.textContent = s.features && s.features.pax ? 'Investigate · PredictAsiaX · Base' : 'Investigate · Base';
   if (Array.isArray(s.watchlist)) term.watchlist = s.watchlist;
 }
 

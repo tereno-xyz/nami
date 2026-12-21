@@ -9,6 +9,9 @@
  * others. Nothing here signs, trades or spends.
  */
 
+import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
+
 export type TerminalVenue = "base" | "polymarket" | "kalshi" | "predictasiax";
 export type ChartRange = "1D" | "1W" | "1M";
 
@@ -73,7 +76,35 @@ const GAMMA = "https://gamma-api.polymarket.com";
 const CLOB = "https://clob.polymarket.com";
 const PAX_API = "https://api.predictasiax.com";
 const PAX_ASIA_RE =
-  /\b(?:asia|asian|japan|tokyo|nikkei|boj|yen|china|beijing|pboc|yuan|hong kong|taiwan|tsmc|korea|seoul|kospi|k-?pop|singapore|india|nifty|rbi|indonesia|vietnam|thailand|philippines|malaysia|asean|apac|samsung|sony|nintendo|alibaba|tencent|byd)\b/i;
+  /\b(?:asia|asian|japan|japanese|tokyo|nikkei|boj|jgb|topix|yen|jpy|usdjpy|china|chinese|beijing|shanghai|pboc|yuan|rmb|cny|politburo|xi jinping|hong kong|hsi|hang seng|taiwan|taipei|tsmc|korea|korean|seoul|kospi|won|krw|k-?pop|singapore|mas|sgd|india|indian|mumbai|nifty|sensex|rbi|rupee|inr|modi|indonesia|jakarta|vietnam|thailand|bangkok|philippines|malaysia|asean|apac|australia|rba|samsung|sony|nintendo|alibaba|tencent|byd|softbank|huawei|grab|sea limited)\b/i;
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      out.push(cur);
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
 const KALSHI = [
   "https://api.elections.kalshi.com/trade-api/v2",
   "https://trading-api.kalshi.com/trade-api/v2",
@@ -413,11 +444,70 @@ export class MarketDataClient {
   }
 
   // ---------------- PredictAsiaX (PAX) ----------------
+  private async loadPaxExportRows(): Promise<MarketRow[]> {
+    return this.cached("pax:export:markets", async () => {
+      const manifest = (await this.getJson(`${PAX_API}/v1/data/exports`, 8_000)) as {
+        files?: Array<{ kind?: string; path?: string; sha256?: string }>;
+      };
+      const latest = (manifest.files ?? []).find((f) => f.kind === "markets" && typeof f.path === "string" && f.path.endsWith(".csv.gz"));
+      if (!latest?.path) return [];
+      const res = await this.fetchImpl(`${PAX_API}/v1/data/exports/${latest.path}`, {
+        headers: { accept: "*/*" },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!res.ok) return [];
+      const gzBuf = Buffer.from(await res.arrayBuffer());
+      if (latest.sha256) {
+        const digest = createHash("sha256").update(gzBuf).digest("hex");
+        if (digest.toLowerCase() !== latest.sha256.toLowerCase()) return [];
+      }
+      const csvText = gunzipSync(gzBuf).toString("utf8");
+      const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const cols = parseCsvLine(lines[0]!);
+      const idx = (k: string) => cols.indexOf(k);
+      const out: MarketRow[] = [];
+      for (let i = 1; i < lines.length; i += 1) {
+        const vals = parseCsvLine(lines[i]!);
+        if ((vals[idx("status")] || "").trim().toLowerCase() !== "open") continue;
+        const id = (vals[idx("market_id")] || "").trim();
+        if (!id) continue;
+        const title = (vals[idx("title")] || id).trim();
+        const category = (vals[idx("category")] || "General").trim();
+        const yes = num(vals[idx("yes_price")]) ?? 0.5;
+        const vol = num(vals[idx("volume_usd")]);
+        const oi = num(vals[idx("open_interest_usd")]);
+        out.push({
+          venue: "predictasiax",
+          id,
+          kind: "prediction",
+          title,
+          symbol: "YES",
+          price: yes,
+          change24h: null,
+          volume24hUsd: vol,
+          liquidityUsd: oi,
+          url: `https://predictasiax.com/markets/${encodeURIComponent(id)}`,
+          endDate: vals[idx("closes_at")] || null,
+          category,
+          isAsiaFocused: PAX_ASIA_RE.test(`${title} ${category}`),
+          attribution: "Market data via PredictAsiaX",
+          ref: { marketId: id },
+        });
+      }
+      return out;
+    });
+  }
+
   private async listPredictAsiaX(limit: number): Promise<MarketRow[]> {
-    const body = (await this.getJson(`${PAX_API}/v1/events?limit=${Math.min(50, Math.max(20, limit * 2))}`)) as {
-      data?: { events?: Array<Record<string, unknown>> };
-    };
-    const events = Array.isArray(body.data?.events) ? body.data!.events : [];
+    const [eventsBody, exportRows] = await Promise.all([
+      this.getJson(`${PAX_API}/v1/events?limit=${Math.min(50, Math.max(20, limit * 2))}`).catch(() => ({ data: { events: [] } })) as Promise<{
+        data?: { events?: Array<Record<string, unknown>> };
+      }>,
+      this.loadPaxExportRows().catch(() => [] as MarketRow[]),
+    ]);
+
+    const events = Array.isArray(eventsBody.data?.events) ? eventsBody.data!.events : [];
     const seen = new Set<string>();
     const rows: MarketRow[] = [];
     for (const ev of events) {
@@ -451,8 +541,18 @@ export class MarketDataClient {
         });
       }
     }
-    rows.sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0));
-    return rows.slice(0, limit);
+    for (const r of exportRows) {
+      if (!seen.has(r.id)) {
+        seen.add(r.id);
+        rows.push(r);
+      }
+    }
+    // Balance featured Asia-focused markets alongside top-volume global PAX markets
+    const asia = rows.filter((r) => r.isAsiaFocused).sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0));
+    const global = rows.filter((r) => !r.isAsiaFocused).sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0));
+    const asiaQuota = Math.min(asia.length, Math.max(8, Math.ceil(limit * 0.6)));
+    const combined = [...asia.slice(0, asiaQuota), ...global.slice(0, Math.max(0, limit - asiaQuota))];
+    return combined.slice(0, limit);
   }
 
   private async paxHistory(ref: Record<string, string>, range: ChartRange): Promise<Candle[]> {

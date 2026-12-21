@@ -369,11 +369,26 @@ export function createNamiPlugin(deps: NamiRuntimeDeps): Plugin {
       }
 
       const env = finalOutcome.envelope;
+      const observedPaxLine =
+        isPax && sel
+          ? [
+              `Observed market (Market data via PredictAsiaX): ${sel.title}`,
+              sel.yesPrice != null
+                ? `Observed YES ${(sel.yesPrice * 100).toFixed(1)}%${sel.noPrice != null ? ` / NO ${(sel.noPrice * 100).toFixed(1)}%` : ""}${sel.volumeUsd != null ? ` · Vol $${Math.round(sel.volumeUsd).toLocaleString()}` : ""}${sel.spread ? ` · Spread ${sel.spread}` : ""}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" — ")
+          : null;
       const responseText = [
-        `[prediction.evidence · ${market}]`,
+        `[prediction.evidence · ${market}]${isPax ? " (Intelligence powered by Tereno)" : ""}`,
+        observedPaxLine,
         `Verdict: ${env.verdict.toUpperCase()} (${env.cacheStatus ?? "unknown"} · $${finalOutcome.paidUsd.toFixed(4)} via ${finalOutcome.rail})`,
         env.reasonCodes.length > 0 ? `Reasons: ${env.reasonCodes.join(", ")}` : null,
-        env.summary ? `Summary: ${env.summary}` : null,
+        env.summary ? `Independent evidence: ${env.summary}` : null,
+        isPax
+          ? "Epistemic note: Observed market prices reflect venue pricing, not independent statistical forecasts, and coinciding news does not by itself prove causation."
+          : null,
         env.receiptUrl ? `Receipt: ${env.receiptUrl}` : null,
       ]
         .filter(Boolean)

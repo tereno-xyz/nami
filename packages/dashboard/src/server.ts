@@ -919,6 +919,12 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       }
     }
 
+    if (req.method === "GET" && url.pathname === "/favicon.ico") {
+      res.writeHead(204, { "cache-control": "public, max-age=86400" });
+      res.end();
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/") {
       const htmlHeaders: Record<string, string> = {
         "content-type": "text/html; charset=utf-8",
@@ -2071,6 +2077,17 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         }
         return;
       }
+      const cloudHeadersFromReq = (): Record<string, string> => {
+        const out: Record<string, string> = {};
+        if (options.hosted) {
+          for (const k of ["x-nami-cloud-user-id", "x-nami-cloud-agent-id", "x-nami-cloud-identity-proof"]) {
+            const v = req.headers[k];
+            if (typeof v === "string" && v.trim()) out[k] = v.trim();
+          }
+        }
+        return out;
+      };
+
       if (req.method === "POST" && url.pathname === "/api/pax/connect/start") {
         if (consentBlocked(res)) return;
         if (!options.bridge) {
@@ -2078,8 +2095,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           return;
         }
         try {
-          const operatorId = typeof req.headers["x-nami-cloud-user-id"] === "string" ? req.headers["x-nami-cloud-user-id"] : null;
-          const started = await options.bridge.startPaxDeviceConnect({ operatorId });
+          const started = await options.bridge.startPaxDeviceConnect({ cloudHeaders: cloudHeadersFromReq() });
           sendJson(res, 201, { ok: true, ...started });
         } catch (err) {
           sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -2134,6 +2150,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       }
       if (req.method === "POST" && url.pathname === "/api/pax/orders/simulate") {
         if (consentBlocked(res)) return;
+        if (runtimeEnv.NAMI_PAX_SANDBOX_ENABLED?.trim().toLowerCase() !== "true") {
+          sendJson(res, 403, { ok: false, error: "PredictAsiaX sandbox execution is disabled (set NAMI_PAX_SANDBOX_ENABLED=true)." });
+          return;
+        }
         if (!options.bridge) {
           sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
           return;
@@ -2142,15 +2162,14 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           const body = await readJsonBody(req);
           const price = Number(body.price);
           const size = Number(body.size);
-          if (!Number.isFinite(price) || !Number.isFinite(size) || price * size > 1.0001) {
-            throw new Error("Simulated PAX demo intents are strictly capped at $1.00 virtual USDT.");
+          if (!Number.isFinite(price) || !Number.isFinite(size) || price <= 0 || price >= 1 || size <= 0 || price * size > 1.0001) {
+            throw new Error("Simulated PAX demo intents are strictly capped at $1.00 virtual USDT with price in (0, 1).");
           }
           const idempotencyKey = String(body.idempotencyKey ?? `nami_sim_${Date.now()}_${randomBytes(4).toString("hex")}`);
-          const executed = await options.bridge.executePaxOrder({
-            ...body,
-            idempotencyKey,
-            operatorId: typeof req.headers["x-nami-cloud-user-id"] === "string" ? req.headers["x-nami-cloud-user-id"] : undefined,
-          });
+          const executed = await options.bridge.executePaxOrder(
+            { ...body, idempotencyKey },
+            cloudHeadersFromReq(),
+          );
           sendJson(res, 201, { ok: true, ...executed });
         } catch (err) {
           sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
