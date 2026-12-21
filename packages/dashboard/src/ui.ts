@@ -403,7 +403,12 @@ export function renderAgentDashboardHtml(): string {
   .up { color: var(--action); } .down { color: var(--muted); }
   .venue-tag { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 5px; background: #1E1D1A; color: var(--muted); text-transform: uppercase; }
   body[data-pm="off"] .pm-only { display: none !important; }
-  .venue-tag.base { color: #9EC1FF; } .venue-tag.polymarket { color: #C9B2FF; } .venue-tag.kalshi { color: #8FE3C0; }
+  body[data-pax="off"] .pax-only { display: none !important; }
+  .venue-tag.base { color: #9EC1FF; } .venue-tag.predictasiax { color: #FF7833; } .venue-tag.polymarket { color: #C9B2FF; } .venue-tag.kalshi { color: #8FE3C0; }
+  .pax-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,79,0,0.04); margin-bottom: 12px; font-size: 13px; }
+  .pax-ob-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px; }
+  .pax-ob-row { display: flex; justify-content: space-between; padding: 2px 0; }
+  .pax-attr { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.03em; }
   .term-main-head { padding: 18px 20px 14px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; border-bottom: 1px solid var(--line); position: relative; z-index: 1; }
   .term-title { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
   .term-stat .label { font-size: var(--fs-micro); font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
@@ -515,7 +520,7 @@ export function renderAgentDashboardHtml(): string {
   .report-note { font-size: 12px; color: var(--dim); font-family: var(--mono); }
 </style>
 </head>
-<body data-pm="off">
+<body data-pm="off" data-pax="off">
 <div class="app">
   <aside class="companion-col" aria-label="NAMI companion">
     <section class="nami-window" id="namiWindow" data-mood="idle">
@@ -765,9 +770,23 @@ export function renderAgentDashboardHtml(): string {
         </div>
       </div>
 
+      <div class="pax-strip pax-only" id="paxFilterBar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill" style="border-color:rgba(255,79,0,0.4);color:var(--action);">PredictAsiaX</span>
+          <button type="button" class="chip" id="paxAsiaToggle" data-asia="0">Asia Markets</button>
+          <button type="button" class="chip" id="paxWatchToggle" data-watch="0">Watchlist ★</button>
+          <span class="pax-attr">Market data via PredictAsiaX · Intelligence powered by Tereno</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="pill" id="paxConnPill">PAX: Read-only</span>
+          <button type="button" class="btn secondary sm" id="paxConnectBtn">Connect PAX (Device)</button>
+        </div>
+      </div>
+
       <div class="term-bar">
         <div class="seg" role="group" aria-label="Venue" id="termVenues">
           <button type="button" class="subtab active" data-venue="all">All</button>
+          <button type="button" class="subtab pax-only" data-venue="predictasiax">PredictAsiaX</button>
           <button type="button" class="subtab" data-venue="base">Base</button>
           <button type="button" class="subtab pm-only" data-venue="polymarket">Polymarket</button>
           <button type="button" class="subtab pm-only" data-venue="kalshi">Kalshi</button>
@@ -812,7 +831,22 @@ export function renderAgentDashboardHtml(): string {
               <span class="checked-by">Checked by <svg class="tmark" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> tereno</span>
               <span id="termCheck" style="font-size:14px;">Not checked yet. NAMI reuses a shared result if another agent already verified it.</span>
             </div>
+            <button type="button" class="btn secondary sm" id="termWatchBtn" title="Toggle watchlist">☆ Watch</button>
             <button type="button" class="btn secondary sm" id="termCheckBtn">Check with tereno</button>
+          </div>
+          <div id="paxDetailPanel" style="display:none;">
+            <div class="pax-ob-grid">
+              <div><div class="label t-dim" style="margin-bottom:4px;">Order Book · Bids (YES)</div><div id="paxBids">—</div></div>
+              <div><div class="label t-dim" style="margin-bottom:4px;">Order Book · Asks (YES)</div><div id="paxAsks">—</div></div>
+            </div>
+            <div style="padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);">
+              <div><strong>Resolution rules:</strong> <span id="paxResText">—</span></div>
+              <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="pax-attr">Market data via PredictAsiaX · Intelligence powered by Tereno</span>
+                <button type="button" class="btn secondary sm" id="paxSimQuoteBtn">Preview Tereno PAX Quote ($1 sim)</button>
+              </div>
+              <pre id="paxSimOut" style="display:none;margin-top:8px;padding:8px;border-radius:8px;background:#111;color:#E7E4DC;font-size:11px;overflow:auto;max-height:180px;"></pre>
+            </div>
           </div>
         </section>
 
@@ -1781,7 +1815,24 @@ async function sendChat(text) {
   if (winBtn) winBtn.disabled = true;
   setActivity({ mood: 'checking', task: 'Thinking about: ' + trimmed.slice(0, 40), pct: 40 });
   try {
-    const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: trimmed }) });
+    const uiContext = term && term.sel ? {
+      activeView: (document.querySelector('.view.active') || {}).id || 'view-home',
+      selectedMarket: {
+        venue: term.sel.venue,
+        id: term.sel.id,
+        title: term.sel.title,
+        category: term.sel.category || 'General',
+        yesPrice: term.sel.price,
+        noPrice: term.sel.kind === 'prediction' ? Number((1 - term.sel.price).toFixed(4)) : null,
+        volumeUsd: term.sel.volume24hUsd,
+        spread: term.paxDetail && term.paxDetail.orderbook ? term.paxDetail.orderbook.spread : null,
+        chartRange: term.range,
+        resolutionSummary: term.paxDetail && term.paxDetail.resolution ? (term.paxDetail.resolution.rulesText || term.paxDetail.resolution.status) : null,
+        lastCheckVerdict: currentCheck(),
+        paxConnected: Boolean(term.paxConnected),
+      },
+    } : undefined;
+    const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: trimmed, uiContext }) });
     const data = await res.json();
     if (needsNotice(data)) {
       appendChat('nami', 'NAMI · notice', data.error || 'Read and accept the owner notice first.');
@@ -2496,6 +2547,8 @@ async function refreshState() {
   maybeOpenWizard(s);
   if (s.consent && !s.consent.accepted) openNotice(false);
   document.body.dataset.pm = s.features && s.features.predictionMarkets ? 'on' : 'off';
+  document.body.dataset.pax = s.features && s.features.pax ? 'on' : 'off';
+  if (Array.isArray(s.watchlist)) term.watchlist = s.watchlist;
 }
 
 // ---------- v0.2: Missions ----------
@@ -2797,7 +2850,7 @@ async function decideApproval(id, decision) {
 }
 
 // ---------- Terminal ----------
-const term = { venue: 'all', rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {} };
+const term = { venue: 'all', rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {}, asiaOnly: false, watchOnly: false, watchlist: [], paxDetail: null, paxConnected: false };
 
 function rowKey(r) { return r.venue + ':' + r.id; }
 function fmtPrice(r, p) {
@@ -2824,12 +2877,14 @@ function fmtUsdShort(n) {
 }
 function checkPayloadFor(r) {
   if (r.venue === 'base') return { market: 'base', address: r.ref.tokenAddress || r.id, baseMode: 'launch', rail: 'auto' };
+  if (r.venue === 'predictasiax') return { market: 'predictasiax', question: r.title, marketId: r.id, marketUrl: r.url || '', rail: 'auto' };
   if (r.venue === 'kalshi') return { market: 'kalshi', question: r.title, ticker: r.ref.ticker, compareVenues: true, rail: 'auto' };
   return { market: 'polymarket', question: r.title, marketUrl: r.url || '', rail: 'auto' };
 }
 function checkKeyFromPayload(p) {
   if (!p) return '';
   if (p.market === 'base') return 'base:' + String(p.address || '').toLowerCase();
+  if (p.market === 'predictasiax') return 'predictasiax:' + String(p.marketId || p.question || '');
   if (p.market === 'kalshi') return 'kalshi:' + String(p.ticker || p.question || '');
   return 'polymarket:' + String(p.question || '');
 }
@@ -2871,7 +2926,12 @@ async function loadMarkets() {
 
 function renderTermList(prev) {
   const q = document.getElementById('termSearch').value.trim().toLowerCase();
-  const rows = term.rows.filter(r => !q || (r.title + ' ' + r.symbol + ' ' + r.id).toLowerCase().includes(q));
+  const watchIds = new Set((term.watchlist || []).map(w => w.id));
+  const rows = term.rows.filter(r => {
+    if (term.asiaOnly && !r.isAsiaFocused) return false;
+    if (term.watchOnly && !watchIds.has(rowKey(r))) return false;
+    return !q || (r.title + ' ' + r.symbol + ' ' + r.id + ' ' + (r.category || '')).toLowerCase().includes(q);
+  });
   document.getElementById('termCount').textContent = rows.length + ' live';
   document.getElementById('termList').innerHTML = rows.length
     ? rows.map(r => {
@@ -2890,6 +2950,7 @@ function renderTermList(prev) {
 function selectMarket(r) {
   term.sel = r;
   term.lastPayload = null;
+  term.paxDetail = null;
   term.side = r.kind === 'token' ? 'long' : 'yes';
   term.candles = [];
   renderTermHead();
@@ -2897,7 +2958,115 @@ function selectMarket(r) {
   renderTermCheck();
   renderTicket();
   loadHistory();
+  loadPaxDetail();
 }
+
+async function loadPaxDetail() {
+  const panel = document.getElementById('paxDetailPanel');
+  const watchBtn = document.getElementById('termWatchBtn');
+  if (watchBtn && term.sel) {
+    const watched = (term.watchlist || []).some(w => w.id === rowKey(term.sel));
+    watchBtn.textContent = watched ? '★ Watching' : '☆ Watch';
+  }
+  if (!panel) return;
+  if (!term.sel || term.sel.venue !== 'predictasiax') {
+    panel.style.display = 'none';
+    return;
+  }
+  panel.style.display = 'block';
+  document.getElementById('paxBids').textContent = 'Loading order book…';
+  document.getElementById('paxAsks').textContent = 'Loading order book…';
+  document.getElementById('paxResText').textContent = 'Loading resolution rules…';
+  document.getElementById('paxSimOut').style.display = 'none';
+  try {
+    const res = await fetch('/api/pax/markets/' + encodeURIComponent(term.sel.id));
+    const data = await res.json();
+    if (!res.ok || !data.ok) return;
+    term.paxDetail = data;
+    const ob = data.orderbook;
+    document.getElementById('paxBids').innerHTML = ob && ob.bids && ob.bids.length
+      ? ob.bids.slice(0, 6).map(l => '<div class="pax-ob-row"><span class="up">' + esc((Number(l.price) * 100).toFixed(1)) + '¢</span><span>' + esc(Number(l.size).toFixed(1)) + '</span></div>').join('')
+      : '<span class="t-dim">No bids</span>';
+    document.getElementById('paxAsks').innerHTML = ob && ob.asks && ob.asks.length
+      ? ob.asks.slice(0, 6).map(l => '<div class="pax-ob-row"><span class="down">' + esc((Number(l.price) * 100).toFixed(1)) + '¢</span><span>' + esc(Number(l.size).toFixed(1)) + '</span></div>').join('')
+      : '<span class="t-dim">No asks</span>';
+    const rs = data.resolution;
+    document.getElementById('paxResText').textContent = rs
+      ? (rs.rulesText || ('Status: ' + rs.status + (rs.settlementTime ? ' · settles ' + rs.settlementTime.slice(0, 10) : '')))
+      : 'Resolution metadata unavailable.';
+  } catch {
+    document.getElementById('paxResText').textContent = 'Could not load PredictAsiaX detail.';
+  }
+}
+
+(function wirePaxControls() {
+  const asiaBtn = document.getElementById('paxAsiaToggle');
+  if (asiaBtn) asiaBtn.addEventListener('click', () => {
+    term.asiaOnly = !term.asiaOnly;
+    asiaBtn.dataset.asia = term.asiaOnly ? '1' : '0';
+    asiaBtn.classList.toggle('active', term.asiaOnly);
+    renderTermList();
+  });
+  const watchToggle = document.getElementById('paxWatchToggle');
+  if (watchToggle) watchToggle.addEventListener('click', () => {
+    term.watchOnly = !term.watchOnly;
+    watchToggle.dataset.watch = term.watchOnly ? '1' : '0';
+    watchToggle.classList.toggle('active', term.watchOnly);
+    renderTermList();
+  });
+  const watchBtn = document.getElementById('termWatchBtn');
+  if (watchBtn) watchBtn.addEventListener('click', async () => {
+    if (!term.sel) return;
+    const key = rowKey(term.sel);
+    const exists = (term.watchlist || []).some(w => w.id === key);
+    const res = exists
+      ? await fetch('/api/watchlist/' + encodeURIComponent(key), { method: 'DELETE' })
+      : await fetch('/api/watchlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ venue: term.sel.venue, marketId: term.sel.id, title: term.sel.title, price: term.sel.price, category: term.sel.category, url: term.sel.url }) });
+    const data = await res.json();
+    if (data.ok && Array.isArray(data.items)) {
+      term.watchlist = data.items;
+      watchBtn.textContent = exists ? '☆ Watch' : '★ Watching';
+      renderTermList();
+    }
+  });
+  const connectBtn = document.getElementById('paxConnectBtn');
+  if (connectBtn) connectBtn.addEventListener('click', async () => {
+    const pill = document.getElementById('paxConnPill');
+    pill.textContent = 'PAX: Starting Device Connect…';
+    try {
+      const res = await fetch('/api/pax/connect/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      const data = await res.json();
+      if (res.ok && data.ok && data.data && data.data.verificationUriComplete) {
+        pill.textContent = 'PAX: Approve link opened';
+        window.open(data.data.verificationUriComplete, '_blank', 'noopener,noreferrer');
+      } else {
+        pill.textContent = 'PAX: ' + (data.error || 'Connect unavailable');
+      }
+    } catch (e) {
+      pill.textContent = 'PAX: ' + String(e).slice(0, 48);
+    }
+  });
+  const quoteBtn = document.getElementById('paxSimQuoteBtn');
+  if (quoteBtn) quoteBtn.addEventListener('click', async () => {
+    if (!term.sel || term.sel.venue !== 'predictasiax') return;
+    const out = document.getElementById('paxSimOut');
+    out.style.display = 'block';
+    out.textContent = 'Requesting dry-run Tereno PAX quote ($1 virtual cap)…';
+    try {
+      const p = Math.min(0.95, Math.max(0.05, Math.round(term.sel.price * 100) / 100));
+      const sz = Math.max(1, Math.floor(1 / p));
+      const res = await fetch('/api/pax/orders/quote', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ marketId: term.sel.id, side: 'yes', action: 'buy', orderType: 'limit', price: p.toFixed(2), size: String(sz), idempotencyKey: 'nami_q_' + Date.now() }),
+      });
+      const data = await res.json();
+      out.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      out.textContent = String(e);
+    }
+  });
+})();
 
 function renderTermHead() {
   const r = term.sel;

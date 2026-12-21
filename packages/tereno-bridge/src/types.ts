@@ -6,12 +6,15 @@ export type CanonicalCapabilityId =
   | "chain.snapshot"
   | "prediction.evidence"
   | "token.launch.guard"
-  | "token.holders.guard";
+  | "token.holders.guard"
+  | "entity.evidence";
 
 export interface PredictionEvidenceContext {
   ticker?: string;
   eventTicker?: string;
   kalshiTicker?: string;
+  marketId?: string;
+  paxMarketId?: string;
   compareVenues?: boolean;
   [key: string]: unknown;
 }
@@ -23,9 +26,14 @@ export type NamiCapabilityInput =
   | { capabilityId: "token.launch.guard"; address: string }
   | { capabilityId: "token.holders.guard"; address: string }
   | {
+      capabilityId: "entity.evidence";
+      entity: string;
+      aspects?: string[];
+    }
+  | {
       capabilityId: "prediction.evidence";
       question: string;
-      market?: "polymarket" | "kalshi" | "cross-venue" | string;
+      market?: "polymarket" | "kalshi" | "predictasiax" | "cross-venue" | string;
       marketUrl?: string;
       context?: PredictionEvidenceContext;
     };

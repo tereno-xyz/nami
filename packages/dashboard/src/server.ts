@@ -35,6 +35,8 @@ export { NAMI_NOTICE_ACKS, NAMI_NOTICE_VERSION };
 import {
   MarketDataClient,
   PaperBook,
+  PaxAdapter,
+  WatchlistStore,
   type BaseAdapter,
   type ChartRange,
   type KalshiAdapter,
@@ -71,6 +73,8 @@ export interface DashboardOptions {
   baseAdapter?: BaseAdapter;
   polymarketAdapter?: PolymarketAdapter;
   kalshiAdapter?: KalshiAdapter;
+  paxAdapter?: PaxAdapter;
+  watchlist?: WatchlistStore;
   questWorker?: QuestWorker;
   port?: number;
   avatarPath?: string;
@@ -91,6 +95,8 @@ export interface DashboardOptions {
    * NAMI_ENABLE_PREDICTION_MARKETS=true where they are legal for the owner.
    */
   predictionMarkets?: boolean;
+  /** Independent PredictAsiaX feature flag (`NAMI_PAX_ENABLED=true`). */
+  paxEnabled?: boolean;
   /**
    * Hosted mode (NAMI Cloud): accept requests proxied by a trusted gateway
    * that sends the shared secret, from the gateway's public origin. The
@@ -113,6 +119,10 @@ export interface SessionAutonomy {
 
 export function predictionMarketsEnabled(env: Record<string, string | undefined>): boolean {
   return env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+}
+
+export function paxEnabledFromEnv(env: Record<string, string | undefined>): boolean {
+  return env.NAMI_PAX_ENABLED?.trim().toLowerCase() === "true";
 }
 
 const PM_DISABLED_ERROR = "Prediction markets are turned off in this build of NAMI.";
@@ -526,9 +536,14 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   void syncShop(0);
   const marketData = options.marketData ?? new MarketDataClient();
   const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
+  const watchlist = options.watchlist ?? new WatchlistStore(join(homeDir, "watchlist.json"));
   const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
   const runtimeEnv = options.runtimeEnv ?? process.env;
   const pmEnabled = options.predictionMarkets ?? predictionMarketsEnabled(runtimeEnv);
+  const paxEnabled = options.paxEnabled ?? paxEnabledFromEnv(runtimeEnv);
+  const paxAdapter =
+    options.paxAdapter ??
+    (options.bridge ? new PaxAdapter(options.config, options.bridge, options.fetchImpl ?? fetch, runtimeEnv) : undefined);
   const keyFetch = options.fetchImpl ?? fetch;
   const keystoreFile = join(homeDir, "intel.keystore.json");
   const autonomy: SessionAutonomy = {
@@ -719,6 +734,19 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         {
           address: String(body.address ?? ""),
           mode: (body.baseMode as "launch" | "contract" | "holders" | "full") ?? "contract",
+          useFreeTrial,
+          useCredit,
+        },
+        meta,
+      );
+    } else if (market === "predictasiax") {
+      if (!paxAdapter) return { status: 503, payload: { ok: false, error: "PaxAdapter not attached." } };
+      report = await paxAdapter.audit(
+        {
+          question: String(body.question ?? ""),
+          marketId: typeof body.marketId === "string" && body.marketId ? body.marketId : undefined,
+          marketUrl: typeof body.marketUrl === "string" && body.marketUrl ? body.marketUrl : undefined,
+          compareVenues: body.compareVenues === true,
           useFreeTrial,
           useCredit,
         },
@@ -1041,7 +1069,12 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         autonomy: autonomyView(),
         brain: brainView(),
         consent: consentStatus(),
-        features: { predictionMarkets: pmEnabled },
+        features: {
+          predictionMarkets: pmEnabled,
+          pax: paxEnabled,
+          paxSandbox: runtimeEnv.NAMI_PAX_SANDBOX_ENABLED?.trim().toLowerCase() === "true",
+        },
+        watchlist: watchlist.list(),
         hosted: options.hosted ? { publicOrigin: options.hosted.publicOrigin, label: options.hosted.label ?? null } : null,
       });
       return;
@@ -1242,14 +1275,18 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           });
           return;
         }
+        const uiContext =
+          body.uiContext && typeof body.uiContext === "object"
+            ? (body.uiContext as Parameters<NamiChatSession["send"]>[2])
+            : undefined;
         emitCompanion({
           type: "state",
           at: new Date().toISOString(),
-          state: (pmEnabled ? /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com/i : /0x[a-fA-F0-9]{40}/).test(message)
+          state: ((pmEnabled || paxEnabled) ? /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com|predictasiax\.com|\bpax\b/i : /0x[a-fA-F0-9]{40}/).test(message)
             ? "investigating"
             : "thinking",
         });
-        const result = await options.chatSession.send(message, "local_ui");
+        const result = await options.chatSession.send(message, "local_ui", uiContext);
         if (result.reply.startsWith("[NOTICE REQUIRED]")) {
           sendJson(res, 428, { ok: false, consentRequired: true, error: result.reply, result });
           return;
@@ -1273,7 +1310,13 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       if (consentBlocked(res)) return;
       try {
         const body = await readJsonBody(req);
-        if (!pmEnabled && String(body.market ?? "base") !== "base") {
+        const reqMarket = String(body.market ?? "base");
+        if (reqMarket === "predictasiax") {
+          if (!paxEnabled) {
+            sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+            return;
+          }
+        } else if (!pmEnabled && reqMarket !== "base") {
           sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
           return;
         }
@@ -1878,10 +1921,22 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
 
     if (req.method === "GET" && url.pathname === "/api/markets") {
       const venueParam = url.searchParams.get("venue") ?? "all";
-      const venue = (pmEnabled
-        ? (["base", "polymarket", "kalshi"].includes(venueParam) ? venueParam : "all")
-        : "base") as TerminalVenue | "all";
-      const list = await marketData.listMarkets(venue, 16);
+      const allowedVenues: TerminalVenue[] = [
+        "base",
+        ...(paxEnabled ? (["predictasiax"] as const) : []),
+        ...(pmEnabled ? (["polymarket", "kalshi"] as const) : []),
+      ];
+      if (venueParam === "all") {
+        const results = await Promise.all(allowedVenues.map((v) => marketData.listMarkets(v, 16)));
+        const rows = results.flatMap((r) => r.rows);
+        const errors = Object.assign({}, ...results.map((r) => r.errors));
+        watchlist.updateObservedPrices(rows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
+        sendJson(res, 200, { ok: true, rows, errors, fetchedAt: new Date().toISOString() });
+        return;
+      }
+      const venue = (allowedVenues.includes(venueParam as TerminalVenue) ? venueParam : "base") as TerminalVenue;
+      const list = await marketData.listMarkets(venue, 24);
+      watchlist.updateObservedPrices(list.rows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
       sendJson(res, 200, { ok: true, ...list });
       return;
     }
@@ -1890,18 +1945,22 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       const venue = url.searchParams.get("venue") as TerminalVenue | null;
       const rangeParam = url.searchParams.get("range") ?? "1W";
       const range = (["1D", "1W", "1M"].includes(rangeParam) ? rangeParam : "1W") as ChartRange;
-      if (!venue || !["base", "polymarket", "kalshi"].includes(venue)) {
-        sendJson(res, 400, { ok: false, error: "venue must be base, polymarket or kalshi." });
+      if (!venue || !["base", "polymarket", "kalshi", "predictasiax"].includes(venue)) {
+        sendJson(res, 400, { ok: false, error: "venue must be base, predictasiax, polymarket or kalshi." });
         return;
       }
-      if (!pmEnabled && venue !== "base") {
+      if (venue === "predictasiax" && !paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      if (!pmEnabled && (venue === "polymarket" || venue === "kalshi")) {
         sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
         return;
       }
       const ref: Record<string, string> = {};
-      for (const k of ["poolAddress", "clobTokenId", "ticker", "seriesTicker"]) {
+      for (const k of ["poolAddress", "clobTokenId", "ticker", "seriesTicker", "marketId", "eventId"]) {
         const v = url.searchParams.get(k);
-        if (v) ref[k] = v.slice(0, 120);
+        if (v) ref[k] = v.slice(0, 140);
       }
       try {
         const candles = await marketData.history(venue, ref, range);
@@ -1910,6 +1969,208 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
       return;
+    }
+
+    // ---- Watchlist (local persistent ~/.nami/watchlist.json) ----
+    if (req.method === "GET" && url.pathname === "/api/watchlist") {
+      sendJson(res, 200, { ok: true, items: watchlist.list() });
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/watchlist") {
+      try {
+        const body = await readJsonBody(req);
+        const venue = String(body.venue ?? "") as TerminalVenue;
+        if (!["base", "predictasiax", "polymarket", "kalshi"].includes(venue)) throw new Error("Unknown venue.");
+        const marketId = String(body.marketId ?? "").trim();
+        if (!marketId) throw new Error("marketId is required.");
+        const item = watchlist.upsert({
+          venue,
+          marketId,
+          title: String(body.title ?? marketId).slice(0, 200),
+          price: Number.isFinite(Number(body.price)) ? Number(body.price) : 0,
+          category: typeof body.category === "string" ? body.category.slice(0, 64) : undefined,
+          url: typeof body.url === "string" ? body.url.slice(0, 300) : undefined,
+        });
+        sendJson(res, 200, { ok: true, item, items: watchlist.list() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/watchlist/")) {
+      const targetId = decodeURIComponent(url.pathname.slice("/api/watchlist/".length));
+      const removed = watchlist.remove(targetId);
+      sendJson(res, 200, { ok: true, removed, items: watchlist.list() });
+      return;
+    }
+
+    // ---- PredictAsiaX Specialized Terminal & Tereno Execution Bridge ----
+    if (url.pathname.startsWith("/api/pax/")) {
+      if (!paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/pax/markets") {
+        try {
+          const region = (url.searchParams.get("region") || "all").toLowerCase();
+          const category = (url.searchParams.get("category") || "").trim().toLowerCase();
+          const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+          const [list, categories] = await Promise.all([
+            marketData.listMarkets("predictasiax", 40),
+            marketData.paxCategories().catch(() => []),
+          ]);
+          let rows = list.rows;
+          if (region === "asia") rows = rows.filter((r) => r.isAsiaFocused);
+          if (category && category !== "all") rows = rows.filter((r) => (r.category || "").toLowerCase() === category);
+          if (q) rows = rows.filter((r) => `${r.title} ${r.id} ${r.category || ""}`.toLowerCase().includes(q));
+          watchlist.updateObservedPrices(list.rows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
+          sendJson(res, 200, {
+            ok: true,
+            rows,
+            categories,
+            attribution: "Market data via PredictAsiaX",
+            intelligenceAttribution: "Intelligence powered by Tereno",
+            fetchedAt: list.fetchedAt,
+          });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      const paxDetailMatch = /^\/api\/pax\/markets\/([^/]+)$/.exec(url.pathname);
+      if (req.method === "GET" && paxDetailMatch) {
+        const marketId = decodeURIComponent(paxDetailMatch[1]!);
+        try {
+          const [orderbook, resolution] = await Promise.all([
+            marketData.paxOrderBook(marketId).catch(() => null),
+            marketData.paxResolution(marketId).catch(() => null),
+          ]);
+          sendJson(res, 200, {
+            ok: true,
+            marketId,
+            orderbook,
+            resolution,
+            attribution: "Market data via PredictAsiaX",
+            intelligenceAttribution: "Intelligence powered by Tereno",
+          });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/pax/connect/status") {
+        if (!options.bridge || !options.bridge.hasIntelSigner()) {
+          sendJson(res, 200, { ok: true, connected: false, walletReady: false, connections: [], note: "Unlock or create an Intel Wallet to connect via Tereno Device Connect." });
+          return;
+        }
+        try {
+          const data = await options.bridge.getPaxConnectStatus();
+          sendJson(res, 200, { ok: true, walletReady: true, ...data });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/connect/start") {
+        if (consentBlocked(res)) return;
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const operatorId = typeof req.headers["x-nami-cloud-user-id"] === "string" ? req.headers["x-nami-cloud-user-id"] : null;
+          const started = await options.bridge.startPaxDeviceConnect({ operatorId });
+          sendJson(res, 201, { ok: true, ...started });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/connect/poll") {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const flowId = String(body.flowId ?? "").trim();
+          if (!flowId) throw new Error("flowId is required.");
+          const resPoll = await options.bridge.pollPaxDeviceConnect(flowId);
+          sendJson(res, 200, { ok: true, ...resPoll });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/connect/revoke") {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const connectionId = String(body.connectionId ?? "").trim();
+          if (!connectionId) throw new Error("connectionId is required.");
+          const resRev = await options.bridge.revokePaxConnect(connectionId);
+          sendJson(res, 200, { ok: true, ...resRev });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/orders/quote") {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const quote = await options.bridge.quotePaxOrder(body);
+          sendJson(res, 200, { ok: true, ...quote });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/orders/simulate") {
+        if (consentBlocked(res)) return;
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const price = Number(body.price);
+          const size = Number(body.size);
+          if (!Number.isFinite(price) || !Number.isFinite(size) || price * size > 1.0001) {
+            throw new Error("Simulated PAX demo intents are strictly capped at $1.00 virtual USDT.");
+          }
+          const idempotencyKey = String(body.idempotencyKey ?? `nami_sim_${Date.now()}_${randomBytes(4).toString("hex")}`);
+          const executed = await options.bridge.executePaxOrder({
+            ...body,
+            idempotencyKey,
+            operatorId: typeof req.headers["x-nami-cloud-user-id"] === "string" ? req.headers["x-nami-cloud-user-id"] : undefined,
+          });
+          sendJson(res, 201, { ok: true, ...executed });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      const paxRcptMatch = /^\/api\/pax\/receipts\/([^/]+)$/.exec(url.pathname);
+      if (req.method === "GET" && paxRcptMatch) {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const receipt = await options.bridge.getPaxReceipt(decodeURIComponent(paxRcptMatch[1]!));
+          sendJson(res, 200, { ok: true, ...receipt });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
     }
 
     if (req.method === "GET" && url.pathname === "/api/paper") {
@@ -1924,8 +2185,12 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const venue = String(body.venue ?? "") as TerminalVenue;
         const side = String(body.side ?? "") as PaperSide;
         const sizeUsd = Number(body.sizeUsd);
-        if (!["base", "polymarket", "kalshi"].includes(venue)) throw new Error("Unknown venue.");
-        if (!pmEnabled && venue !== "base") {
+        if (!["base", "polymarket", "kalshi", "predictasiax"].includes(venue)) throw new Error("Unknown venue.");
+        if (venue === "predictasiax" && !paxEnabled) {
+          sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+          return;
+        }
+        if (!pmEnabled && (venue === "polymarket" || venue === "kalshi")) {
           sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
           return;
         }

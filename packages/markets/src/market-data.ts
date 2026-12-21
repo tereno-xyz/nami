@@ -9,7 +9,7 @@
  * others. Nothing here signs, trades or spends.
  */
 
-export type TerminalVenue = "base" | "polymarket" | "kalshi";
+export type TerminalVenue = "base" | "polymarket" | "kalshi" | "predictasiax";
 export type ChartRange = "1D" | "1W" | "1M";
 
 export interface MarketRow {
@@ -26,7 +26,31 @@ export interface MarketRow {
   liquidityUsd: number | null;
   url?: string;
   endDate?: string | null;
+  category?: string;
+  isAsiaFocused?: boolean;
+  attribution?: string;
   ref: Record<string, string>;
+}
+
+export interface PaxOrderBookSummary {
+  marketId: string;
+  bids: Array<{ price: string; size: string }>;
+  asks: Array<{ price: string; size: string }>;
+  bestBid: string | null;
+  bestAsk: string | null;
+  spread: string | null;
+  attribution: "Market data via PredictAsiaX";
+}
+
+export interface PaxResolutionSummary {
+  marketId: string;
+  status: string;
+  pendingOutcome: string | null;
+  settledOutcome: string | null;
+  settlementTime: string | null;
+  rulesText: string | null;
+  resolutionSource: string | null;
+  attribution: "Market data via PredictAsiaX";
 }
 
 export interface Candle {
@@ -47,6 +71,9 @@ export interface VenueListResult {
 const GECKO = "https://api.geckoterminal.com/api/v2";
 const GAMMA = "https://gamma-api.polymarket.com";
 const CLOB = "https://clob.polymarket.com";
+const PAX_API = "https://api.predictasiax.com";
+const PAX_ASIA_RE =
+  /\b(?:asia|asian|japan|tokyo|nikkei|boj|yen|china|beijing|pboc|yuan|hong kong|taiwan|tsmc|korea|seoul|kospi|k-?pop|singapore|india|nifty|rbi|indonesia|vietnam|thailand|philippines|malaysia|asean|apac|samsung|sony|nintendo|alibaba|tencent|byd)\b/i;
 const KALSHI = [
   "https://api.elections.kalshi.com/trade-api/v2",
   "https://trading-api.kalshi.com/trade-api/v2",
@@ -128,12 +155,13 @@ export class MarketDataClient {
 
   async listMarkets(venue: TerminalVenue | "all" = "all", limit = 16): Promise<VenueListResult> {
     const safeLimit = Math.max(1, Math.min(100, Math.floor(Number.isFinite(limit) ? limit : 16)));
-    const venues: TerminalVenue[] = venue === "all" ? ["base", "polymarket", "kalshi"] : [venue];
+    const venues: TerminalVenue[] = venue === "all" ? ["base", "predictasiax", "polymarket", "kalshi"] : [venue];
     const errors: VenueListResult["errors"] = {};
     const results = await Promise.all(
       venues.map(async (v) => {
         try {
           if (v === "base") return await this.cached(`list:base:${safeLimit}`, () => this.listBase(safeLimit));
+          if (v === "predictasiax") return await this.cached(`list:pax:${safeLimit}`, () => this.listPredictAsiaX(safeLimit));
           if (v === "polymarket") return await this.cached(`list:poly:${safeLimit}`, () => this.listPolymarket(safeLimit));
           return await this.cached(`list:kalshi:${safeLimit}`, () => this.listKalshi(safeLimit));
         } catch (err) {
@@ -155,8 +183,67 @@ export class MarketDataClient {
     const key = `hist:${venue}:${JSON.stringify(ref)}:${range}`;
     return this.cached(key, async () => {
       if (venue === "base") return this.baseHistory(ref, range);
+      if (venue === "predictasiax") return this.paxHistory(ref, range);
       if (venue === "polymarket") return this.polymarketHistory(ref, range);
       return this.kalshiHistory(ref, range);
+    });
+  }
+
+  async paxOrderBook(marketId: string): Promise<PaxOrderBookSummary> {
+    return this.cached(`pax:ob:${marketId}`, async () => {
+      const body = (await this.getJson(`${PAX_API}/v1/markets/${encodeURIComponent(marketId)}/orderbook`)) as Record<string, unknown>;
+      const root = (body.data && typeof body.data === "object" ? body.data : body) as Record<string, unknown>;
+      const mapLvl = (x: unknown) => {
+        const r = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+        const p = r.price !== undefined ? String(r.price) : "";
+        const s = r.size !== undefined ? String(r.size) : "";
+        return p && s ? { price: p, size: s } : null;
+      };
+      const bids = (Array.isArray(root.bids) ? root.bids : []).map(mapLvl).filter((x): x is { price: string; size: string } => x !== null).slice(0, 12);
+      const asks = (Array.isArray(root.asks) ? root.asks : []).map(mapLvl).filter((x): x is { price: string; size: string } => x !== null).slice(0, 12);
+      const bestBid = bids[0]?.price ?? null;
+      const bestAsk = asks[0]?.price ?? null;
+      const spread = bestBid && bestAsk && Number(bestAsk) >= Number(bestBid)
+        ? (Number(bestAsk) - Number(bestBid)).toFixed(4).replace(/0+$/, "")
+        : null;
+      return {
+        marketId,
+        bids,
+        asks,
+        bestBid,
+        bestAsk,
+        spread,
+        attribution: "Market data via PredictAsiaX" as const,
+      };
+    });
+  }
+
+  async paxResolution(marketId: string): Promise<PaxResolutionSummary> {
+    return this.cached(`pax:res:${marketId}`, async () => {
+      const body = (await this.getJson(`${PAX_API}/v1/markets/${encodeURIComponent(marketId)}/resolution`)) as { data?: Record<string, unknown> };
+      const d = body.data ?? {};
+      return {
+        marketId,
+        status: String(d.status ?? "open"),
+        pendingOutcome: d.pending_outcome ? String(d.pending_outcome) : null,
+        settledOutcome: d.settled_outcome ? String(d.settled_outcome) : null,
+        settlementTime: typeof d.settlement_time === "string" ? d.settlement_time : null,
+        rulesText: typeof d.rules_text === "string" ? d.rules_text : null,
+        resolutionSource: typeof d.resolution_source === "string" ? d.resolution_source : null,
+        attribution: "Market data via PredictAsiaX" as const,
+      };
+    });
+  }
+
+  async paxCategories(): Promise<Array<{ category: string; marketCount: number; volumeUsdt: string }>> {
+    return this.cached("pax:categories", async () => {
+      const body = (await this.getJson(`${PAX_API}/v1/markets/categories`)) as { data?: { categories?: Array<Record<string, unknown>> } };
+      const list = Array.isArray(body.data?.categories) ? body.data!.categories : [];
+      return list.map((c) => ({
+        category: String(c.category ?? "General"),
+        marketCount: num(c.n_markets) ?? 0,
+        volumeUsdt: String(c.volume_usdt ?? "0"),
+      }));
     });
   }
 
@@ -323,5 +410,91 @@ export class MarketDataClient {
       });
     }
     return out;
+  }
+
+  // ---------------- PredictAsiaX (PAX) ----------------
+  private async listPredictAsiaX(limit: number): Promise<MarketRow[]> {
+    const body = (await this.getJson(`${PAX_API}/v1/events?limit=${Math.min(50, Math.max(20, limit * 2))}`)) as {
+      data?: { events?: Array<Record<string, unknown>> };
+    };
+    const events = Array.isArray(body.data?.events) ? body.data!.events : [];
+    const seen = new Set<string>();
+    const rows: MarketRow[] = [];
+    for (const ev of events) {
+      const evCat = String(ev.category ?? "General");
+      const evDate = typeof ev.event_date === "string" ? ev.event_date : null;
+      const evId = String(ev.id ?? "");
+      const top = Array.isArray(ev.top_markets) ? (ev.top_markets as Array<Record<string, unknown>>) : [];
+      for (const m of top) {
+        const id = String(m.id ?? "");
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const title = String(m.title ?? ev.title ?? id);
+        const yes = num(m.yes_price) ?? 0.5;
+        const vol = num(m.volume);
+        rows.push({
+          venue: "predictasiax",
+          id,
+          kind: "prediction",
+          title,
+          symbol: "YES",
+          price: yes,
+          change24h: null,
+          volume24hUsd: vol,
+          liquidityUsd: null,
+          url: `https://predictasiax.com/markets/${encodeURIComponent(id)}`,
+          endDate: evDate,
+          category: evCat,
+          isAsiaFocused: PAX_ASIA_RE.test(`${title} ${evCat} ${String(ev.subtitle ?? "")}`),
+          attribution: "Market data via PredictAsiaX",
+          ref: { marketId: id, eventId: evId },
+        });
+      }
+    }
+    rows.sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0));
+    return rows.slice(0, limit);
+  }
+
+  private async paxHistory(ref: Record<string, string>, range: ChartRange): Promise<Candle[]> {
+    const marketId = ref.marketId || ref.id;
+    if (!marketId) throw new Error("marketId is required for PredictAsiaX history.");
+    const paxRange = range === "1D" ? "1d" : range === "1W" ? "1w" : "1m";
+    try {
+      const body = (await this.getJson(
+        `${PAX_API}/v1/data/history?market_id=${encodeURIComponent(marketId)}&range=${paxRange}`,
+      )) as { data?: { points?: Array<Record<string, unknown>> } };
+      const pts = Array.isArray(body.data?.points) ? body.data!.points : [];
+      const mapped = pts
+        .map((pt) => {
+          const t = num(pt.ts_ms);
+          const yes = num(pt.yes);
+          if (t === null || yes === null) return null;
+          return { t, o: yes, h: yes, l: yes, c: yes, v: 0 };
+        })
+        .filter((c): c is Candle => c !== null);
+      if (mapped.length > 0) return mapped;
+    } catch {
+      // Fallback to candles endpoint
+    }
+    const interval = range === "1D" ? "1h" : range === "1W" ? "4h" : "1d";
+    const cBody = (await this.getJson(
+      `${PAX_API}/v1/markets/${encodeURIComponent(marketId)}/candles?interval=${interval}&limit=48`,
+    )) as { data?: { candles?: Array<Record<string, unknown>> } };
+    const candles = Array.isArray(cBody.data?.candles) ? cBody.data!.candles : [];
+    return candles
+      .map((c) => {
+        const t = num(c.start_ms);
+        const close = num(c.close);
+        if (t === null || close === null) return null;
+        return {
+          t,
+          o: num(c.open) ?? close,
+          h: num(c.high) ?? close,
+          l: num(c.low) ?? close,
+          c: close,
+          v: num(c.volume) ?? 0,
+        };
+      })
+      .filter((c): c is Candle => c !== null);
   }
 }

@@ -10,7 +10,7 @@ import {
 } from "@tereno/nami-economics";
 import type { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import { NAMI_CHARACTER } from "./character.js";
-import { createNamiPlugin, type NamiLiveActivitySnapshot } from "./runtime-adapter.js";
+import { createNamiPlugin, type NamiLiveActivitySnapshot, type UiMarketContext } from "./runtime-adapter.js";
 
 export type LlmProviderId = "openai" | "anthropic" | "gemini" | "ollama" | "gaib-kiosk" | "none";
 
@@ -29,7 +29,7 @@ export interface ChatEngineOptions {
   requestPaidCheckApproval?: (input: {
     address: string;
     baseMode: "launch" | "contract" | "holders";
-    market?: "base" | "polymarket" | "kalshi" | "cross-venue";
+    market?: "base" | "polymarket" | "kalshi" | "predictasiax" | "cross-venue";
     question?: string;
     ticker?: string;
   }) => { id: string; title: string; amountUsd: number } | null;
@@ -167,12 +167,13 @@ export class NamiChatSession {
   private readonly env: Record<string, string | undefined>;
   private readonly fetchImpl: typeof fetch;
   private liveActivityGetter?: () => NamiLiveActivitySnapshot | null;
+  private currentUiContext: UiMarketContext | null = null;
   private questDryRunHandler?: (questId?: string) => Promise<string>;
   private consentChecker?: () => { accepted: boolean; version: string };
   private paidCheckApprovalHandler?: (input: {
     address: string;
     baseMode: "launch" | "contract" | "holders";
-    market?: "base" | "polymarket" | "kalshi" | "cross-venue";
+    market?: "base" | "polymarket" | "kalshi" | "predictasiax" | "cross-venue";
     question?: string;
     ticker?: string;
   }) => { id: string; title: string; amountUsd: number } | null;
@@ -192,7 +193,9 @@ export class NamiChatSession {
       ledger: options.ledger,
       bridge: options.bridge,
       predictionMarkets: this.isPredictionEnabled(),
+      paxEnabled: this.isPaxEnabled(),
       getLiveActivity: () => this.liveActivityGetter?.() ?? null,
+      getUiContext: () => this.currentUiContext,
       checkConsent: () => (this.consentChecker ? this.consentChecker() : { accepted: true, version: "" }),
       requestPaidCheckApproval: (input) => this.paidCheckApprovalHandler?.(input) ?? null,
       runSafeQuestDryRun: (questId) => {
@@ -208,6 +211,10 @@ export class NamiChatSession {
     return this.env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
   }
 
+  private isPaxEnabled(): boolean {
+    return this.env.NAMI_PAX_ENABLED?.trim().toLowerCase() === "true";
+  }
+
   /** Attaches read-only runtime context, consent/approval hooks & safe $0 quest dry-run hook from the local dashboard/daemon. */
   attachRuntimeHooks(hooks: {
     getLiveActivity?: () => NamiLiveActivitySnapshot | null;
@@ -216,7 +223,7 @@ export class NamiChatSession {
     requestPaidCheckApproval?: (input: {
       address: string;
       baseMode: "launch" | "contract" | "holders";
-      market?: "base" | "polymarket" | "kalshi" | "cross-venue";
+      market?: "base" | "polymarket" | "kalshi" | "predictasiax" | "cross-venue";
       question?: string;
       ticker?: string;
     }) => { id: string; title: string; amountUsd: number } | null;
@@ -254,13 +261,16 @@ export class NamiChatSession {
   async send(
     userText: string,
     origin: ChannelOrigin = "cli",
+    uiContext?: UiMarketContext | null,
   ): Promise<ChatTurnResult> {
+    this.currentUiContext = uiContext ?? null;
     const trimmed = userText.trim();
     const pmOn = this.isPredictionEnabled();
+    const paxOn = this.isPaxEnabled();
     if (!trimmed) {
       return {
-        reply: pmOn
-          ? "Enter a Base address, Polymarket/Kalshi question, or command (`budget`, `quests`)."
+        reply: pmOn || paxOn
+          ? "Enter a Base address, PredictAsiaX/Polymarket/Kalshi question, or command (`budget`, `quests`)."
           : "Enter a Base 0x address or command (`budget`, `quests`).",
         mode: "deterministic_fallback",
       };
@@ -272,8 +282,9 @@ export class NamiChatSession {
       content: { text: trimmed, source: origin },
     } as unknown as Memory;
 
-    // 0. Prediction markets are off unless the owner explicitly enables them (restricted in many jurisdictions)
-    if (!pmOn && PREDICTION_TOPIC.test(trimmed)) {
+    // 0. Prediction markets are off unless the owner explicitly enables them (or PAX is enabled for PAX topics)
+    const isPaxTopic = paxOn && (/\b(predictasiax|pax\b)\b/i.test(trimmed) || uiContext?.selectedMarket?.venue === "predictasiax");
+    if (!pmOn && !isPaxTopic && PREDICTION_TOPIC.test(trimmed)) {
       return { reply: PREDICTION_OFF_REPLY, mode: "deterministic_fallback" };
     }
 

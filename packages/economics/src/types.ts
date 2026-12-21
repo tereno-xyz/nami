@@ -37,7 +37,7 @@ export interface LlmInferenceIntent {
 
 export interface FinancialExecutionIntent {
   kind: "financial_execution";
-  venue: "base" | "polymarket" | "kalshi";
+  venue: "base" | "polymarket" | "kalshi" | "predictasiax";
   action: string;
   subject: string;
   notionalUsd: number;

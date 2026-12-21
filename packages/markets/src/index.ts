@@ -3,6 +3,8 @@ export * from "./base-adapter.js";
 export * from "./base-execution.js";
 export * from "./polymarket-adapter.js";
 export * from "./kalshi-adapter.js";
+export * from "./pax-adapter.js";
+export * from "./watchlist.js";
 export * from "./quest-worker.js";
 export * from "./watcher.js";
 export * from "./market-data.js";
