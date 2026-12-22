@@ -64,6 +64,20 @@ import { buildWeeklyReport } from "./report.js";
 import { buildProgress, ProgressStore, stopRespectedDays, XP_RULES, type DisciplineInput, type ProgressView } from "./progress.js";
 import { calibrationView, forecastYes, oracleStartFromEnv, tiltPause } from "./oracle-run.js";
 import { pickReplay, ReplayStore } from "./replay.js";
+import { WebSocket as NodeWebSocket } from "ws";
+import {
+  buildOverlayState,
+  CrowdTally,
+  isLiveScene,
+  KickChat,
+  kickSlug,
+  LiveStore,
+  parseFocus,
+  parseVote,
+  renderOverlayHtml,
+  type KickChatLike,
+  type WsLike,
+} from "./live.js";
 import { isShopItem, WARDROBE_CATALOG, WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
 import { TrustStore, parseAddress, parseAgentId, terenoIdentityLookup, type SummaryReader, type TrustContext } from "./trust.js";
 
@@ -107,6 +121,8 @@ export interface DashboardOptions {
    * server still binds to 127.0.0.1. Null/undefined = strictly local.
    */
   hosted?: HostedMode | null;
+  /** F5: replaces the Kick chat reader (tests). Default: a guest, read-only reader of kick.com chat. */
+  createKickChat?: (onMessage: (user: string, content: string) => void) => KickChatLike;
   /** Test seam: replaces the Base read of the Reputation Registry. */
   trustReader?: SummaryReader;
 }
@@ -422,6 +438,42 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const progressStore = new ProgressStore(join(homeDir, "progress.json"));
   const paxSnapshotPath = join(homeDir, "pax-snapshot.json");
   const replayStore = new ReplayStore(join(homeDir, "replays.json"));
+  // F5 · Live (Kick). The tally is only a scoreboard: nothing here reaches orders or approvals (R-C3).
+  const liveStore = new LiveStore(join(homeDir, "live.json"));
+  const crowd = new CrowdTally();
+  crowd.setRound(liveStore.get().focus?.marketId ?? null);
+  const onKickMessage = (user: string, content: string) => {
+    const side = parseVote(content);
+    if (side) crowd.vote(user, side);
+  };
+  const kickChat: KickChatLike = options.createKickChat
+    ? options.createKickChat(onKickMessage)
+    : new KickChat(onKickMessage, {
+        fetch: (...a) => fetch(...a),
+        openSocket: (u) => new NodeWebSocket(u, { headers: { origin: "https://kick.com" } }) as unknown as WsLike,
+        setTimer: (fn, ms) => setTimeout(fn, ms),
+        clearTimer: (t) => clearTimeout(t as NodeJS.Timeout),
+      });
+  if (liveStore.get().kickChannel) kickChat.connect(liveStore.get().kickChannel!);
+  const overlayUrlFor = (req: IncomingMessage): string | null => {
+    const token = liveStore.get().token;
+    if (options.hosted) return options.hosted.agentId ? `${options.hosted.publicOrigin}/_cloud/overlay/${options.hosted.agentId}/${token}` : null;
+    const host = String(req.headers.host ?? "127.0.0.1");
+    return /^[a-z0-9.\-\[\]:]+$/i.test(host) ? `http://${host}/overlay/${token}` : null;
+  };
+  const liveView = (req: IncomingMessage) => {
+    const st = liveStore.get();
+    return {
+      ok: true,
+      scene: st.scene,
+      kickChannel: st.kickChannel,
+      chat: kickChat.view(),
+      crowd: crowd.view(),
+      recentVotes: kickChat.view().status === "connected" ? crowd.recentVotes() : [],
+      focus: st.focus,
+      overlayUrl: overlayUrlFor(req),
+    };
+  };
 
   /** R-P1 inputs from the practice book and Replay (the ledger gives the rest). */
   function disciplineInput(now = new Date()): DisciplineInput {
@@ -993,6 +1045,55 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     // In hosted mode, EVERY route (including static HTML/assets) must come through the authenticated gateway.
     if (options.hosted && !isHostedProxyRequest(req, options.hosted)) {
       sendJson(res, 403, { ok: false, error: "Requests to NAMI must come from the authenticated gateway." });
+      return;
+    }
+
+    // F5 overlay: an OBS browser source holds no session, so the unguessable token in the path is the key.
+    const overlayMatch = /^\/overlay\/([0-9a-f]{48})(\/state|\/avatar\.png)?$/.exec(url.pathname);
+    if (req.method === "GET" && url.pathname.startsWith("/overlay/")) {
+      const st = liveStore.get();
+      const a = Buffer.from(overlayMatch?.[1] ?? "");
+      const b = Buffer.from(st.token);
+      if (!overlayMatch || a.length !== b.length || !timingSafeEqual(a, b)) {
+        sendJson(res, 404, { ok: false, error: "Unknown overlay." });
+        return;
+      }
+      const sub = overlayMatch[2] ?? "";
+      if (sub === "/avatar.png") {
+        if (!existsSync(avatarFile)) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=3600" });
+        res.end(readFileSync(avatarFile));
+        return;
+      }
+      if (sub === "/state") {
+        const snap = paperBook.snapshot();
+        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        res.end(
+          JSON.stringify(
+            buildOverlayState({
+              settings: st,
+              positions: snap.positions,
+              history: snap.history,
+              crowd: crowd.view(),
+              chat: kickChat.view(),
+              sceneOverride: url.searchParams.get("scene"),
+            }),
+          ),
+        );
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "content-security-policy":
+          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+        "referrer-policy": "no-referrer",
+      });
+      res.end(renderOverlayHtml(st.token));
       return;
     }
 
@@ -2459,6 +2560,46 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/live") {
+      sendJson(res, 200, liveView(req));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/live") {
+      try {
+        const body = await readJsonBody(req);
+        const patch: Parameters<LiveStore["update"]>[0] = {};
+        if (body.scene !== undefined) {
+          if (!isLiveScene(body.scene)) throw new Error("scene must be starting, battle, loot or brb.");
+          patch.scene = body.scene;
+        }
+        if (body.kickChannel !== undefined) {
+          const slug = body.kickChannel === null || body.kickChannel === "" ? null : kickSlug(body.kickChannel);
+          if (body.kickChannel && !slug) throw new Error("Use your Kick channel name, e.g. kick.com/yourname.");
+          patch.kickChannel = slug;
+        }
+        if (body.focus !== undefined) patch.focus = body.focus === null ? null : parseFocus(body.focus);
+        const prev = liveStore.get();
+        const next = Object.keys(patch).length ? liveStore.update(patch) : prev;
+        if (patch.kickChannel !== undefined && patch.kickChannel !== prev.kickChannel) {
+          if (patch.kickChannel) kickChat.connect(patch.kickChannel);
+          else kickChat.disconnect();
+        } else if (patch.kickChannel && kickChat.view().status === "error") kickChat.connect(patch.kickChannel);
+        crowd.setRound(next.focus?.marketId ?? null);
+        if (body.newRound === true) crowd.newRound();
+        sendJson(res, 200, liveView(req));
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : "Bad live settings." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/live/rotate") {
+      liveStore.rotate();
+      sendJson(res, 200, liveView(req));
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/replay/seal") {
       if (!paxEnabled) {
         sendJson(res, 403, { ok: false, error: "Replay uses resolved PredictAsiaX markets (set NAMI_PAX_ENABLED=true)." });
@@ -2545,6 +2686,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     close: async () => {
       clearInterval(progressTimer);
       clearInterval(shopTimer);
+      kickChat.disconnect();
       await companion?.close();
       await new Promise<void>((res, rej) => server.close((err) => (err ? rej(err) : res())));
     },

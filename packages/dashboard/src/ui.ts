@@ -947,6 +947,14 @@ export function renderAgentDashboardHtml(): string {
   }
   .live-pill i { width: 7px; height: 7px; border-radius: 50%; background: #FFFFFF; animation: gpPulse 1s infinite; }
   .crowd-chat { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; }
+  .live-scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .live-scenes .btn { padding-left: 4px; padding-right: 4px; font-size: 10.5px; }
+  .live-scenes .btn.on { border-color: var(--action); color: var(--action); }
+  #kickChannel { background: #09090F; color: var(--bone); border: 1px solid var(--line-2); padding: 6px 8px; font: 12px var(--mono); }
+  #kickChannel:focus { outline: 1px solid var(--cyan); }
+  .live-url { display: flex; gap: 4px; align-items: center; min-width: 0; }
+  .live-url code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: var(--muted); background: #09090F; padding: 6px 8px; }
+  .live-pill.on { color: var(--yes); border-color: var(--yes); }
   .crowd-chat p { margin: 0; background: #09090F; border-left: 2px solid var(--line-2); padding: 5px 8px; }
   .crowd-chat p b { font-family: var(--mono); font-size: 10.5px; color: var(--cyan); margin-right: 6px; }
   .crowd-chat p.no b { color: var(--no); }
@@ -1623,17 +1631,29 @@ export function renderAgentDashboardHtml(): string {
         </div>
 
         <aside class="crowd-panel">
-          <span class="live-pill"><i></i>LIVE · KICK</span>
+          <span class="live-pill" id="gpKickPill"><i></i>KICK · OFF</span>
           <div class="eyebrow" style="font-size:10.5px;">CROWD vs NAMI</div>
-          <div class="tug-bar" style="height:24px;opacity:0.45;"><div class="tug-yes-fill" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-labels"><span class="tug-yes-lbl">CHAT YES —</span><span class="tug-no-lbl">— NO</span></div></div>
+          <div class="tug-bar" id="gpCrowdTug" style="height:24px;opacity:0.45;"><div class="tug-yes-fill" id="gpCrowdYes" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-labels"><span class="tug-yes-lbl" id="gpCrowdYesLbl">CHAT YES —</span><span class="tug-no-lbl" id="gpCrowdNoLbl">— NO</span></div></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <span class="buff-chip info" id="gpLiveNamiPick">NAMI: —</span>
             <span class="buff-chip warn" id="gpLiveOracleChip">○ UNSCANNED</span>
           </div>
           <div class="crowd-chat" id="gpCrowdChat">
-            <p style="color:var(--muted);">Kick chat is not connected yet. Once it is, chat votes show up here as a scoreboard next to NAMI’s pick.</p>
+            <p style="color:var(--muted);">Kick chat is not connected yet. Connect your channel below: chat votes with !yes or !no and the tally shows up here next to NAMI’s pick.</p>
           </div>
-          <div class="card-sub" style="margin-top:auto;font-size:11px;line-height:1.45;">Chat votes are a visual scoreboard only — they never place orders. Streamer Mode hides balances.</div>
+          <form id="kickForm" style="display:flex;gap:6px;" autocomplete="off">
+            <input id="kickChannel" placeholder="kick.com/yourchannel" maxlength="60" style="flex:1;min-width:0;" aria-label="Kick channel">
+            <button type="submit" class="btn secondary sm" id="kickConnectBtn">Connect</button>
+          </form>
+          <div class="eyebrow" style="font-size:10px;margin-top:4px;">OVERLAY SCENE · SHIFT+1–4</div>
+          <div class="live-scenes" id="liveScenes" role="group" aria-label="Overlay scene">
+            <button type="button" class="btn secondary sm" data-scene="starting">1 Starting</button>
+            <button type="button" class="btn secondary sm" data-scene="battle">2 Battle</button>
+            <button type="button" class="btn secondary sm" data-scene="loot">3 Loot</button>
+            <button type="button" class="btn secondary sm" data-scene="brb">4 BRB</button>
+          </div>
+          <div class="live-url"><code id="overlayUrl">—</code><button type="button" class="btn secondary sm" id="overlayCopyBtn">Copy</button><button type="button" class="btn secondary sm" id="overlayRotateBtn" title="New URL; the old one stops working">New URL</button></div>
+          <div class="card-sub" style="margin-top:auto;font-size:11px;line-height:1.45;">OBS: add the overlay URL as a Browser source (1920×1080). Add <code>?scene=battle</code> to pin a scene per OBS scene. Chat votes are a scoreboard only, they never place orders. The overlay shows no balance or wallet.</div>
         </aside>
       </section>
 
@@ -2671,7 +2691,10 @@ function setGameplayStage(stageNum) {
     }
   } else if (s === 3) {
     syncLiveLootPanel();
-    updateRpgDialogue('Live view for Kick: the quest, its real order timeline and what you risk. Streamer Mode hides balances; Crowd vs NAMI waits for your Kick chat.', 'LIVE · STREAMER OVERLAY');
+    loadLive();
+    updateRpgDialogue(liveState && liveState.chat && liveState.chat.status === 'connected'
+      ? 'Live on kick.com/' + liveState.chat.channel + ': chat votes with !yes or !no. Votes are a scoreboard, they never place an order. Shift+1–4 switches the overlay scene.'
+      : 'Live view for Kick: the quest, its real order timeline and what you risk. Connect your Kick channel on the right for Crowd vs NAMI, and add the overlay URL to OBS.', 'LIVE · STREAMER OVERLAY');
   } else {
     renderGpRadar();
     updateRpgDialogue(noQuest
@@ -3414,6 +3437,88 @@ document.getElementById('namiMicBtn').addEventListener('click', openChat);
 document.getElementById('chatCloseBtn').addEventListener('click', closeChat);
 document.getElementById('chatScrim').addEventListener('click', closeChat);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
+
+/* F5 · Live (Kick): overlay scene, Crowd vs NAMI tally, overlay URL. Votes never reach orders (R-C3). */
+var liveState = null; // var: setGameplayStage may read it before this line runs
+let liveFocusKey = '';
+function renderLive(v) {
+  if (!v || !v.ok) return;
+  liveState = v;
+  const chatOn = v.chat && v.chat.status === 'connected';
+  const pill = document.getElementById('gpKickPill');
+  if (pill) {
+    pill.className = 'live-pill' + (chatOn ? ' on' : '');
+    pill.lastChild.textContent = chatOn ? 'KICK · ' + String(v.chat.channel).toUpperCase() : v.chat && v.chat.status === 'connecting' ? 'KICK · CONNECTING' : v.chat && v.chat.status === 'error' ? 'KICK · ERROR' : 'KICK · OFF';
+  }
+  const ch = document.getElementById('kickChannel');
+  if (ch && document.activeElement !== ch) ch.value = v.kickChannel ? 'kick.com/' + v.kickChannel : '';
+  const btn = document.getElementById('kickConnectBtn');
+  if (btn) btn.textContent = v.kickChannel ? 'Disconnect' : 'Connect';
+  const tug = document.getElementById('gpCrowdTug');
+  const c = v.crowd || {};
+  if (tug) tug.style.opacity = chatOn && c.total ? '1' : '0.45';
+  const yes = document.getElementById('gpCrowdYes');
+  if (yes) yes.style.width = (chatOn && c.yesPct != null ? Math.max(2, Math.min(98, c.yesPct)) : 50) + '%';
+  setTxt('gpCrowdYesLbl', chatOn && c.yesPct != null ? 'CHAT YES ' + c.yesPct + '%' : 'CHAT YES —');
+  setTxt('gpCrowdNoLbl', chatOn && c.yesPct != null ? (100 - c.yesPct) + '% NO · ' + c.total : '— NO');
+  const box = document.getElementById('gpCrowdChat');
+  if (box) {
+    box.textContent = '';
+    const line = (html, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.append(...html); box.appendChild(p); };
+    if (!chatOn) {
+      const msg = v.chat && v.chat.status === 'error' ? 'Kick chat: ' + (v.chat.error || 'not reachable') + ' NAMI retries on its own.' : v.chat && v.chat.status === 'connecting' ? 'Connecting to kick.com/' + v.chat.channel + '…' : 'Kick chat is not connected yet. Connect your channel below: chat votes with !yes or !no and the tally shows up here next to NAMI’s pick.';
+      const sp = document.createElement('span'); sp.style.color = 'var(--muted)'; sp.textContent = msg; line([sp]);
+    } else if (!(v.recentVotes || []).length) {
+      const sp = document.createElement('span'); sp.style.color = 'var(--muted)'; sp.textContent = v.crowd && v.crowd.round ? 'Chat is connected. Waiting for the first !yes or !no on this quest.' : 'Chat is connected. Votes open when a quest is on the board.'; line([sp]);
+    } else {
+      v.recentVotes.forEach(r => { const b = document.createElement('b'); b.textContent = r.user; const t = document.createTextNode(r.side === 'YES' ? '!yes' : '!no'); line([b, t], r.side === 'NO' ? 'no' : ''); });
+    }
+  }
+  document.querySelectorAll('#liveScenes [data-scene]').forEach(b => b.classList.toggle('on', b.getAttribute('data-scene') === v.scene));
+  setTxt('overlayUrl', v.overlayUrl || 'Overlay URL unavailable here');
+}
+function loadLive() {
+  return fetch('/api/live', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(renderLive).catch(() => {});
+}
+function postLive(patch) {
+  return fetch('/api/live', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) })
+    .then(r => r.json()).then(v => { if (v && v.ok) renderLive(v); else if (v && v.error) updateRpgDialogue(v.error, 'LIVE · KICK'); }).catch(() => {});
+}
+function pushLiveFocus() {
+  if (gameplay.stage !== 2 && gameplay.stage !== 3) return;
+  const r = typeof term !== 'undefined' && term.sel && term.sel.kind === 'prediction' ? term.sel : null;
+  if (!r) return;
+  const key = r.venue + '|' + r.id + '|' + Math.round(Number(r.price) * 1000);
+  if (key === liveFocusKey) return;
+  liveFocusKey = key;
+  postLive({ focus: { venue: r.venue, marketId: r.id, title: r.title, yesPrice: Number(r.price) } });
+}
+setInterval(() => {
+  if (document.hidden) return;
+  try { pushLiveFocus(); } catch (_) {}
+  if (gameplay.stage === 3) loadLive();
+}, 2000);
+document.getElementById('kickForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('kickChannel');
+  if (liveState && liveState.kickChannel) { postLive({ kickChannel: null }); return; }
+  postLive({ kickChannel: input.value.trim() });
+});
+document.querySelectorAll('#liveScenes [data-scene]').forEach(b => b.addEventListener('click', () => postLive({ scene: b.getAttribute('data-scene') })));
+document.getElementById('overlayCopyBtn').addEventListener('click', () => {
+  if (liveState && liveState.overlayUrl && navigator.clipboard) navigator.clipboard.writeText(liveState.overlayUrl).then(() => updateRpgDialogue('Overlay URL copied. In OBS: Sources › + › Browser, paste it, 1920×1080.', 'LIVE · OVERLAY')).catch(() => {});
+});
+document.getElementById('overlayRotateBtn').addEventListener('click', () => {
+  fetch('/api/live/rotate', { method: 'POST' }).then(r => r.json()).then(v => { renderLive(v); updateRpgDialogue('New overlay URL. The old one stopped working: update the Browser source in OBS.', 'LIVE · OVERLAY'); }).catch(() => {});
+});
+document.addEventListener('keydown', (e) => {
+  if (gameplay.stage !== 3 || e.altKey || e.ctrlKey || e.metaKey) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (!e.shiftKey) return;
+  const scene = { Digit1: 'starting', Digit2: 'battle', Digit3: 'loot', Digit4: 'brb' }[e.code];
+  if (scene) { e.preventDefault(); postLive({ scene }); }
+});
 
 function setActivity(act) {
   if (typeof window.__namiSetActivity === 'function') window.__namiSetActivity(act);

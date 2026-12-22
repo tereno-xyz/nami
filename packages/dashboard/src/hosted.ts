@@ -16,6 +16,8 @@ export interface HostedMode {
   publicOrigin: string;
   /** Optional label shown in the console footer (e.g. the tenant's agent name). */
   label?: string;
+  /** The gateway's id for this agent; builds the public overlay URL (/_cloud/overlay/<id>/<token>). */
+  agentId?: string;
 }
 
 export const HOSTED_PROXY_HEADER = "x-nami-proxy-secret";
@@ -50,7 +52,9 @@ export function hostedModeFromEnv(env: Record<string, string | undefined>): Host
     throw new Error("NAMI_PUBLIC_ORIGIN must be an absolute http(s) origin with no path, e.g. https://cloud.example.com");
   }
   const label = env.NAMI_HOSTED_LABEL?.trim().slice(0, 64) || undefined;
-  return { proxySecret, publicOrigin, label };
+  const id = env.NAMI_HOSTED_AGENT_ID?.trim().toLowerCase() ?? "";
+  const agentId = /^[0-9a-f-]{36}$/.test(id) ? id : undefined;
+  return { proxySecret, publicOrigin, label, ...(agentId ? { agentId } : {}) };
 }
 
 function safeEquals(a: string, b: string): boolean {
