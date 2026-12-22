@@ -61,7 +61,9 @@ import { computeGoalProgress, dailyRealizedPnl, GoalStore } from "./goals.js";
 import { withPaxSnapshot } from "./pax-snapshot.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 import { buildWeeklyReport } from "./report.js";
-import { buildProgress, ProgressStore, type ProgressView } from "./progress.js";
+import { buildProgress, ProgressStore, stopRespectedDays, XP_RULES, type DisciplineInput, type ProgressView } from "./progress.js";
+import { calibrationView, forecastYes, tiltPause } from "./oracle-run.js";
+import { pickReplay, ReplayStore } from "./replay.js";
 import { isShopItem, WARDROBE_CATALOG, WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
 import { TrustStore, parseAddress, parseAgentId, terenoIdentityLookup, type SummaryReader, type TrustContext } from "./trust.js";
 
@@ -419,6 +421,37 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const companionWebRoot = resolve(options.companionWebDir ?? defaultCompanionWebDir());
   const progressStore = new ProgressStore(join(homeDir, "progress.json"));
   const paxSnapshotPath = join(homeDir, "pax-snapshot.json");
+  const replayStore = new ReplayStore(join(homeDir, "replays.json"));
+
+  /** R-P1 inputs from the practice book and Replay (the ledger gives the rest). */
+  function disciplineInput(now = new Date()): DisciplineInput {
+    const snap = paperBook.snapshot();
+    const progress = computeGoalProgress(goalStore.get(), 0);
+    const cap = progress.suggestedMaxPositionUsd;
+    const all = [...snap.positions, ...snap.history].filter((p) => p.venue !== "base");
+    const seals = all.map((p) => ({
+      at: p.openedAt,
+      checked: p.checkVerdict === "allow" || p.checkVerdict === "review",
+      withinLimits: !(cap > 0) || p.sizeUsd <= cap + 1e-9,
+    }));
+    return {
+      seals,
+      stopDays: goalStore.get().active ? stopRespectedDays(seals, snap.history, progress.maxDailyLossUsd, now) : [],
+      replays: replayStore.plays().map((p) => ({ at: p.at })),
+    };
+  }
+
+  /** R-P2: Brier over replays and resolved practice quests that carry a confidence. */
+  function calibration() {
+    const items = [
+      ...replayStore.plays().map((p) => ({ pYes: forecastYes(p.side, p.confidence), yes: p.outcome === "YES" })),
+      ...paperBook
+        .snapshot()
+        .history.filter((h) => h.resolution && typeof h.confidence === "number")
+        .map((h) => ({ pYes: forecastYes(h.side, Number(h.confidence)), yes: h.resolution!.outcome === "YES" })),
+    ];
+    return calibrationView(items, 10);
+  }
   const wardrobeStore = new WardrobeStore(join(homeDir, "wardrobe.json"));
   const trustStore = new TrustStore(join(homeDir, "trust.json"), options.trustReader, terenoIdentityLookup(options.fetchImpl ?? fetch));
   const envValue = (name: string): string | undefined => options.runtimeEnv?.[name] ?? process.env[name];
@@ -462,7 +495,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       const events = options.watcher.getRecentEvents(100).filter((e) => e.kind === "launch_observed" || e.kind === "launch_verdict_changed");
       progressStore.recordFlagged([...launches, ...events], now);
     }
-    const view = buildProgress(options.ledger.allEntries(), progressStore.get(), now);
+    const view = buildProgress(options.ledger.allEntries(), progressStore.get(), now, disciplineInput(now));
     const fresh = wardrobeStore.unlockFrom(view);
     if (fresh.length > 0) {
       emitCompanion({
@@ -819,7 +852,35 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     return map;
   }
 
+  const resolutionCheckedAt = new Map<string, number>();
+  /**
+   * R-E2: an open PredictAsiaX practice position whose market resolved is settled at 1 or 0 and becomes Loot.
+   * Each position is looked up at most every 10 minutes; a feed failure changes nothing.
+   */
+  async function settleResolved(): Promise<void> {
+    if (!paxEnabled) return;
+    const now = Date.now();
+    const open = paperBook.snapshot().positions.filter((p) => p.venue === "predictasiax" && p.side !== "long");
+    for (const p of open.slice(0, 20)) {
+      if (now - (resolutionCheckedAt.get(p.id) ?? 0) < 10 * 60_000) continue;
+      resolutionCheckedAt.set(p.id, now);
+      const r = await marketData.paxResolution(p.marketId).catch(() => null);
+      const outcome = r && r.status === "settled" ? String(r.settledOutcome ?? "").toUpperCase() : "";
+      if (outcome !== "YES" && outcome !== "NO") continue;
+      const done = paperBook.settle(p.id, outcome, r?.settlementTime ?? null);
+      if (!done) continue;
+      emitCompanion({
+        type: "notification",
+        at: new Date().toISOString(),
+        state: done.resolution?.won ? "victory" : "greeting",
+        text: `Quest resolved ${outcome}: ${done.title.slice(0, 48)}. ${done.resolution?.won ? "Your side was right." : "Your side missed this one."} Open Loot to see it.`,
+        details: { tradeId: done.id, outcome },
+      });
+    }
+  }
+
   async function paperView(): Promise<Record<string, unknown>> {
+    await Promise.race([settleResolved().catch(() => undefined), new Promise((r) => setTimeout(r, 4_000))]);
     const snap = paperBook.snapshot();
     const marked = paperBook.mark(await priceMap());
     return {
@@ -830,6 +891,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       realizedUsd: marked.realizedUsd,
       positions: marked.positions,
       history: snap.history.slice(0, 20),
+      tilt: tiltPause(snap.history, Date.now()),
+      calibration: calibration(),
     };
   }
 
@@ -838,7 +901,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       if (options.policyGuard.isKillSwitchActive()) return { ok: false, error: "Kill switch is active. Release it first." };
       if (!consentStatus().accepted) return { ok: false, error: "Read and accept the NAMI notice first." };
       if (rec.kind === "paid_check") {
-        if (!pmEnabled && String(rec.payload.market ?? "base") !== "base") return { ok: false, error: PM_DISABLED_ERROR };
+        const checkMarket = String(rec.payload.market ?? "base");
+        if (checkMarket === "predictasiax" ? !paxEnabled : !pmEnabled && checkMarket !== "base") {
+          return { ok: false, error: checkMarket === "predictasiax" ? "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." : PM_DISABLED_ERROR };
+        }
         const out = await runInvestigation(rec.payload, true);
         return out.payload.ok === true ? { ok: true, result: out.payload } : { ok: false, error: String(out.payload.error ?? "Check failed") };
       }
@@ -858,7 +924,9 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       if (rec.kind === "paper_order") {
         const p = rec.payload;
         const venue = String(p.venue) as TerminalVenue;
-        if (!pmEnabled && venue !== "base") return { ok: false, error: PM_DISABLED_ERROR };
+        if (venue === "predictasiax" ? !paxEnabled : !pmEnabled && venue !== "base") {
+          return { ok: false, error: venue === "predictasiax" ? "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." : PM_DISABLED_ERROR };
+        }
         const marketId = String(p.marketId);
         const fresh = await marketData.findMarket(venue, marketId).catch(() => null);
         const price = fresh?.price ?? Number(p.price);
@@ -871,6 +939,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           marketPrice: price,
           checkVerdict: typeof p.checkVerdict === "string" ? p.checkVerdict : null,
           approvalId: rec.id,
+          confidence: typeof p.confidence === "number" ? p.confidence : null,
         });
         emitCompanion({
           type: "notification",
@@ -2280,6 +2349,26 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           sendJson(res, 409, { ok: false, error: "Tereno flagged this market (block). A blocked quest cannot be sealed." });
           return;
         }
+        // R-L2, R-L4, R-L5: limits hold on the server too, whatever the client shows.
+        if (venue !== "base") {
+          const goal = goalStore.get();
+          const history = paperBook.snapshot().history;
+          const gp = computeGoalProgress(goal, dailyRealizedPnl(history));
+          if (gp.suggestedMaxPositionUsd > 0 && sizeUsd > gp.suggestedMaxPositionUsd + 1e-9) {
+            sendJson(res, 409, { ok: false, error: `Above your max per setup ($${gp.suggestedMaxPositionUsd.toFixed(2)}).` });
+            return;
+          }
+          if (goal.active && gp.stopTriggered) {
+            sendJson(res, 409, { ok: false, error: "Daily stop hit. Seals reopen at 00:00 UTC." });
+            return;
+          }
+          const tilt = tiltPause(history, Date.now());
+          if (tilt.active && tilt.untilMs) {
+            sendJson(res, 409, { ok: false, error: `Cool-down after two losing exits in a row. Seals reopen at ${new Date(tilt.untilMs).toISOString().slice(11, 16)} UTC.` });
+            return;
+          }
+        }
+        const confidence = Number(body.confidence);
         const title = String(body.title ?? body.marketId ?? "").slice(0, 160);
         const approval = requestApproval({
           kind: "paper_order",
@@ -2295,6 +2384,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
             sizeUsd,
             price,
             checkVerdict: typeof body.checkVerdict === "string" ? body.checkVerdict : null,
+            confidence: Number.isFinite(confidence) ? Math.max(0.5, Math.min(0.99, confidence)) : null,
           },
         });
         sendJson(res, 202, { ok: true, pending: true, approval });
@@ -2314,6 +2404,95 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         if (!fresh) throw new Error("No live price for this market right now; try again shortly.");
         const closed = paperBook.close(id, fresh.price);
         sendJson(res, 200, { ok: true, closed, book: await paperView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/paper/loot-seen") {
+      try {
+        const body = await readJsonBody(req);
+        sendJson(res, 200, { ok: true, marked: paperBook.markLootSeen(String(body.tradeId ?? "")) });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/replay/next") {
+      if (!paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "Replay uses resolved PredictAsiaX markets (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      try {
+        const pool = await marketData.paxReplayPool();
+        const played = replayStore.playedIds();
+        const skip = new Set(url.searchParams.getAll("skip").map(String).slice(0, 50));
+        const card = pickReplay(pool, played, skip);
+        sendJson(res, 200, {
+          ok: true,
+          replay: true,
+          card,
+          remaining: pool.filter((c) => !played.has(c.marketId)).length,
+          calibration: calibration(),
+          attribution: "Market data via PredictAsiaX",
+        });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/replay/seal") {
+      if (!paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "Replay uses resolved PredictAsiaX markets (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const marketId = String(body.marketId ?? "");
+        const side = String(body.side ?? "");
+        const confidence = Number(body.confidence);
+        if (side !== "yes" && side !== "no") throw new Error("side must be yes or no.");
+        if (!Number.isFinite(confidence) || confidence < 0.5 || confidence > 0.99) throw new Error("confidence must be between 0.5 and 0.99.");
+        const card = (await marketData.paxReplayPool()).find((c) => c.marketId === marketId);
+        if (!card) throw new Error("This market is not in today's Replay pool.");
+        if (replayStore.playedIds().has(marketId)) {
+          sendJson(res, 409, { ok: false, error: "Already played: a revealed Replay cannot be played again." });
+          return;
+        }
+        const r = await marketData.paxResolution(marketId);
+        const outcome = r.status === "settled" ? String(r.settledOutcome ?? "").toUpperCase() : "";
+        if (outcome !== "YES" && outcome !== "NO") throw new Error("PredictAsiaX has no final outcome for this market yet.");
+        const before = buildProgress(options.ledger.allEntries(), progressStore.get(), new Date(), disciplineInput()).xp;
+        const play = replayStore.record({
+          marketId,
+          title: card.title,
+          side,
+          confidence,
+          yesPrice: card.yesPrice,
+          snapshotDay: card.snapshotDay,
+          outcome,
+          won: (side === "yes") === (outcome === "YES"),
+          at: new Date().toISOString(),
+        });
+        if (!play) {
+          sendJson(res, 409, { ok: false, error: "Already played: a revealed Replay cannot be played again." });
+          return;
+        }
+        const progress = syncProgress();
+        sendJson(res, 200, {
+          ok: true,
+          replay: true,
+          play,
+          settledAt: r.settlementTime,
+          xpGained: progress.xp - before,
+          xpRule: `+${XP_RULES.replayDone} XP per replay (up to ${XP_RULES.replayDailyLimit} a day)`,
+          calibration: calibration(),
+          progress,
+          attribution: "Market data via PredictAsiaX",
+        });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }

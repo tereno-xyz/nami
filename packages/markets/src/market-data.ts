@@ -56,6 +56,22 @@ export interface PaxResolutionSummary {
   attribution: "Market data via PredictAsiaX";
 }
 
+/** A resolved PredictAsiaX market as it looked while still open: served for Replay without its outcome. */
+export interface PaxReplayCandidate {
+  marketId: string;
+  title: string;
+  question: string;
+  category: string;
+  isAsiaFocused: boolean;
+  /** UTC day of the export the price comes from (the market was open then). */
+  snapshotDay: string;
+  /** YES probability on snapshotDay. */
+  yesPrice: number;
+  closesAt: string | null;
+}
+
+const REPLAY_POOL_TTL_MS = 6 * 60 * 60 * 1000;
+
 export interface Candle {
   t: number;
   o: number;
@@ -142,6 +158,7 @@ const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
 export class MarketDataClient {
   private readonly cache = new Map<string, { at: number; value: unknown }>();
+  private replayPool: { at: number; rows: PaxReplayCandidate[] } | null = null;
 
   constructor(
     private readonly fetchImpl: typeof fetch = fetch,
@@ -258,7 +275,12 @@ export class MarketDataClient {
         status: String(d.status ?? "open"),
         pendingOutcome: d.pending_outcome ? String(d.pending_outcome) : null,
         settledOutcome: d.settled_outcome ? String(d.settled_outcome) : null,
-        settlementTime: typeof d.settlement_time === "string" ? d.settlement_time : null,
+        settlementTime:
+          typeof d.settlement_time === "string"
+            ? d.settlement_time
+            : typeof d.settled_at_ms === "number"
+              ? new Date(d.settled_at_ms).toISOString()
+              : null,
         rulesText: typeof d.rules_text === "string" ? d.rules_text : null,
         resolutionSource: typeof d.resolution_source === "string" ? d.resolution_source : null,
         attribution: "Market data via PredictAsiaX" as const,
@@ -444,6 +466,79 @@ export class MarketDataClient {
   }
 
   // ---------------- PredictAsiaX (PAX) ----------------
+  /** Rows of one daily markets export (sha256-checked when the manifest gives one). */
+  private async paxExportFile(file: { path: string; sha256?: string }): Promise<Array<Record<string, string>>> {
+    const res = await this.fetchImpl(`${PAX_API}/v1/data/exports/${file.path}`, {
+      headers: { accept: "*/*" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return [];
+    const gzBuf = Buffer.from(await res.arrayBuffer());
+    if (gzBuf.byteLength > MAX_RESPONSE_BYTES) return [];
+    if (file.sha256) {
+      const digest = createHash("sha256").update(gzBuf).digest("hex");
+      if (digest.toLowerCase() !== file.sha256.toLowerCase()) return [];
+    }
+    const lines = gunzipSync(gzBuf).toString("utf8").split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) return [];
+    const cols = parseCsvLine(lines[0]!);
+    return lines.slice(1).map((line) => {
+      const vals = parseCsvLine(line);
+      const row: Record<string, string> = {};
+      cols.forEach((c, i) => (row[c] = (vals[i] ?? "").trim()));
+      return row;
+    });
+  }
+
+  /**
+   * Replay pool: markets settled in the newest export, priced from an export a few days
+   * earlier when they were still open and not yet decided (YES between 6¢ and 94¢).
+   * The outcome is not part of this list; read it with paxResolution after the seal.
+   */
+  async paxReplayPool(): Promise<PaxReplayCandidate[]> {
+    if (this.replayPool && Date.now() - this.replayPool.at < REPLAY_POOL_TTL_MS) return this.replayPool.rows;
+    const manifest = (await this.getJson(`${PAX_API}/v1/data/exports`, 8_000)) as {
+      files?: Array<{ kind?: string; path?: string; sha256?: string }>;
+    };
+    const files = (manifest.files ?? [])
+      .filter((f): f is { kind: string; path: string; sha256?: string } => f.kind === "markets" && typeof f.path === "string" && f.path.endsWith(".csv.gz"))
+      .sort((a, b) => b.path.localeCompare(a.path));
+    if (files.length < 3) return [];
+    const latest = await this.paxExportFile(files[0]!);
+    const settled = latest.filter((r) => r.status === "settled" && r.market_id);
+    if (!settled.length) return [];
+    const pending = new Map(settled.map((r) => [r.market_id!, r]));
+    const rows: PaxReplayCandidate[] = [];
+    // Day -2, -4 and -7: newest first, so the price is as recent as it can be while undecided.
+    for (const idx of [2, 4, 7]) {
+      const file = files[idx];
+      if (!file || !pending.size) continue;
+      const day = (file.path.match(/(\d{4}-\d{2}-\d{2})/) ?? [])[1] ?? "";
+      for (const old of await this.paxExportFile(file)) {
+        const id = old.market_id ?? "";
+        const now = pending.get(id);
+        if (!now || old.status !== "open") continue;
+        const yes = num(old.yes_price);
+        if (yes === null || yes < 0.06 || yes > 0.94) continue;
+        const title = now.title || old.title || id;
+        const category = now.category || old.category || "General";
+        rows.push({
+          marketId: id,
+          title,
+          question: now.question || old.question || title,
+          category,
+          isAsiaFocused: PAX_ASIA_RE.test(`${title} ${category}`),
+          snapshotDay: day,
+          yesPrice: yes,
+          closesAt: now.closes_at || old.closes_at || null,
+        });
+        pending.delete(id);
+      }
+    }
+    this.replayPool = { at: Date.now(), rows };
+    return rows;
+  }
+
   private async loadPaxExportRows(): Promise<MarketRow[]> {
     return this.cached("pax:export:markets", async () => {
       const manifest = (await this.getJson(`${PAX_API}/v1/data/exports`, 8_000)) as {

@@ -436,6 +436,41 @@ export function renderAgentDashboardHtml(): string {
   .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .quick button { min-height: 34px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--mono); font-size: 12px; cursor: pointer; }
   .quick button:hover { border-color: var(--action); color: var(--bone); }
+  .quick button.on { border-color: var(--action); color: var(--bone); }
+  .quick button.locked { opacity: .55; border-style: dashed; cursor: not-allowed; }
+  .conf-seg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .conf-seg .label { margin-right: 4px; }
+  .conf-seg button { min-height: 30px; padding: 0 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+  .conf-seg button.on { border-color: var(--cyan); color: var(--bone); }
+  .conf-seg button:disabled { cursor: default; }
+  .replay-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .replay-grid { grid-template-columns: 1fr; } }
+  .replay-title { font-size: clamp(22px, 2.6vw, 34px); font-weight: 800; margin: 6px 0 10px; line-height: 1.15; }
+  .replay-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .replay-side { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px; border: 1px solid var(--line); background: rgba(255,255,255,0.02); color: var(--bone); cursor: pointer; font-family: var(--mono); }
+  .replay-side b { font-size: 22px; } .replay-side span { font-size: 15px; color: var(--muted); }
+  .replay-side.yes.on { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
+  .replay-side.no.on { border-color: #FF2D6F; box-shadow: inset 0 0 0 1px #FF2D6F; }
+  .replay-reveal { margin-top: 14px; padding: 16px; border: 1px solid var(--line); }
+  .replay-reveal.won { border-color: var(--gain); } .replay-reveal.lost { border-color: var(--line); }
+  .replay-outcome, .loot-outcome { font-size: clamp(44px, 7vw, 88px); font-weight: 900; line-height: 1; margin: 6px 0; }
+  .replay-reveal.won .replay-outcome, .loot-outcome.won { color: var(--gain); }
+  .party-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .party-card { border: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,0.02); }
+  .party-card h3 { font-size: 15px; margin: 0; line-height: 1.3; }
+  .party-card .life { height: 10px; background: rgba(255,255,255,0.06); border: 1px solid var(--line); }
+  .party-card .life > div { height: 100%; background: var(--muted); }
+  .party-card .life.up > div { background: var(--gain); } .party-card .life.down > div { background: var(--risk); }
+  .party-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .party-row { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); background: transparent; color: var(--bone); font: inherit; font-size: 13px; text-align: left; margin-bottom: 6px; }
+  button.party-row { cursor: pointer; } button.party-row:hover { border-color: var(--action); }
+  .loot-stage { max-width: 760px; margin: 0 auto; padding: 28px; border: 1px solid var(--line); }
+  .loot-title { font-size: clamp(22px, 3vw, 36px); font-weight: 800; margin: 8px 0; line-height: 1.15; }
+  .loot-side { font-size: 16px; margin: 6px 0; }
+  .loot-pnl { font-family: var(--mono); font-size: 18px; margin: 6px 0 12px; }
+  .loot-lines { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 13px; color: var(--cyan); }
+  .loot-rcpt { margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .chip-compliance { margin-top: 18px; font-family: var(--mono); font-size: 11px; color: #F2B84B; letter-spacing: .06em; }
   .kvline { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
   .kvline span:first-child { color: var(--dim); }
   .kvline span:last-child { font-family: var(--mono); }
@@ -1018,7 +1053,7 @@ export function renderAgentDashboardHtml(): string {
     <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="1"><span class="nav-label">Hub</span></button>
     <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="2"><span class="nav-label">Quest</span><span class="nav-badge" id="navMarketsBadge"></span></button>
     <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="3"><span class="nav-label">Live</span></button>
-    <button type="button" class="nav-btn" data-view="goals"><span class="nav-label">Party</span><span class="nav-badge" id="navGoalsBadge"></span></button>
+    <button type="button" class="nav-btn" data-view="party"><span class="nav-label">Party</span><span class="nav-badge" id="navGoalsBadge"></span></button>
     <button type="button" class="nav-btn" data-view="profile"><span class="nav-label">Season</span><span class="nav-badge" id="navProfileBadge"></span></button>
   </nav>
   <div class="hud-right">
@@ -1382,6 +1417,7 @@ export function renderAgentDashboardHtml(): string {
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <button type="button" class="chip active" id="gpFilterAllPax">All Asia</button>
               <button type="button" class="chip" id="gpFilterWatch">Watch ★</button>
+              <button type="button" class="chip" id="gpReplayBtn" title="Resolved PredictAsiaX markets, played blind">▶ Replay</button>
               <button type="button" class="btn secondary sm" id="playModeToggleBtn">Pro Terminal</button>
             </div>
           </div>
@@ -1491,7 +1527,9 @@ export function renderAgentDashboardHtml(): string {
             <div class="side-seg" role="group" aria-label="Side" id="sideSeg"></div>
             <label class="label" for="orderSize">Stake (USD)</label>
             <div class="amount"><input type="text" inputmode="decimal" id="orderSize" value="1" /><span class="card-sub">USD</span></div>
-            <div class="quick" id="quickSizes"><button type="button" data-size="1">$1</button><button type="button" data-size="5">$5</button><button type="button" data-size="10">$10</button><button type="button" data-size="25">$25</button><button type="button" data-size="max">Max</button></div>
+            <div class="quick" id="quickSizes"></div>
+            <div class="card-sub" id="stakeLockWhy" style="min-height:0;"></div>
+            <div class="conf-seg" id="confSeg"></div>
             <div id="orderCalc"></div>
             <div class="buff-row" id="ticketBuffs"></div>
             <div class="checklist" id="ticketChecks"></div>
@@ -1704,6 +1742,50 @@ export function renderAgentDashboardHtml(): string {
     </section>
 
     <!-- WALLETS -->
+    <section class="view" id="view-replay" aria-labelledby="replayTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow" style="color:var(--action);">Replay // PredictAsiaX · resolved markets</div>
+          <h1 class="view-title" id="replayTitle">Call it blind</h1>
+          <p class="view-sub">A market that already resolved, shown as it stood while open. Pick a side and how sure you are; the outcome is revealed after the seal. Replays earn XP and calibration, never practice cash.</p>
+        </div>
+        <span class="pill info" id="replayLeft">REPLAY</span>
+      </div>
+      <div class="replay-grid">
+        <section class="card" id="replayCard" aria-live="polite"></section>
+        <aside class="card">
+          <div class="eyebrow">Calibration</div>
+          <p class="stat-sub" id="replayCalib">Calibration appears after 10 resolved calls.</p>
+          <div class="stat-sub" style="display:flex;flex-direction:column;gap:6px;">
+            <div>Your confidence is the forecast: 60% sure on YES means a 60% chance of YES.</div>
+            <div>+5 XP per replay, up to 10 a day. Being right gives no XP; honest confidence improves your score.</div>
+            <div>A revealed replay cannot be played again.</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-party" aria-labelledby="partyTitle">
+      <div class="view-head">
+        <div>
+          <div class="eyebrow">Party // Practice positions</div>
+          <h1 class="view-title" id="partyTitle">Your party</h1>
+          <p class="view-sub">Every filled seal joins the party. The bar is the price of your side now against your entry. Loot comes only when the market resolves; closing early is a withdrawal.</p>
+        </div>
+        <span class="pill" id="partyCount">0 IN PARTY</span>
+      </div>
+      <div class="card-sub" id="partyTilt" style="color:var(--money);"></div>
+      <div class="party-grid" id="partyGrid"></div>
+      <div class="row" style="margin-top:16px;">
+        <section class="card grow-1"><div class="card-head"><h2 class="card-title">Loot</h2></div><div id="partyLoot"></div></section>
+        <section class="card grow-1"><div class="card-head"><h2 class="card-title">Withdrawals</h2></div><div id="partyOuts"></div></section>
+      </div>
+    </section>
+
+    <section class="view" id="view-loot" aria-label="Loot">
+      <div class="loot-stage" id="lootStage"><div class="empty">Loot appears when a market resolves with your position open.</div></div>
+    </section>
+
     <section class="view" id="view-economy" aria-labelledby="walletsTitle">
       <div class="view-head">
         <div>
@@ -1781,6 +1863,7 @@ export function renderAgentDashboardHtml(): string {
         <section class="card grow-1" aria-labelledby="xpFromTitle">
           <div class="card-head"><h2 class="card-title" id="xpFromTitle">Where the XP came from</h2></div>
           <div id="profLines"></div>
+          <div class="stat-sub" id="profCalib" style="margin-top:10px;">Calibration appears after 10 resolved calls.</div>
         </section>
         <section class="card grow-1" aria-labelledby="xpRulesTitle">
           <div class="card-head"><h2 class="card-title" id="xpRulesTitle">How XP works</h2></div>
@@ -2084,6 +2167,7 @@ const CLASS_BLURB = {
 };
 function renderProgress(p) {
   if (!p) return;
+  lastProgressView = p;
   const cls = p.classes.find(c => c.id === p.mainClass) || p.classes[0];
   const clsName = p.xp > 0 ? cls.name : 'Rookie';
   document.getElementById('namiLevel').textContent = 'L' + p.level;
@@ -2123,6 +2207,8 @@ function renderProgress(p) {
     '<div><strong>+' + r.launchFlaggedBlock + ' XP</strong> per launch flagged as a trap, <strong>+' + r.launchFlaggedReview + '</strong> per launch flagged to review.</div>',
     '<div><strong>+' + r.checkRun + ' XP</strong> per check before acting, for the first ' + r.checkDailyLimit + ' checks a day. Spending more never levels faster.</div>',
     '<div><strong>+' + r.questVerified + ' XP</strong> per quest verified on Tereno, <strong>+' + r.reuseDividend + '</strong> each time your work is reused.</div>',
+    '<div><strong>+' + r.sealInLimits + ' XP</strong> per checked seal inside your limits (up to ' + r.sealDailyLimit + ' a day), <strong>+' + r.stopRespected + '</strong> for each day you kept your daily stop, <strong>+' + r.replayDone + '</strong> per replay played.</div>',
+    '<div>Profit, loss and stake size never give XP. Calibration is the only skill number.</div>',
     '<div>XP never goes down. Levels unlock looks, never power: they do not change verdicts, limits or approvals.</div>',
   ].join('');
 }
@@ -2335,6 +2421,8 @@ function switchView(viewId, isUser) {
   if (id === 'goals') { loadMarkets(); renderGoals(currentState && currentState.goal, currentState && currentState.goalProgress); }
   if (id === 'economy') loadReport();
   if (id === 'wardrobe' && lastWardrobe) renderWardrobe(lastWardrobe);
+  if (id === 'party') { renderParty(); loadPaper(); }
+  if (id === 'profile') renderCalibrationCard();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => {
@@ -2470,7 +2558,7 @@ function updateRpgChoicesForStage() {
     try { brief = dailyBrief(questRows(), Date.now()); } catch { brief = null; }
     const regionName = REGION_KEYWORDS[gameplay.filter] ? REGION_LABELS[gameplay.filter] : (brief && brief.region ? REGION_LABELS[brief.region] : 'Top Quest');
     actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[1]</b>Scout ' + esc(regionName) + '</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="show-all"><b>[2]</b>Show All</button>'
+      + '<button type="button" class="rpg-choice" data-gp-act="replay"><b>[2]</b>Play Replay</button>'
       + '<button type="button" class="rpg-choice" data-gp-act="limits"><b>[3]</b>Set Limits</button>'
       + '<button type="button" class="rpg-choice" data-rpg-act="log"><b>[4]</b>Chat Log</button>';
   } else if (gameplay.stage === 2) {
@@ -2523,6 +2611,14 @@ function syncLiveLootPanel() {
     set('gpLootPnl', summary(order.sizeUsd, order.price)); small();
     set('gpLiveNamiPick', 'NAMI: ' + order.side.toUpperCase());
     set('gpLiveReceiptMeta', 'Intent sealed · confirm it in NAMI’s window · env: PRACTICE');
+  } else if (closed && closed.resolution) {
+    // R-P3: only a resolution is loot; the check mark only when the side was right.
+    set('gpLootEyebrow', 'QUEST RESOLVED // PRACTICE'); set('gpLootHeadline', 'Resolved ' + closed.resolution.outcome + (closed.resolution.won ? ' ✓' : ''));
+    set('gpLootSide', closed.side.toUpperCase() + ' · ' + (closed.resolution.won ? 'your side was right' : 'your side missed'));
+    set('gpLootPnl', (closed.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(closed.realizedUsd), 2) + ' PRACTICE');
+    paintTimelines('resolved');
+    set('gpLiveNamiPick', 'NAMI: ' + closed.side.toUpperCase());
+    set('gpLiveReceiptMeta', 'PredictAsiaX settled ' + closed.resolution.outcome + ' · Tereno verdict at seal: ' + String(closed.checkVerdict || 'none').toUpperCase());
   } else if (closed) {
     // R-E2: closing before resolution is a withdrawal, not loot. No check mark.
     set('gpLootEyebrow', 'POSITION CLOSED // PRACTICE'); set('gpLootHeadline', 'Position Closed');
@@ -2666,6 +2762,7 @@ document.querySelectorAll('.map-node[data-map-region]').forEach(n => n.addEventL
 }));
 document.getElementById('gpFilterAllPax')?.addEventListener('click', () => setGpFilter('pax'));
 document.getElementById('gpFilterWatch')?.addEventListener('click', () => setGpFilter('watch'));
+document.getElementById('gpReplayBtn')?.addEventListener('click', () => openReplay(false));
 document.getElementById('gpScanTerenoBtn')?.addEventListener('click', () => runTermCheck());
 document.getElementById('gpGoLiveBtn')?.addEventListener('click', () => setGameplayStage(3));
 
@@ -2701,6 +2798,330 @@ function setOrderTimeline(activeStep, failLabel) {
   paintTimelines(activeStep, failLabel);
   if (term.order) { term.order.step = activeStep; term.order.fail = failLabel || null; }
   syncLiveLootPanel();
+}
+
+
+// ---- Oracle Run F2/F3: Replay, Party, Loot, Share Clip (rules in src/oracle-run.ts) ----
+const STAKE_CHIPS = [1, 5, 10, 25];
+const CONF_CHIPS = [0.6, 0.75, 0.9];
+const replay = { card: null, side: 'yes', conf: 0.6, result: null, skip: [], loading: false, remaining: null, calibration: null, error: null };
+let lastProgressView = null;
+function setTxt(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+function pctLabel(c) { return Math.round(c * 100) + '%'; }
+function calibrationText(c) {
+  if (!c) return 'Calibration appears after 10 resolved calls.';
+  if (!c.shown) return 'Calibration: ' + c.n + ' / 10 resolved calls · ' + c.needed + ' more to show your score';
+  return 'Calibration (Brier) ' + c.brier.toFixed(3) + ' over ' + c.n + ' calls · 0 is perfect, 0.25 is a coin flip';
+}
+function renderStakeChips() {
+  const box = document.getElementById('quickSizes');
+  if (!box) return;
+  const cash = term.paper ? term.paper.cashUsd : null;
+  const cap = currentState && currentState.goalProgress ? Number(currentState.goalProgress.suggestedMaxPositionUsd || 0) : 0;
+  const size = Number(document.getElementById('orderSize').value || 0);
+  box.innerHTML = stakeChips(STAKE_CHIPS, cap, cash).map(c => '<button type="button" data-size="' + c.usd + '"'
+    + (c.locked ? ' class="locked" data-locked-why="' + esc(c.why) + '" title="' + esc(c.why) + '"' : (size === c.usd ? ' class="on"' : ''))
+    + '>' + (c.locked ? '🔒 ' : '') + '$' + c.usd + '</button>').join('');
+  const conf = document.getElementById('confSeg');
+  if (conf) conf.innerHTML = '<span class="label t-dim">How sure are you?</span>' + CONF_CHIPS.map(c => '<button type="button" data-conf="' + c + '" class="' + (term.confidence === c ? 'on' : '') + '">' + pctLabel(c) + '</button>').join('');
+}
+function wireHold(btn, fill, onDone) {
+  let raf = 0, t0 = 0, holding = false;
+  const DURATION = 1200;
+  const cancel = () => { holding = false; if (raf) cancelAnimationFrame(raf); raf = 0; if (!btn.classList.contains('sealed')) fill.style.width = '0%'; };
+  const start = (e) => {
+    if (btn.disabled || btn.classList.contains('sealed') || holding) return;
+    if (e && e.type === 'mousedown' && e.button !== 0) return;
+    holding = true; t0 = performance.now();
+    const step = (now) => {
+      if (!holding) return;
+      const p = Math.min(1, (now - t0) / DURATION);
+      fill.style.width = (p * 100) + '%';
+      if (p >= 1) { raf = 0; holding = false; onDone(); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  };
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('touchstart', start, { passive: true });
+  ['mouseup', 'mouseleave', 'touchend', 'touchcancel', 'blur'].forEach(ev => btn.addEventListener(ev, cancel));
+  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) start(e); } });
+  btn.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') cancel(); });
+}
+
+// R-Q4 Replay
+async function openReplay(next) {
+  switchView('replay', true);
+  if (replay.card && !replay.result && !next) { renderReplay(); return; }
+  if (next && replay.card) replay.skip.push(replay.card.marketId);
+  replay.loading = true; replay.result = null; replay.error = null; renderReplay();
+  try {
+    const qs = replay.skip.slice(-20).map(id => 'skip=' + encodeURIComponent(id)).join('&');
+    const res = await fetch('/api/replay/next' + (qs ? '?' + qs : ''));
+    const data = await res.json();
+    if (!data.ok) { replay.card = null; replay.error = data.error || ('HTTP ' + res.status); }
+    else { replay.card = data.card; replay.remaining = data.remaining; replay.calibration = data.calibration; replay.side = 'yes'; replay.conf = 0.6; }
+  } catch (err) { replay.card = null; replay.error = String(err); }
+  replay.loading = false;
+  renderReplay();
+  if (replay.card) updateRpgDialogue('Replay: this market already resolved. I am showing it as it stood on ' + replay.card.snapshotDay + '. Pick a side and how sure you are, then hold to seal. The outcome comes after.', 'REPLAY · CALL IT BLIND');
+}
+function renderReplay() {
+  const box = document.getElementById('replayCard');
+  if (!box) return;
+  setTxt('replayLeft', replay.remaining === null ? 'REPLAY' : 'REPLAY · ' + replay.remaining + ' LEFT');
+  setTxt('replayCalib', calibrationText(replay.calibration || (term.paper && term.paper.calibration)));
+  if (replay.loading) { box.innerHTML = '<div class="empty">Loading a resolved PredictAsiaX market…</div>'; return; }
+  if (!replay.card) {
+    box.innerHTML = '<div class="empty">' + esc(replay.error || 'You played every replay in today’s pool. New resolved markets arrive with the next PredictAsiaX export.') + '</div>'
+      + '<div style="margin-top:14px;"><button type="button" class="btn secondary" data-replay-act="hub">Back to the Hub</button></div>';
+    return;
+  }
+  const c = replay.card;
+  const yes = c.yesPrice, no = 1 - c.yesPrice;
+  const cents = (p) => (p * 100).toFixed(1) + '¢';
+  const res = replay.result;
+  const sideBtn = (s, p) => '<button type="button" class="replay-side ' + s + (replay.side === s ? ' on' : '') + '" data-replay-side="' + s + '"' + (res ? ' disabled' : '') + '><b>' + s.toUpperCase() + '</b><span>' + cents(p) + '</span></button>';
+  let html = '<div class="eyebrow" style="color:var(--action);">REPLAY · ' + esc(c.category.toUpperCase()) + ' · AS OF ' + esc(c.snapshotDay) + '</div>'
+    + '<h2 class="replay-title">' + esc(c.title) + '</h2>'
+    + (c.question && c.question !== c.title ? '<p class="t-dim" style="margin:0 0 10px;">' + esc(c.question) + '</p>' : '')
+    + '<div class="replay-sides">' + sideBtn('yes', yes) + sideBtn('no', no) + '</div>'
+    + '<div class="conf-seg">' + '<span class="label t-dim">How sure are you?</span>' + CONF_CHIPS.map(v => '<button type="button" data-replay-conf="' + v + '" class="' + (replay.conf === v ? 'on' : '') + '"' + (res ? ' disabled' : '') + '>' + pctLabel(v) + '</button>').join('') + '</div>';
+  if (!res) {
+    html += '<button type="button" class="hold-seal-btn" id="replayHoldBtn"><div class="hold-seal-fill" id="replayHoldFill"></div><span>HOLD TO SEAL · ' + replay.side.toUpperCase() + ' · ' + pctLabel(replay.conf) + ' SURE</span></button>'
+      + '<div class="card-sub" style="margin-top:8px;">Replay never moves practice cash. Market data via PredictAsiaX.</div>'
+      + '<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" class="btn secondary sm" data-replay-act="skip">Skip this one</button><button type="button" class="btn secondary sm" data-replay-act="hub">Back to the Hub</button></div>';
+  } else {
+    const p = res.play;
+    html += '<div class="replay-reveal ' + (p.won ? 'won' : 'lost') + '">'
+      + '<div class="eyebrow">RESOLVED ' + esc(String(res.settledAt || '').slice(0, 10)) + '</div>'
+      + '<div class="replay-outcome">' + esc(p.outcome) + (p.won ? ' ✓' : '') + '</div>'
+      + '<div>Your call: <b>' + esc(p.side.toUpperCase()) + '</b> at ' + pctLabel(p.confidence) + ' sure · ' + (p.won ? 'right' : 'missed') + '</div>'
+      + '<div class="mono" style="margin-top:6px;color:var(--cyan);">' + (res.xpGained > 0 ? '+' + res.xpGained + ' XP · replay played' : 'Replay XP for today is already counted (' + esc(res.xpRule) + ')') + '</div>'
+      + '<div class="t-dim" style="margin-top:4px;">' + esc(calibrationText(res.calibration)) + '</div>'
+      + '</div>'
+      + '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn accent" data-replay-act="next">Next replay</button>'
+      + '<button type="button" class="btn secondary" data-replay-act="clip">Share clip</button><button type="button" class="btn secondary" data-replay-act="hub">Back to the Hub</button></div>';
+  }
+  box.innerHTML = html;
+  const hb = document.getElementById('replayHoldBtn');
+  if (hb) wireHold(hb, document.getElementById('replayHoldFill'), sealReplay);
+}
+async function sealReplay() {
+  const c = replay.card;
+  if (!c || replay.result) return;
+  const btn = document.getElementById('replayHoldBtn');
+  if (btn) btn.classList.add('sealed');
+  try {
+    const res = await fetch('/api/replay/seal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ marketId: c.marketId, side: replay.side, confidence: replay.conf }) });
+    const data = await res.json();
+    if (!data.ok) { toast(data.error || ('HTTP ' + res.status)); replay.error = data.error; if (btn) btn.classList.remove('sealed'); renderReplay(); return; }
+    replay.result = data;
+    replay.calibration = data.calibration;
+    if (replay.remaining) replay.remaining -= 1;
+    if (data.progress) renderProgress(data.progress);
+    renderReplay();
+    updateRpgDialogue(data.play.won
+      ? 'It resolved ' + data.play.outcome + ': your read was right. ' + (data.xpGained > 0 ? '+' + data.xpGained + ' XP.' : '') + ' Calibration counts how sure you were, so keep it honest.'
+      : 'It resolved ' + data.play.outcome + ': this one missed. No cash moved, and the call still counts for calibration. Next?', data.play.won ? 'REPLAY · RIGHT' : 'REPLAY · MISSED');
+  } catch (err) { toast(String(err)); if (btn) btn.classList.remove('sealed'); }
+}
+document.getElementById('view-replay')?.addEventListener('click', (e) => {
+  const t = e.target instanceof Element ? e.target : null;
+  if (!t) return;
+  const sd = t.closest('[data-replay-side]');
+  if (sd && !replay.result) { replay.side = sd.getAttribute('data-replay-side'); renderReplay(); return; }
+  const cf = t.closest('[data-replay-conf]');
+  if (cf && !replay.result) { replay.conf = Number(cf.getAttribute('data-replay-conf')); renderReplay(); return; }
+  const act = t.closest('[data-replay-act]');
+  if (!act) return;
+  const a = act.getAttribute('data-replay-act');
+  if (a === 'next' || a === 'skip') openReplay(true);
+  else if (a === 'hub') { switchView('investigate', true); setGameplayStage(1); }
+  else if (a === 'clip' && replay.result) shareClipFor({ kind: 'replay', title: replay.card.title, side: replay.result.play.side, outcome: replay.result.play.outcome, won: replay.result.play.won, price: replay.side === 'no' ? 1 - replay.card.yesPrice : replay.card.yesPrice, xp: replay.result.xpGained, calibration: replay.result.calibration });
+});
+
+// R-E2, R-E3: Party
+function marketRowFor(p) { return (term.rows || []).find(r => r.venue === p.venue && r.id === p.marketId) || null; }
+function countdown(iso) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return 'resolves when the market does';
+  const ms = t - Date.now();
+  if (ms <= 0) return 'closed · waiting for the result';
+  const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000);
+  return 'closes in ' + (d > 0 ? d + 'd ' : '') + h + 'h';
+}
+function renderParty() {
+  const grid = document.getElementById('partyGrid');
+  if (!grid) return;
+  const p = term.paper || { positions: [], history: [] };
+  const open = (p.positions || []).filter(x => x.venue !== 'base');
+  const fake = { kind: 'prediction' };
+  grid.innerHTML = open.length ? open.map(x => {
+    const row = marketRowFor(x);
+    const life = partyLife(x.entryPrice, x.markPrice);
+    const tone = life.delta === null ? 'flat' : life.delta >= 0 ? 'up' : 'down';
+    return '<article class="party-card">'
+      + '<div class="eyebrow">' + esc(x.venue.toUpperCase()) + ' · ' + esc(x.side.toUpperCase()) + ' @ ' + fmtPrice(fake, x.entryPrice) + '</div>'
+      + '<h3>' + esc(x.title) + '</h3>'
+      + '<div class="life ' + tone + '"><div style="width:' + life.pct + '%"></div></div>'
+      + '<div class="kvline"><span>NOW</span><span>' + (x.markPrice === null ? 'no live price' : fmtPrice(fake, x.markPrice) + ' (' + (life.delta >= 0 ? '+' : '−') + (Math.abs(life.delta) * 100).toFixed(1) + '¢)') + '</span></div>'
+      + '<div class="kvline"><span>MAX LOSS · IF RIGHT</span><span>' + usd(x.sizeUsd, 2) + ' · ' + usd(x.qty, 2) + '</span></div>'
+      + '<div class="kvline"><span>CHECK AT SEAL</span><span>' + (x.checkVerdict ? esc(String(x.checkVerdict).toUpperCase()) : 'none') + (typeof x.confidence === 'number' ? ' · ' + pctLabel(x.confidence) + ' sure' : '') + '</span></div>'
+      + '<div class="t-dim mono" style="font-size:11px;">' + esc(countdown(row && row.endDate)) + '</div>'
+      + '<div class="party-acts"><button type="button" class="btn secondary sm" data-party-watch="' + esc(x.id) + '">Watch</button>'
+      + '<button type="button" class="btn secondary sm" data-party-recheck="' + esc(x.id) + '">Reassess</button>'
+      + '<button type="button" class="btn secondary sm" data-close-pos="' + esc(x.id) + '">Close</button></div>'
+      + '</article>';
+  }).join('') : '<div class="empty">No one in the party yet. A filled practice seal joins here and stays until the market resolves or you close it.</div>';
+  const hist = p.history || [];
+  const loot = hist.filter(h => h.resolution);
+  const outs = hist.filter(h => !h.resolution && h.venue !== 'base');
+  setTxt('partyCount', open.length + ' IN PARTY');
+  const lootBox = document.getElementById('partyLoot');
+  if (lootBox) lootBox.innerHTML = loot.length ? loot.slice(0, 12).map(h => '<button type="button" class="party-row" data-open-loot="' + esc(h.id) + '"><span>' + esc(h.title) + '</span><span class="mono">' + esc(h.resolution.outcome) + (h.resolution.won ? ' ✓' : '') + (h.lootSeenAt ? '' : ' · NEW') + '</span></button>').join('') : '<div class="empty">Loot comes only when a market resolves with your position open.</div>';
+  const outBox = document.getElementById('partyOuts');
+  if (outBox) outBox.innerHTML = outs.length ? outs.slice(0, 12).map(h => '<div class="party-row"><span>' + esc(h.title) + '</span><span class="mono ' + (h.realizedUsd >= 0 ? 'up' : 'down') + '">' + (h.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(h.realizedUsd), 2) + ' PRACTICE</span></div>').join('') : '<div class="empty">No withdrawals. Closing before resolution lands here, with no loot.</div>';
+  const tilt = p.tilt && p.tilt.active ? p.tilt : null;
+  setTxt('partyTilt', tilt ? 'Cool-down: two losing exits in a row. Seals reopen at ' + new Date(tilt.untilMs).toISOString().slice(11, 16) + ' UTC.' : '');
+}
+document.getElementById('view-party')?.addEventListener('click', async (e) => {
+  const t = e.target instanceof Element ? e.target : null;
+  if (!t) return;
+  const lootBtn = t.closest('[data-open-loot]');
+  if (lootBtn) { const h = ((term.paper && term.paper.history) || []).find(x => x.id === lootBtn.getAttribute('data-open-loot')); if (h) openLoot(h); return; }
+  const w = t.closest('[data-party-watch]');
+  const rc = t.closest('[data-party-recheck]');
+  const id = (w || rc) ? (w || rc).getAttribute(w ? 'data-party-watch' : 'data-party-recheck') : null;
+  if (!id) return;
+  const pos = ((term.paper && term.paper.positions) || []).find(x => x.id === id);
+  if (!pos) return;
+  const row = marketRowFor(pos);
+  if (w) {
+    try {
+      await fetch('/api/watchlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ venue: pos.venue, marketId: pos.marketId, title: pos.title, price: row ? row.price : pos.entryPrice }) });
+      toast('Watching · NAMI tells you when the price moves');
+    } catch { toast('Could not add to watch'); }
+    return;
+  }
+  if (!row) { toast('This quest is not in the live list right now; try again shortly.'); return; }
+  switchView('investigate', true);
+  selectMarket(row);
+  setGameplayStage(2);
+  runTermCheck();
+});
+
+// R-P3: Loot, only on resolution
+function openLoot(h) {
+  switchView('loot', true);
+  const box = document.getElementById('lootStage');
+  if (!box || !h || !h.resolution) return;
+  const won = Boolean(h.resolution.won);
+  const r = lastProgressView ? lastProgressView.rules : null;
+  const checked = h.checkVerdict === 'allow' || h.checkVerdict === 'review';
+  const cap = currentState && currentState.goalProgress ? Number(currentState.goalProgress.suggestedMaxPositionUsd || 0) : 0;
+  const lines = [];
+  if (checked && r) lines.push('Checked on Tereno before the seal · +' + r.checkRun + ' XP');
+  if (checked && r && (!(cap > 0) || h.sizeUsd <= cap + 1e-9)) lines.push('Seal inside your limits · +' + r.sealInLimits + ' XP');
+  if (!lines.length) lines.push('No discipline XP on this one: it was sealed without a valid Tereno check');
+  const fake = { kind: 'prediction' };
+  box.innerHTML = '<div class="eyebrow" style="color:var(--action);">QUEST RESOLVED // PRACTICE</div>'
+    + '<h1 class="loot-title">' + esc(h.title) + '</h1>'
+    + '<div class="loot-outcome ' + (won ? 'won' : 'lost') + '">' + esc(h.resolution.outcome) + (won ? ' ✓' : '') + '</div>'
+    + '<div class="loot-side">Your side: <b>' + esc(h.side.toUpperCase()) + '</b> @ ' + fmtPrice(fake, h.entryPrice) + (typeof h.confidence === 'number' ? ' · ' + pctLabel(h.confidence) + ' sure' : '') + '</div>'
+    + '<div class="loot-pnl ' + (h.realizedUsd >= 0 ? 'up' : 'down') + '">' + (h.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(h.realizedUsd), 2) + ' PRACTICE</div>'
+    + '<div class="loot-lines">' + lines.map(l => '<div>' + esc(l) + '</div>').join('') + '</div>'
+    + '<div class="loot-rcpt mono">Tereno verdict at seal: ' + esc(String(h.checkVerdict || 'none').toUpperCase()) + ' · PredictAsiaX settled ' + esc(h.resolution.outcome) + (h.resolution.settledAt ? ' on ' + esc(String(h.resolution.settledAt).slice(0, 10)) : '') + '</div>'
+    + '<div class="t-dim" style="margin-top:6px;">' + esc(calibrationText(term.paper && term.paper.calibration)) + '</div>'
+    + '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn accent" data-loot-act="next">Next quest</button><button type="button" class="btn secondary" data-loot-act="clip" data-trade="' + esc(h.id) + '">Share clip</button><button type="button" class="btn secondary" data-loot-act="party">Party</button></div>'
+    + '<div class="chip-compliance">PRACTICE · NOT FINANCIAL ADVICE · 18+ · Market data via PredictAsiaX · Intelligence by Tereno</div>';
+  updateRpgDialogue(won ? 'Resolved ' + h.resolution.outcome + '. Your side was right, and it was a checked call. That is the loot.' : 'Resolved ' + h.resolution.outcome + '. Your side missed, inside your limits, so the bankroll did its job. Next quest?', won ? 'LOOT · RIGHT' : 'LOOT · MISSED');
+  if (!h.lootSeenAt) fetch('/api/paper/loot-seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tradeId: h.id }) }).then(() => { h.lootSeenAt = new Date().toISOString(); renderParty(); }).catch(() => {});
+}
+document.getElementById('view-loot')?.addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-loot-act]') : null;
+  if (!b) return;
+  const a = b.getAttribute('data-loot-act');
+  if (a === 'next') { switchView('investigate', true); setGameplayStage(1); }
+  else if (a === 'party') switchView('party', true);
+  else if (a === 'clip') {
+    const h = ((term.paper && term.paper.history) || []).find(x => x.id === b.getAttribute('data-trade'));
+    if (h) shareClipFor({ kind: 'loot', title: h.title, side: h.side, outcome: h.resolution.outcome, won: h.resolution.won, price: h.entryPrice, xp: null, calibration: term.paper && term.paper.calibration });
+  }
+});
+
+// R-C4: Share Clip, 1080×1920 and 1920×1080, with no balance and no address.
+function clipCanvas(d, w, h) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  const s = Math.min(w, h) / 1080;
+  const tall = h > w;
+  g.fillStyle = '#08080D'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#FF4D00'; g.fillRect(0, 0, w, 14 * s);
+  g.strokeStyle = 'rgba(0,240,255,0.25)'; g.lineWidth = 2 * s; g.strokeRect(40 * s, 40 * s, w - 80 * s, h - 80 * s);
+  const pad = 90 * s;
+  // NAMI's portrait (same-origin asset, so the canvas stays exportable): right column when wide, below the text when tall.
+  const img = document.getElementById('namiFallbackImg');
+  const hasImg = Boolean(img && img.complete && img.naturalWidth > 0);
+  const ratio = hasImg ? img.naturalWidth / img.naturalHeight : 1;
+  const wideH = h - pad * 2 - 150 * s;
+  const wideW = wideH * ratio;
+  const textMax = (tall || !hasImg ? w - pad * 2 : w - pad * 3 - wideW);
+  let y = pad + 40 * s;
+  g.textBaseline = 'top';
+  g.fillStyle = '#FF4D00'; g.font = '800 ' + Math.round(44 * s) + 'px monospace';
+  g.fillText('NAMI // ORACLE RUN', pad, y); y += 80 * s;
+  g.fillStyle = '#00F0FF'; g.font = '700 ' + Math.round(30 * s) + 'px monospace';
+  g.fillText(d.kind === 'replay' ? 'REPLAY · RESOLVED MARKET' : 'QUEST RESOLVED · PRACTICE', pad, y); y += 70 * s;
+  g.fillStyle = '#E7E4DC'; g.font = '800 ' + Math.round(60 * s) + 'px sans-serif';
+  const lines = [];
+  let line = '';
+  String(d.title).split(' ').forEach(wd => { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > textMax && line) { lines.push(line); line = wd; } else line = t; });
+  if (line) lines.push(line);
+  lines.slice(0, 5).forEach(l => { g.fillText(l, pad, y); y += 74 * s; });
+  y += 30 * s;
+  g.fillStyle = d.won ? '#7BD88F' : '#E7E4DC'; g.font = '900 ' + Math.round(190 * s) + 'px sans-serif';
+  g.fillText(String(d.outcome) + (d.won ? ' ✓' : ''), pad, y); y += 215 * s;
+  g.fillStyle = '#E7E4DC'; g.font = '600 ' + Math.round(38 * s) + 'px monospace';
+  g.fillText('MY CALL: ' + String(d.side).toUpperCase() + ' @ ' + (d.price * 100).toFixed(1) + '¢', pad, y); y += 58 * s;
+  if (d.xp) { g.fillStyle = '#00F0FF'; g.fillText('+' + d.xp + ' XP', pad, y); y += 58 * s; }
+  if (d.calibration && d.calibration.shown) { g.fillStyle = '#8C877D'; g.fillText('CALIBRATION ' + d.calibration.brier.toFixed(3) + ' · ' + d.calibration.n + ' CALLS', pad, y); y += 58 * s; }
+  if (hasImg) {
+    let pw, ph, px, py;
+    if (tall) { py = y + 40 * s; ph = Math.min(h - pad - 150 * s - py, (w - pad * 2) / ratio); pw = ph * ratio; px = (w - pw) / 2; }
+    else { ph = wideH; pw = wideW; px = w - pad - pw; py = pad; }
+    if (ph > 200 * s) {
+      g.drawImage(img, px, py, pw, ph);
+      g.strokeStyle = '#FF4D00'; g.lineWidth = 3 * s; g.strokeRect(px, py, pw, ph);
+    }
+  }
+  g.fillStyle = '#F2B84B'; g.font = '700 ' + Math.round(26 * s) + 'px monospace';
+  g.fillText('PRACTICE · NOT FINANCIAL ADVICE · 18+', pad, h - pad - 70 * s);
+  g.fillStyle = '#8C877D'; g.font = '500 ' + Math.round(24 * s) + 'px monospace';
+  g.fillText('Market data via PredictAsiaX · Intelligence by Tereno', pad, h - pad - 30 * s);
+  return cv;
+}
+function shareClipFor(d) {
+  [[1080, 1920, 'vertical'], [1920, 1080, 'wide']].forEach(([w, h, tag]) => {
+    const a = document.createElement('a');
+    a.href = clipCanvas(d, w, h).toDataURL('image/png');
+    a.download = 'nami-oracle-run-' + tag + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  toast('Share clips saved (vertical and wide). No balance or address on them.');
+}
+function maybeShowLoot() {
+  const p = term.paper;
+  if (!p) return;
+  term.lootShown = term.lootShown || {};
+  const fresh = (p.history || []).find(h => h.resolution && !h.lootSeenAt && !term.lootShown[h.id]);
+  if (!fresh) return;
+  term.lootShown[fresh.id] = true;
+  openLoot(fresh);
+}
+function renderCalibrationCard() {
+  setTxt('profCalib', calibrationText(term.paper && term.paper.calibration));
 }
 
 (function wireHoldToSeal() {
@@ -2806,6 +3227,7 @@ document.querySelector('#rpgDialogueDock .rpg-actions')?.addEventListener('click
   if (ga) {
     if (!document.getElementById('view-investigate')?.classList.contains('active')) switchView('investigate', true);
     if (ga === 'limits') switchView('goals', true);
+    else if (ga === 'replay') openReplay(false);
     else if (ga === 'show-all') setGpFilter('pax');
     else if (ga === 'engage-top') {
       const pool = REGION_KEYWORDS[gameplay.filter] ? questRows().filter(r => r.venue === 'predictasiax' && REGION_KEYWORDS[gameplay.filter].test(r.title + ' ' + (r.category || ''))) : questRows();
@@ -4304,7 +4726,7 @@ async function decideApproval(id, decision) {
 }
 
 // ---------- Terminal ----------
-const term = { venue: 'all', venuePicked: false, rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, checkMeta: {}, notRun: {}, reviewAck: {}, checking: null, order: null, snapshotAt: null, hubBriefed: false, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {}, asiaOnly: false, watchOnly: false, watchlist: [], paxDetail: null, paxConnected: false };
+const term = { confidence: 0.6, lootShown: {}, venue: 'all', venuePicked: false, rows: [], sel: null, range: '1W', candles: [], side: 'yes', checks: {}, checkMeta: {}, notRun: {}, reviewAck: {}, checking: null, order: null, snapshotAt: null, hubBriefed: false, hover: -1, paper: null, posTab: 'open', loading: false, lastPrices: {}, asiaOnly: false, watchOnly: false, watchlist: [], paxDetail: null, paxConnected: false };
 
 function rowKey(r) { return r.venue + ':' + r.id; }
 function fmtPrice(r, p) {
@@ -4403,6 +4825,7 @@ function sealGate() {
   const d = sealDecision({
     isQuest: isQuestRow(r), snapshot: Boolean(r.snapshot), oracle: o, reviewRead: Boolean(term.reviewAck[o.key]),
     sizeUsd: size, cashUsd: cash, capUsd: cap, stopTriggered: stop, side: term.side,
+    tiltUntilMs: term.paper && term.paper.tilt && term.paper.tilt.active ? term.paper.tilt.untilMs : null, nowMs: Date.now(),
   });
   return { ok: d.ok, label: d.label, o, size, cap };
 }
@@ -4906,6 +5329,7 @@ function renderTicket() {
     + '<div class="kvline"><span>SHARES / FILL</span><span>' + (qty >= 1000 ? qty.toLocaleString(undefined, { maximumFractionDigits: 0 }) : qty.toFixed(2)) + ' @ ' + fmtPrice(r, unit) + '</span></div>'
     + (cap > 0 ? '<div class="kvline"><span>LIMIT / SETUP</span><span style="color:' + (size > cap ? 'var(--money)' : 'var(--gain)') + ';">$' + cap.toFixed(2) + (size > cap ? ' (above cap)' : ' (ok)') + '</span></div>' : '');
   renderOracleBuffs();
+  renderStakeChips();
   const gate = sealGate();
   const o = gate.o;
   const ok = (color) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -4945,7 +5369,7 @@ async function placeOrder() {
   const btn = document.getElementById('orderBtn');
   btn.disabled = true;
   try {
-    const res = await fetch('/api/paper/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ venue: r.venue, marketId: r.id, title: r.title, side: term.side, sizeUsd: size, price: r.price, checkVerdict: currentCheck() }) });
+    const res = await fetch('/api/paper/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ venue: r.venue, marketId: r.id, title: r.title, side: term.side, sizeUsd: size, price: r.price, checkVerdict: currentCheck(), confidence: r.kind === 'prediction' ? term.confidence : undefined }) });
     const data = await res.json();
     if (needsNotice(data)) return null;
     if (!data.ok) toast(data.error || ('HTTP ' + res.status));
@@ -5001,6 +5425,9 @@ async function loadPaper() {
     if (!p.ok) return;
     term.paper = p;
     renderMission();
+    if (document.getElementById('view-party')?.classList.contains('active')) renderParty();
+    renderCalibrationCard();
+    maybeShowLoot();
     if (term.order && term.order.approvalId && !term.order.fail && term.order.step !== 'filled'
       && (p.positions || []).some(x => x.approvalId === term.order.approvalId)) setOrderTimeline('filled');
     if (gameplay.stage === 3) syncLiveLootPanel();
@@ -5090,10 +5517,24 @@ document.getElementById('quickSizes').addEventListener('click', (e) => {
   const b = e.target instanceof Element ? e.target.closest('[data-size]') : null;
   if (!b) return;
   const v = b.getAttribute('data-size');
+  const why = b.getAttribute('data-locked-why');
+  const lockBox = document.getElementById('stakeLockWhy');
+  if (why) {
+    if (lockBox) lockBox.textContent = '🔒 $' + v + ': ' + why + '.';
+    updateRpgDialogue('$' + v + ' stays locked: ' + why.toLowerCase() + '. Limits are what you accept to lose; change them in Your Limits, not here.', 'LIMITS · LOCKED');
+    return;
+  }
+  if (lockBox) lockBox.textContent = '';
   document.getElementById('orderSize').value = v === 'max' ? String(Math.floor((term.paper ? term.paper.cashUsd : 0) * 100) / 100) : v;
   renderTicket();
 });
 document.getElementById('orderSize').addEventListener('input', renderTicket);
+document.getElementById('confSeg')?.addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('[data-conf]') : null;
+  if (!b) return;
+  term.confidence = Number(b.getAttribute('data-conf'));
+  renderTicket();
+});
 document.getElementById('orderBtn').addEventListener('click', placeOrder);
 document.getElementById('termCheckBtn').addEventListener('click', runTermCheck);
 document.getElementById('posTabs').addEventListener('click', (e) => {

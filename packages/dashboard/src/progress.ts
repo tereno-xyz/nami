@@ -29,7 +29,45 @@ export const XP_RULES = {
   questVerified: 20,
   reuseDividend: 5,
   dayOnWatch: 25,
+  // R-P1 (Oracle Run): discipline, never P&L or stake size.
+  sealInLimits: 5,
+  sealDailyLimit: 10,
+  stopRespected: 25,
+  replayDone: 5,
+  replayDailyLimit: 10,
 } as const;
+
+/** What the practice book and Replay add to XP; everything else comes from the ledger. */
+export interface DisciplineInput {
+  /** Practice seals: checked = a Tereno allow/review verdict was valid at the seal. */
+  seals: ReadonlyArray<{ at: string; checked: boolean; withinLimits: boolean }>;
+  /** Past UTC days on which the owner sealed and stayed inside the daily stop. */
+  stopDays: readonly string[];
+  replays: ReadonlyArray<{ at: string }>;
+}
+
+const NO_DISCIPLINE: DisciplineInput = { seals: [], stopDays: [], replays: [] };
+
+/**
+ * Past UTC days (before today) with at least one seal on which realized practice P&L
+ * stayed above minus the daily stop. Today only counts once it is over.
+ */
+export function stopRespectedDays(
+  seals: ReadonlyArray<{ at: string }>,
+  history: ReadonlyArray<{ closedAt: string; realizedUsd: number }>,
+  stopUsd: number,
+  now = new Date(),
+): string[] {
+  if (!(stopUsd > 0)) return [];
+  const today = utcDay(now);
+  const days = new Set(seals.map((s) => String(s.at).slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today));
+  const pnl = new Map<string, number>();
+  for (const h of history) {
+    const d = String(h.closedAt).slice(0, 10);
+    if (Number.isFinite(h.realizedUsd)) pnl.set(d, (pnl.get(d) ?? 0) + h.realizedUsd);
+  }
+  return [...days].filter((d) => (pnl.get(d) ?? 0) > -stopUsd - 1e-9).sort();
+}
 
 export interface ProgressRecord {
   version: 1;
@@ -112,7 +150,12 @@ export function streakFrom(activeDays: readonly string[], today: string): number
   return streak;
 }
 
-export function buildProgress(entries: readonly LedgerEntry[], record: ProgressRecord, now = new Date()): ProgressView {
+export function buildProgress(
+  entries: readonly LedgerEntry[],
+  record: ProgressRecord,
+  now = new Date(),
+  discipline: DisciplineInput = NO_DISCIPLINE,
+): ProgressView {
   const xp: Record<ProgressClass | "daily", number> = { sentinel: 0, bodyguard: 0, worker: 0, daily: 0 };
   const counts = { checks: 0, checksOverLimit: 0, quests: 0, reuse: 0, block: 0, review: 0 };
   const checksPerDay = new Map<string, number>();
@@ -151,6 +194,25 @@ export function buildProgress(entries: readonly LedgerEntry[], record: ProgressR
   const daysOnWatch = record.activeDays.length;
   xp.daily = daysOnWatch * XP_RULES.dayOnWatch;
 
+  const perDay = (rows: ReadonlyArray<{ at: string }>, limit: number): number => {
+    const byDay = new Map<string, number>();
+    let n = 0;
+    for (const r of rows) {
+      if (!Number.isFinite(Date.parse(r.at))) continue;
+      const d = utcDay(r.at);
+      const k = (byDay.get(d) ?? 0) + 1;
+      byDay.set(d, k);
+      if (k <= limit) n += 1;
+    }
+    return n;
+  };
+  const goodSeals = discipline.seals.filter((x) => x.checked && x.withinLimits);
+  const sealsXp = perDay(goodSeals, XP_RULES.sealDailyLimit);
+  const replaysXp = perDay(discipline.replays, XP_RULES.replayDailyLimit);
+  const stopDays = discipline.stopDays.length;
+  xp.bodyguard += sealsXp * XP_RULES.sealInLimits;
+  xp.daily += stopDays * XP_RULES.stopRespected + replaysXp * XP_RULES.replayDone;
+
   const total = xp.sentinel + xp.bodyguard + xp.worker + xp.daily;
   const level = levelForXp(total);
   const classes: ClassProgress[] = (["sentinel", "bodyguard", "worker"] as const).map((id) => {
@@ -167,7 +229,10 @@ export function buildProgress(entries: readonly LedgerEntry[], record: ProgressR
     { label: "Checks before acting", cls: "bodyguard", count: counts.checks, xp: counts.checks * XP_RULES.checkRun },
     { label: "Quests verified on Tereno", cls: "worker", count: counts.quests, xp: counts.quests * XP_RULES.questVerified },
     { label: "Your work reused by others", cls: "worker", count: counts.reuse, xp: counts.reuse * XP_RULES.reuseDividend },
-    { label: "Days on watch", cls: "daily", count: daysOnWatch, xp: xp.daily },
+    { label: "Checked seals inside your limits", cls: "bodyguard", count: sealsXp, xp: sealsXp * XP_RULES.sealInLimits },
+    { label: "Days on watch", cls: "daily", count: daysOnWatch, xp: daysOnWatch * XP_RULES.dayOnWatch },
+    { label: "Days you kept your daily stop", cls: "daily", count: stopDays, xp: stopDays * XP_RULES.stopRespected },
+    { label: "Replays played", cls: "daily", count: replaysXp, xp: replaysXp * XP_RULES.replayDone },
   ];
 
   return {
@@ -178,7 +243,8 @@ export function buildProgress(entries: readonly LedgerEntry[], record: ProgressR
     pct: nextLevelXp > 0 ? Math.round((levelXp / nextLevelXp) * 100) : 0,
     mainClass,
     classes,
-    streakDays: streakFrom(record.activeDays, utcDay(now)),
+    // R-P4: a day counts for the streak with a checked seal or a day on watch.
+    streakDays: streakFrom([...record.activeDays, ...goodSeals.map((x) => utcDay(x.at))], utcDay(now)),
     daysOnWatch,
     lines,
     rules: XP_RULES,

@@ -155,6 +155,9 @@ export function sealDecision(input: {
   capUsd: number;
   stopTriggered: boolean;
   side: string;
+  /** R-L5: end of the anti-tilt pause (ms), if one is running. */
+  tiltUntilMs?: number | null;
+  nowMs?: number;
 }): { ok: boolean; label: string } {
   const no = (label: string) => ({ ok: false, label });
   const o = input.oracle;
@@ -172,6 +175,10 @@ export function sealDecision(input: {
   if (input.cashUsd !== null && input.sizeUsd > input.cashUsd) return no("MORE THAN YOUR PRACTICE CASH");
   if (input.capUsd > 0 && input.sizeUsd > input.capUsd + 1e-9) return no("ABOVE YOUR LIMIT · MAX $" + input.capUsd.toFixed(2));
   if (input.stopTriggered) return no("DAILY STOP HIT · BACK AT 00:00 UTC");
+  const now = typeof input.nowMs === "number" ? input.nowMs : Date.now();
+  if (input.tiltUntilMs && input.tiltUntilMs > now) {
+    return no("COOL-DOWN · SEALS BACK IN " + Math.max(1, Math.ceil((input.tiltUntilMs - now) / 60_000)) + " MIN");
+  }
   return { ok: true, label: "HOLD TO SEAL · $" + input.sizeUsd + " " + String(input.side || "yes").toUpperCase() };
 }
 
@@ -195,6 +202,67 @@ export function dailyMission(input: {
 }
 
 /** The compiled rule functions, as browser script. Injected once at the top of the dashboard script. */
+/**
+ * R-L5: two practice positions in a row closed at a loss by the owner pause sealing for 10 minutes,
+ * counted from the second close. Resolutions do not count: tilt is about the owner's own exits.
+ */
+export function tiltPause(
+  history: ReadonlyArray<{ closedAt: string; realizedUsd: number; resolution?: unknown }>,
+  nowMs: number,
+  pauseMs = 10 * 60_000,
+): { active: boolean; untilMs: number | null } {
+  const exits = history
+    .filter((h) => !h.resolution && Number.isFinite(Date.parse(h.closedAt)))
+    .slice()
+    .sort((a, b) => Date.parse(b.closedAt) - Date.parse(a.closedAt));
+  const a = exits[0];
+  const b = exits[1];
+  if (!a || !b || !(a.realizedUsd < 0) || !(b.realizedUsd < 0)) return { active: false, untilMs: null };
+  const until = Date.parse(a.closedAt) + pauseMs;
+  return until > nowMs ? { active: true, untilMs: until } : { active: false, untilMs: null };
+}
+
+/** R-L2: stake chips above the per-setup max (or the cash left) stay visible, locked, with the reason. */
+export function stakeChips(
+  chips: readonly number[],
+  capUsd: number,
+  cashUsd: number | null,
+): Array<{ usd: number; locked: boolean; why: string | null }> {
+  return chips.map((usd) => {
+    if (capUsd > 0 && usd > capUsd + 1e-9) return { usd, locked: true, why: "Above your max per setup ($" + capUsd.toFixed(2) + ")" };
+    if (cashUsd !== null && usd > cashUsd + 1e-9) return { usd, locked: true, why: "More than your practice cash" };
+    return { usd, locked: false, why: null };
+  });
+}
+
+/** Probability of YES implied by a side and the confidence the owner gave that side. */
+export function forecastYes(side: string, confidence: number): number {
+  const c = Math.max(0.5, Math.min(0.99, Number(confidence) || 0.5));
+  return side === "no" ? 1 - c : c;
+}
+
+/**
+ * R-P2: calibration is the Brier score over resolved quests and replays (0 is perfect, 0.25 is a coin flip).
+ * It is shown only from `minN` forecasts; before that the count is all there is.
+ */
+export function calibrationView(
+  items: ReadonlyArray<{ pYes: number; yes: boolean }>,
+  minN = 10,
+): { n: number; brier: number | null; shown: boolean; needed: number } {
+  const valid = items.filter((i) => Number.isFinite(i.pYes));
+  const n = valid.length;
+  if (n < minN) return { n, brier: null, shown: false, needed: minN - n };
+  const sum = valid.reduce((s, i) => s + (i.pYes - (i.yes ? 1 : 0)) ** 2, 0);
+  return { n, brier: Math.round((sum / n) * 1000) / 1000, shown: true, needed: 0 };
+}
+
+/** R-E3: party life bar = current price of your side against your entry, 0..100 (50 = flat). */
+export function partyLife(entryPrice: number, markPrice: number | null): { pct: number; delta: number | null } {
+  if (markPrice === null || !Number.isFinite(markPrice) || !(entryPrice > 0)) return { pct: 50, delta: null };
+  const ratio = markPrice / entryPrice;
+  return { pct: Math.max(2, Math.min(100, Math.round(ratio * 50))), delta: markPrice - entryPrice };
+}
+
 export const ORACLE_RUN_CLIENT_JS: string = [
   isQuestRow,
   questRowsOf,
@@ -205,6 +273,11 @@ export const ORACLE_RUN_CLIENT_JS: string = [
   resolveOracleState,
   sealDecision,
   dailyMission,
+  tiltPause,
+  stakeChips,
+  forecastYes,
+  calibrationView,
+  partyLife,
 ]
   .map((fn) => fn.toString())
   .join("\n");
