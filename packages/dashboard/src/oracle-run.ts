@@ -49,6 +49,23 @@ export function regionPatterns(): Record<RegionId, RegExp> {
   };
 }
 
+/**
+ * R-N2: what NAMI Cloud's "Create your NAMI" passes to a new agent (home region, practice bankroll,
+ * daily stop). Invalid or missing values give null, and the agent keeps its own defaults.
+ */
+export function oracleStartFromEnv(env: Record<string, string | undefined>): { region: RegionId | null; bankrollUsd: number | null; stopPct: number | null } | null {
+  const regionRaw = String(env.NAMI_START_REGION ?? "").trim().toLowerCase();
+  const region = (["korea", "japan", "china", "sea", "india", "esports"] as const).find((r) => r === regionRaw) ?? null;
+  const num = (v: string | undefined, min: number, max: number): number | null => {
+    const n = Number(String(v ?? "").trim());
+    return String(v ?? "").trim() !== "" && Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+  const bankrollUsd = num(env.NAMI_START_BANKROLL, 1, 100_000);
+  const stopPct = num(env.NAMI_START_STOP_PCT, 0.5, 50);
+  if (!region && bankrollUsd === null && stopPct === null) return null;
+  return { region, bankrollUsd, stopPct };
+}
+
 /** R-Q3: a node counts only eligible PredictAsiaX quests that match its region. */
 export function regionCounts(rows: readonly QuestRowLike[] | null | undefined): Record<RegionId, number> {
   const pats = regionPatterns();

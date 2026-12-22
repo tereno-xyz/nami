@@ -202,3 +202,39 @@ describe("Oracle Run F2 · Replay (R-Q4)", () => {
     }
   });
 });
+
+describe("Oracle Run F4 · Create your NAMI reaches the agent (R-N2)", () => {
+  it("reads only valid region, bankroll and stop from the cloud env", async () => {
+    const { oracleStartFromEnv } = await import("../src/oracle-run.js");
+    assert.equal(oracleStartFromEnv({}), null);
+    assert.deepEqual(oracleStartFromEnv({ NAMI_START_REGION: "Korea", NAMI_START_BANKROLL: "50", NAMI_START_STOP_PCT: "5" }), { region: "korea", bankrollUsd: 50, stopPct: 5 });
+    assert.deepEqual(oracleStartFromEnv({ NAMI_START_REGION: "mars", NAMI_START_BANKROLL: "-3", NAMI_START_STOP_PCT: "90" }), null);
+  });
+
+  it("a new agent starts with the chosen limits and reports its home region and first run", async () => {
+    const dir = tmp();
+    let dash: Awaited<ReturnType<typeof startLocalDashboard>> | null = null;
+    try {
+      const config = loadEconomicConfig({ NAMI_HOME: dir });
+      const ledger = new EconomicLedger(config.ledgerPath);
+      const policyGuard = new PolicyGuard(config, ledger);
+      const marketData = new MarketDataClient((async () => new Response("offline", { status: 503 })) as typeof fetch);
+      const runtimeEnv = { NAMI_HOME: dir, NAMI_START_REGION: "japan", NAMI_START_BANKROLL: "50", NAMI_START_STOP_PCT: "4" };
+      dash = await startLocalDashboard({ config, ledger, policyGuard, marketData, paxEnabled: true, runtimeEnv, port: 0 });
+      const auth = { authorization: `Bearer ${dash.localToken}` };
+      const state = (await (await fetch(`${dash.url}/api/state`, { headers: auth })).json()) as {
+        goal: { active: boolean; bankrollUsd: number; maxDailyLossPct: number };
+        goalProgress: { suggestedMaxPositionUsd: number; maxDailyLossUsd: number };
+        oracleStart: { region: string; seeded: boolean; firstRun: boolean };
+      };
+      assert.deepEqual(state.oracleStart, { region: "japan", seeded: true, firstRun: true });
+      assert.equal(state.goal.active, true);
+      assert.equal(state.goal.bankrollUsd, 50);
+      assert.equal(state.goalProgress.suggestedMaxPositionUsd, 10);
+      assert.equal(state.goalProgress.maxDailyLossUsd, 2);
+    } finally {
+      await dash?.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

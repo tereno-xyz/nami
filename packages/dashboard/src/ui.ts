@@ -4398,6 +4398,7 @@ async function refreshState() {
   renderMissions(s);
   applyHostedCopy(s);
   maybeOpenWizard(s);
+  maybeStartOracle(s);
   if (s.consent && !s.consent.accepted) openNotice(false);
   document.body.dataset.pm = s.features && s.features.predictionMarkets ? 'on' : 'off';
   document.body.dataset.pax = s.features && s.features.pax ? 'on' : 'off';
@@ -4562,8 +4563,25 @@ function finishWizard() {
   wiz.open = false;
   document.getElementById('wizardModal').classList.remove('open');
 }
+/** R-N2: home region from Create your NAMI opens the Hub there, and a brand-new agent goes straight to its first Replay. */
+let oracleStartDone = false;
+function maybeStartOracle(s) {
+  const o = s && s.oracleStart;
+  if (oracleStartDone || !o || !o.seeded) return;
+  if (!s.consent || !s.consent.accepted) return;
+  oracleStartDone = true;
+  if (o.region && REGION_KEYWORDS[o.region] && gameplay.filter === 'pax' && !userPickedView) setGpFilter(o.region);
+  let shown = false;
+  try { shown = localStorage.getItem('nami.firstReplay.v1') === '1'; } catch { shown = true; }
+  if (!o.firstRun || shown || userPickedView) return;
+  try { localStorage.setItem('nami.firstReplay.v1', '1'); } catch {}
+  openReplay(false);
+  setTimeout(() => updateRpgDialogue('Welcome. Your home board is ' + (REGION_LABELS[o.region] || 'Asia') + ' and your limits are set. First move: a Replay, a market that already resolved. Call it, hold to seal, and I reveal how it ended.', 'FIRST PLAY · REPLAY'), 1600);
+}
 function maybeOpenWizard(s) {
   if (wiz.open || wizardDone()) return;
+  // R-N2: an agent created in NAMI Cloud already chose region, bankroll and stop there.
+  if (s.oracleStart && s.oracleStart.seeded) { try { localStorage.setItem(WIZ_KEY, '1'); } catch {} return; }
   if (!s.consent || !s.consent.accepted) return;
   if ((s.recentLedger || []).length > 0) { try { localStorage.setItem(WIZ_KEY, '1'); } catch {} return; }
   wiz.open = true;

@@ -62,7 +62,7 @@ import { withPaxSnapshot } from "./pax-snapshot.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 import { buildWeeklyReport } from "./report.js";
 import { buildProgress, ProgressStore, stopRespectedDays, XP_RULES, type DisciplineInput, type ProgressView } from "./progress.js";
-import { calibrationView, forecastYes, tiltPause } from "./oracle-run.js";
+import { calibrationView, forecastYes, oracleStartFromEnv, tiltPause } from "./oracle-run.js";
 import { pickReplay, ReplayStore } from "./replay.js";
 import { isShopItem, WARDROBE_CATALOG, WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
 import { TrustStore, parseAddress, parseAgentId, terenoIdentityLookup, type SummaryReader, type TrustContext } from "./trust.js";
@@ -577,7 +577,17 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   void syncShop(0);
   const marketData = options.marketData ?? new MarketDataClient();
   const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
+  // R-N2: limits chosen in NAMI Cloud's "Create your NAMI" become this agent's first limits, once.
+  const oracleStart = oracleStartFromEnv(options.runtimeEnv ?? process.env);
+  const goalExisted = existsSync(join(homeDir, "goal.json"));
   const goalStore = new GoalStore(join(homeDir, "goal.json"));
+  if (oracleStart && !goalExisted && (oracleStart.bankrollUsd !== null || oracleStart.stopPct !== null)) {
+    goalStore.update({
+      active: true,
+      ...(oracleStart.bankrollUsd !== null ? { bankrollUsd: oracleStart.bankrollUsd } : {}),
+      ...(oracleStart.stopPct !== null ? { maxDailyLossPct: oracleStart.stopPct } : {}),
+    });
+  }
   const watchlist = options.watchlist ?? new WatchlistStore(join(homeDir, "watchlist.json"));
   const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
   const runtimeEnv = options.runtimeEnv ?? process.env;
@@ -1138,6 +1148,11 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           ? { enabled: true, ...options.chatSession.getActiveProvider() }
           : { enabled: false, provider: "none", model: "none" },
         watcher: options.watcher?.getStats() ?? null,
+        oracleStart: {
+          region: oracleStart?.region ?? null,
+          seeded: Boolean(oracleStart),
+          firstRun: replayStore.plays().length === 0 && paperBook.snapshot().positions.length === 0 && paperBook.snapshot().history.length === 0,
+        },
         ...(() => {
           const progress = syncProgress();
           return { progress, wardrobe: wardrobeView(progress), trust: trustView(), shop: shopSummary() };
