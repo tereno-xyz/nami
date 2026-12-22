@@ -2,12 +2,13 @@
  * NAMI local companion dashboard — "Work → Earn → Deploy" journey.
  *
  * Layout: an always-open NAMI window (live 2D anime bust rig, 8 moods) on the
- * left, five views on the right (Today · Missions · Investigate · Wallet · Settings)
+ * left, six menu entries on top (Markets, Work, Record, Wallet, Style, Settings)
  * and an "Ask NAMI" chat drawer.
  *
  * Colour has one job each: action (vermilion), money/work (amber), gain/safe
  * (mint), risk (coral), checks (blue), needs-you (lilac).
  */
+import { CONSOLE_SKIN_CSS } from "./console-skin.js";
 import { ORACLE_RUN_CLIENT_JS } from "./oracle-run.js";
 
 export function renderAgentDashboardHtml(): string {
@@ -16,52 +17,30 @@ export function renderAgentDashboardHtml(): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>NAMI — Native Economic Agent // Powered by Tereno</title>
+<title>NAMI console</title>
 <style>
   :root {
-    --bg: #0B0B0A;
-    --surface: #131311;
-    --surface-2: #1A1917;
-    --line: #24231F;
-    --line-2: #3A3934;
-    --bone: #F4F1EA;
-    --text-2: #D8D4CA;
-    --muted: #A9A59B;
-    --dim: #8E8A80;
-    --faint: #6C6962;
-    --action: #FF4F00;
-    --money: #F2B84B;
-    --gain: #6FE39C;
-    --risk: #FF7A57;
-    --info: #7DB4FF;
-    --you: #CDB6FF;
-    --money-bg: #3A2C0E;
-    --gain-bg: #0F2418;
-    --risk-bg: #3A170C;
-    --info-bg: #12263F;
-    --you-bg: #2A1C3D;
-    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --radius: 20px;
-    /* Type scale (1.25 ratio, 15px body) */
-    --fs-display: 36px;
-    --fs-title: 28px;
-    --fs-h3: 22px;
-    --fs-h4: 17px;
-    --fs-body: 15px;
-    --fs-meta: 13px;
-    --fs-micro: 11px;
-    --lh-tight: 1.12;
-    --lh-body: 1.5;
+    --bg: #0d0a0a; --surface: #1a1110; --surface-2: #241816; --line: #3a2a27; --line-2: #57463f;
+    --bone: #f6ede0; --text-2: #e6dacb; --muted: #c9bcae; --dim: #b5a89b; --faint: #a3968a;
+    --action: #ff5a4c; --red: #e0241b; --vermilion: #f0281e;
+    --money: #f2b84b; --gain: #4fd18b; --risk: #ff8a7d; --warn: #ffa45c; --info: #f6ede0; --you: #f6ede0;
+    --yes: #22d3f0; --yes-t: #3fd8f2; --yes-b: #0d7f92; --no: #ff4f9a; --no-t: #ff7fb8; --no-b: #c4256a; --cyan: #f6ede0;
+    --money-bg: #33240d; --gain-bg: #10291b; --risk-bg: #4a1310; --info-bg: #2b1f1c; --you-bg: #4a1310;
+    --disp: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+    --sans: Barlow, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "Chakra Petch", Barlow, ui-monospace, monospace;
+    --radius: 0px;
+    --fs-display: 44px; --fs-title: 34px; --fs-h3: 26px; --fs-h4: 24px; --fs-body: 17px; --fs-meta: 16px; --fs-micro: 15px;
+    --lh-tight: 1.05; --lh-body: 1.45;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: var(--bg); color: var(--bone); font-family: var(--sans); font-size: var(--fs-body); line-height: var(--lh-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
   body { min-height: 100vh; }
   a { color: var(--bone); }
   button { font-family: inherit; }
-  code { font-family: var(--mono); font-size: 12px; background: #0E0E0D; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+  code { font-family: var(--mono); font-size: 12px; background: #1a1110; border: 1px solid var(--line);  padding: 1px 6px; }
   .mono { font-family: var(--mono); }
-  .eyebrow { font-family: var(--mono); font-size: var(--fs-micro); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+  .eyebrow { font-family: var(--mono); font-size: var(--fs-micro); color: var(--dim); }
 
   .app { display: flex; gap: 24px; padding: 24px; align-items: flex-start; max-width: 1680px; margin: 0 auto; }
 
@@ -72,14 +51,14 @@ export function renderAgentDashboardHtml(): string {
 
   .nami-window {
     --mood: #B8B3A8; --mood-soft: rgba(184,179,168,0.18); --stage: #F6EAD9;
-    background: var(--surface); border: 1px solid #2A2925; border-radius: 22px; overflow: hidden;
+    background: var(--surface); border: 1px solid #3a2a27;  overflow: hidden;
     box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
     display: flex; flex-direction: column;
   }
-  .nami-window[data-mood="found"]    { --mood: #FF4F00; --mood-soft: rgba(255,79,0,0.22); --stage: #F6EAD9; }
+  .nami-window[data-mood="found"]    { --mood: #f0281e; --mood-soft: rgba(255,79,0,0.22); --stage: #F6EAD9; }
   .nami-window[data-mood="working"]  { --mood: #F2B84B; --mood-soft: rgba(242,184,75,0.22); --stage: #F3E5CC; }
   .nami-window[data-mood="checking"] { --mood: #7DB4FF; --mood-soft: rgba(125,180,255,0.22); --stage: #E6ECF4; }
-  .nami-window[data-mood="risk"]     { --mood: #FF4F00; --mood-soft: rgba(255,79,0,0.25); --stage: #F5D6C9; }
+  .nami-window[data-mood="risk"]     { --mood: #f0281e; --mood-soft: rgba(255,79,0,0.25); --stage: #F5D6C9; }
   .nami-window[data-mood="approval"] { --mood: #B99CFF; --mood-soft: rgba(185,156,255,0.22); --stage: #ECE4F6; }
   .nami-window[data-mood="earned"]   { --mood: #5BE49B; --mood-soft: rgba(91,228,155,0.22); --stage: #E2F1E5; }
   .nami-window[data-mood="sleep"]    { --mood: #8E8A80; --mood-soft: rgba(142,138,128,0.2); --stage: #3A3530; }
@@ -87,12 +66,12 @@ export function renderAgentDashboardHtml(): string {
 
   .nw-bar { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line); }
   .nw-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .nw-dot { width: 9px; height: 9px; border-radius: 5px; background: var(--mood); box-shadow: 0 0 0 4px var(--mood-soft); flex: none; }
-  .nw-name { font-weight: 700; font-size: 15px; letter-spacing: 0.06em; }
-  .nw-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--mood); text-transform: uppercase; white-space: nowrap; }
+  .nw-dot { width: 9px; height: 9px;  background: var(--mood); box-shadow: 0 0 0 4px var(--mood-soft); flex: none; }
+  .nw-name { font-weight: 700; font-size: 15px; }
+  .nw-label { font-family: var(--mono); font-size: 11px; color: var(--mood); white-space: nowrap; }
   .nw-ver { font-family: var(--mono); font-size: 11px; color: var(--faint); }
   .nw-tools { display: flex; gap: 2px; }
-  .icon-btn { width: 36px; height: 36px; border-radius: 10px; border: none; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .icon-btn { width: 36px; height: 36px;  border: none; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
   .icon-btn:hover { background: var(--surface-2); color: var(--bone); }
 
   .nw-stage {
@@ -119,43 +98,43 @@ export function renderAgentDashboardHtml(): string {
   .fx-vignette { inset: 0; z-index: 2; box-shadow: inset 0 0 90px 10px rgba(255,79,0,0.55); animation: pulseOpacity 1.1s ease-in-out infinite; }
   .fx-scan { inset: 0; z-index: 2; background-image: repeating-linear-gradient(0deg, rgba(60,110,200,0.10) 0 1px, transparent 1px 22px), repeating-linear-gradient(90deg, rgba(60,110,200,0.10) 0 1px, transparent 1px 22px); }
   .fx-scanline { left: 0; right: 0; top: 0; height: 2px; z-index: 3; background: #3C7BE8; box-shadow: 0 0 18px 4px rgba(60,123,232,0.55); animation: scanMove 2.4s linear infinite; }
-  .fx-eq { left: 16px; top: 18px; z-index: 3; align-items: flex-end; gap: 4px; height: 34px; padding: 8px 10px; border-radius: 12px; background: rgba(11,11,10,0.82); }
-  .fx-eq span { width: 4px; border-radius: 2px; background: var(--mood); animation: eqBar 0.9s ease-in-out infinite; }
+  .fx-eq { left: 16px; top: 18px; z-index: 3; align-items: flex-end; gap: 4px; height: 34px; padding: 8px 10px;  background: rgba(11,11,10,0.82); }
+  .fx-eq span { width: 4px;  background: var(--mood); animation: eqBar 0.9s ease-in-out infinite; }
   .fx-eq span:nth-child(2) { animation-delay: 0.15s; } .fx-eq span:nth-child(3) { animation-delay: 0.3s; } .fx-eq span:nth-child(4) { animation-delay: 0.45s; } .fx-eq span:nth-child(5) { animation-delay: 0.6s; }
   .fx-spark { z-index: 3; animation: twinkle 1.4s ease-in-out infinite; }
-  .fx-coin { left: 14px; top: 16px; z-index: 4; padding: 7px 12px; border-radius: 999px; background: #0B0B0A; color: #5BE49B; font-family: var(--mono); font-weight: 600; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,0.3); animation: coinUp 2.2s ease-out infinite; }
+  .fx-coin { left: 14px; top: 16px; z-index: 4; padding: 7px 12px;  background: #0d0a0a; color: #5BE49B; font-family: var(--mono); font-weight: 600; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,0.3); animation: coinUp 2.2s ease-out infinite; }
   .fx-zzz { right: 12%; top: 8%; z-index: 3; font-weight: 700; color: var(--action); line-height: 0.9; animation: drift 3s ease-in-out infinite; }
-  .nw-badge { position: absolute; right: 14px; top: 14px; z-index: 4; width: 46px; height: 46px; border-radius: 23px; background: var(--mood); color: #0B0B0A; display: none; align-items: center; justify-content: center; box-shadow: 0 0 0 5px var(--mood-soft); }
+  .nw-badge { position: absolute; right: 14px; top: 14px; z-index: 4; width: 46px; height: 46px;  background: var(--mood); color: #0d0a0a; display: none; align-items: center; justify-content: center; box-shadow: 0 0 0 5px var(--mood-soft); }
   .nami-window:not([data-mood="idle"]) .nw-badge { display: flex; }
-  .nw-bubble { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5; background: rgba(11,11,10,0.92); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; cursor: default; }
-  .nw-bubble::before { content: ""; position: absolute; left: 34px; top: -7px; width: 12px; height: 12px; background: #0B0B0A; border-left: 1px solid rgba(255,255,255,0.08); border-top: 1px solid rgba(255,255,255,0.08); transform: rotate(45deg); }
+  .nw-bubble { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5; background: rgba(11,11,10,0.92); border: 1px solid rgba(255,255,255,0.08);  padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; cursor: default; }
+  .nw-bubble::before { content: ""; position: absolute; left: 34px; top: -7px; width: 12px; height: 12px; background: #0d0a0a; border-left: 1px solid rgba(255,255,255,0.08); border-top: 1px solid rgba(255,255,255,0.08); transform: rotate(45deg); }
   .nw-bubble-text { font-size: 14px; line-height: 1.45; color: var(--bone); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .nw-bubble.flash { animation: bubbleIn 0.25s ease-out; }
   .nw-actions { display: none; gap: 8px; }
   .nw-actions.visible { display: flex; }
   .nw-foot { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
-  .nw-lvl { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--bg); background: var(--money); border-radius: 6px; padding: 2px 6px; letter-spacing: 0.02em; }
-  .nw-xp { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 0 -2px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; color: inherit; font: inherit; text-align: left; width: calc(100% + 4px); }
+  .nw-lvl { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--bg); background: var(--money);  padding: 2px 6px; }
+  .nw-xp { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 0 -2px;  background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; color: inherit; font: inherit; text-align: left; width: calc(100% + 4px); }
   .nw-xp:hover { border-color: var(--line-2); }
   .nw-xp-class { font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .nw-xp-bar, .xp-bar { flex: 1; height: 6px; border-radius: 3px; background: #2A2925; overflow: hidden; min-width: 40px; }
-  .nw-xp-bar > div, .xp-bar > div { height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--money), #FFD98A); transition: width 0.8s ease; }
+  .nw-xp-bar, .xp-bar { flex: 1; height: 6px;  background: #3a2a27; overflow: hidden; min-width: 40px; }
+  .nw-xp-bar > div, .xp-bar > div { height: 100%; width: 0;  background: linear-gradient(90deg, var(--money), #FFD98A); transition: width 0.8s ease; }
   .nw-xp-num { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
   .prof-hero { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; }
-  .prof-level { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; text-align: center; background: conic-gradient(var(--money) calc(var(--pct, 0) * 1%), #2A2925 0); position: relative; }
+  .prof-level { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; text-align: center; background: conic-gradient(var(--money) calc(var(--pct, 0) * 1%), #3a2a27 0); position: relative; }
   .prof-level::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--surface); }
   .prof-level > div { position: relative; }
   .prof-level .num { font-size: 40px; font-weight: 700; line-height: 1; }
-  .prof-level .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
+  .prof-level .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); }
   .prof-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
   .class-card { display: flex; flex-direction: column; gap: 10px; }
   .trust-card { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
   .trust-dial { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; text-align: center;
-    background: conic-gradient(var(--trust-c, #6EA8FE) calc(var(--pct, 0) * 1%), #2A2925 0); position: relative; }
+    background: conic-gradient(var(--trust-c, #6EA8FE) calc(var(--pct, 0) * 1%), #3a2a27 0); position: relative; }
   .trust-dial::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--surface); }
   .trust-dial > div { position: relative; }
   .trust-dial .num { font-size: 30px; font-weight: 700; line-height: 1; }
-  .trust-dial .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
+  .trust-dial .lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); }
   .trust-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
   .trust-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; }
   .trust-links a { color: var(--muted); }
@@ -174,20 +153,20 @@ export function renderAgentDashboardHtml(): string {
   .wd-card.worn { border-color: var(--gain); }
   .shop-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .shop-price { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--bone); }
-  .shop-confirm { margin-top: 14px; padding: 16px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2); display: grid; gap: 12px; }
+  .shop-confirm { margin-top: 14px; padding: 16px;  border: 1px solid var(--line-2); background: var(--surface-2); display: grid; gap: 12px; }
   .shop-confirm[hidden] { display: none !important; }
   .shop-confirm .row { display: flex; flex-wrap: wrap; gap: 10px; }
   .shop-confirm .fine { font-size: 12px; color: var(--muted); }
-  .wd-swatch { height: 96px; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #F4F1EA, #CFC8BA); display: grid; place-items: center; }
+  .wd-swatch { height: 96px;  background: radial-gradient(circle at 50% 40%, #F4F1EA, #CFC8BA); display: grid; place-items: center; }
   .wd-swatch canvas { width: 96px; height: 96px; }
-  .rar { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .rar { font-family: var(--mono); font-size: 11px; }
   .rar.common { color: var(--muted); } .rar.rare { color: var(--info); } .rar.epic { color: var(--you); }
   .nw-now { display: flex; align-items: center; gap: 10px; }
   .nw-now .eyebrow { font-size: 11px; }
   .nw-task { flex: 1; min-width: 0; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nw-pct { font-family: var(--mono); font-size: 12px; color: var(--mood); }
-  .nw-progress { height: 4px; border-radius: 2px; background: #2A2925; overflow: hidden; }
-  .nw-progress > div { height: 100%; width: 0; border-radius: 2px; background: var(--mood); transition: width 0.6s ease; }
+  .nw-progress { height: 4px;  background: #3a2a27; overflow: hidden; }
+  .nw-progress > div { height: 100%; width: 0;  background: var(--mood); transition: width 0.6s ease; }
 
   @keyframes bangPop { 0%, 100% { transform: rotate(9deg) scale(1); } 50% { transform: rotate(6deg) scale(1.06); } }
   @keyframes pulseOpacity { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
@@ -199,48 +178,48 @@ export function renderAgentDashboardHtml(): string {
   @keyframes bubbleIn { from { transform: translateY(6px); opacity: 0.4; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .fx, .fx-eq span, .nw-bubble.flash { animation: none !important; } }
 
-  .work-hook { display: none; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 16px; border: 1px solid rgba(255,79,0,0.45); background: rgba(255,79,0,0.10); color: var(--bone); font-size: 14px; font-weight: 600; cursor: pointer; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
+  .work-hook { display: none; width: 100%; min-height: 48px; padding: 0 16px;  border: 1px solid rgba(255,79,0,0.45); background: rgba(255,79,0,0.10); color: var(--bone); font-size: 14px; font-weight: 600; cursor: pointer; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
   .work-hook.visible { display: flex; }
   .work-hook.reward { border-color: rgba(111,227,156,0.45); background: rgba(111,227,156,0.10); }
-  .work-hook-dot { width: 8px; height: 8px; border-radius: 4px; background: var(--action); flex: none; animation: pulseOpacity 1.3s ease-in-out infinite; }
+  .work-hook-dot { width: 8px; height: 8px;  background: var(--action); flex: none; animation: pulseOpacity 1.3s ease-in-out infinite; }
   .work-hook.reward .work-hook-dot { background: var(--gain); }
 
-  .rail-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
-  .nav-btn { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; border: none; background: transparent; color: var(--bone); font-size: 15px; cursor: pointer; text-align: left; width: 100%; }
+  .rail-card { background: var(--surface); border: 1px solid var(--line);  padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .nav-btn { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px;  border: none; background: transparent; color: var(--bone); font-size: 15px; cursor: pointer; text-align: left; width: 100%; }
   .nav-btn:hover { background: var(--surface-2); }
-  .nav-btn.active { background: var(--bone); color: #0B0B0A; font-weight: 600; }
+  .nav-btn.active { background: var(--bone); color: #0d0a0a; font-weight: 600; }
   .nav-btn svg { flex: none; }
   .nav-label { flex: 1; }
   .nav-badge { font-family: var(--mono); font-size: 12px; color: var(--dim); }
-  .nav-btn.active .nav-badge { color: #0B0B0A; }
-  .nav-badge.hot { padding: 2px 8px; border-radius: 999px; background: var(--action); color: #0B0B0A; font-weight: 600; }
+  .nav-btn.active .nav-badge { color: #0d0a0a; }
+  .nav-badge.hot { padding: 2px 8px;  background: var(--action); color: #0d0a0a; font-weight: 600; }
   .rail-sep { height: 1px; background: var(--line); margin: 6px 4px; }
   .kill-btn { color: var(--risk); font-weight: 600; }
-  .kill-btn.active { background: var(--action); color: #0B0B0A; }
+  .kill-btn.active { background: var(--action); color: #0d0a0a; }
   .rail-footer { padding: 4px 8px; font-size: 12px; color: var(--dim); line-height: 1.6; }
   .tagline { font-size: 13px; color: var(--muted); }
-  .tereno-wordmark { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: var(--bone); text-decoration: none; }
-  .tereno-slashes { color: var(--action); letter-spacing: -0.08em; }
+  .tereno-wordmark { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--bone); text-decoration: none; }
+  .tereno-slashes { color: var(--action); }
   .docs-link { color: var(--muted); }
 
   /* ---------- Main ---------- */
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
   .topbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
   .topbar-status { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;  background: var(--surface); border: 1px solid var(--line); font-family: var(--mono); font-size: 12px; white-space: nowrap; }
   .pill.ok { background: var(--gain-bg); border-color: #1D4A30; color: var(--gain); }
   .pill.warn { background: var(--money-bg); border-color: #5A4515; color: var(--money); }
   .pill.origin, .pill.bad { background: var(--risk-bg); border-color: #6A2A16; color: var(--risk); }
   .pill.info { background: var(--info-bg); border-color: #234670; color: var(--info); }
-  .pill.you { background: var(--you-bg); border-color: #4A3570; color: var(--you); }
+  .pill.you { background: var(--you-bg); border-color: #8a7266; color: var(--you); }
 
   .view { display: none; flex-direction: column; gap: 20px; }
   .view.active { display: flex; }
   .view-head { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; }
-  .view-title { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; line-height: var(--lh-tight); margin-top: 6px; }
+  .view-title { font-size: var(--fs-title); font-weight: 600; line-height: var(--lh-tight); margin-top: 6px; }
   .view-sub { font-size: var(--fs-body); color: var(--muted); margin-top: 6px; line-height: 1.5; max-width: 720px; }
 
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line);  padding: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); min-width: 0; }
   .card-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .card-title { font-size: var(--fs-h4); font-weight: 600; line-height: 1.3; }
   .card-sub { font-size: var(--fs-meta); color: var(--dim); }
@@ -250,12 +229,12 @@ export function renderAgentDashboardHtml(): string {
   .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 
-  .hero { position: relative; overflow: hidden; border-radius: 24px; padding: 32px; }
+  .hero { position: relative; overflow: hidden;  padding: 32px; }
   .hero::before, .hero::after { content: ""; position: absolute; border-radius: 50%; border: 1px solid var(--line); pointer-events: none; }
   .hero::before { right: -40px; top: -60px; width: 320px; height: 320px; }
   .hero::after { right: 30px; top: 10px; width: 180px; height: 180px; }
   .hero-inner { position: relative; display: flex; flex-direction: column; gap: 18px; max-width: 780px; }
-  .hero h1 { font-size: var(--fs-display); line-height: var(--lh-tight); font-weight: 600; letter-spacing: -0.025em; }
+  .hero h1 { font-size: var(--fs-display); line-height: var(--lh-tight); font-weight: 600; }
   .hero p { font-size: var(--fs-body); color: var(--muted); line-height: var(--lh-body); }
   .t-money { color: var(--money); } .t-risk { color: var(--risk); } .t-gain { color: var(--gain); } .t-info { color: var(--info); } .t-dim { color: var(--dim); }
 
@@ -263,38 +242,38 @@ export function renderAgentDashboardHtml(): string {
   .loop-arrow { display: flex; align-items: center; justify-content: center; color: #4A4842; }
   .stat { display: flex; flex-direction: column; gap: 6px; }
   .stat-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-meta); }
-  .stat-val { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; line-height: var(--lh-tight); margin-top: 6px; }
+  .stat-val { font-size: var(--fs-title); font-weight: 600; line-height: var(--lh-tight); margin-top: 6px; }
   .stat-val small { font-size: var(--fs-meta); color: var(--dim); font-weight: 400; }
   .stat-sub { font-size: var(--fs-meta); color: var(--muted); line-height: 1.45; }
   .stat-sm .stat-val { font-size: var(--fs-h3); }
-  .meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 10px; }
-  .meter-fill { height: 100%; border-radius: 3px; background: var(--bone); transition: width 0.3s ease; }
+  .meter { height: 6px;  background: var(--line); overflow: hidden; margin-top: 10px; }
+  .meter-fill { height: 100%;  background: var(--bone); transition: width 0.3s ease; }
   .meter-fill.ok { background: var(--gain); } .meter-fill.money { background: var(--money); }
 
-  .btn { min-height: 44px; padding: 0 18px; border-radius: 12px; border: none; background: var(--bone); color: #0B0B0A; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+  .btn { min-height: 44px; padding: 0 18px;  border: none; background: var(--bone); color: #0d0a0a; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
   .btn:hover { filter: brightness(0.95); }
-  .btn.accent { background: var(--action); color: #0B0B0A; }
+  .btn.accent { background: var(--action); color: #0d0a0a; }
   .btn.secondary { background: transparent; color: var(--bone); border: 1px solid var(--line-2); font-weight: 500; }
   .btn.secondary:hover { background: var(--surface-2); }
-  .btn.lg { min-height: 50px; padding: 0 22px; border-radius: 14px; font-size: var(--fs-body); }
-  .btn.sm { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+  .btn.lg { min-height: 50px; padding: 0 22px;  font-size: var(--fs-body); }
+  .btn.sm { min-height: 36px; padding: 0 12px;  font-size: 13px; }
   .btn:disabled, .switch:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn .tag { font-family: var(--mono); font-size: 13px; padding: 3px 8px; border-radius: 8px; background: rgba(11,11,10,0.16); }
+  .btn .tag { font-family: var(--mono); font-size: 13px; padding: 3px 8px;  background: rgba(11,11,10,0.16); }
   .action-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-  .seg { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 11px; background: var(--bg); border: 1px solid var(--line); }
-  .subtab { min-height: 32px; padding: 0 12px; border-radius: 8px; border: none; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .seg { display: inline-flex; flex-wrap: wrap; padding: 3px;  background: var(--bg); border: 1px solid var(--line); }
+  .subtab { min-height: 32px; padding: 0 12px;  border: none; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
   .subtab.active { background: var(--line); color: var(--bone); }
 
-  .need { background: var(--surface-2); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .need { background: var(--surface-2);  padding: 16px; display: flex; flex-direction: column; gap: 10px; }
   .need + .need { margin-top: 10px; }
   .need-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
   .need-title { font-size: var(--fs-body); font-weight: 600; }
   .need-desc { font-size: var(--fs-meta); color: var(--muted); line-height: 1.45; }
   .need.optional { background: transparent; border: 1px dashed var(--line-2); }
 
-  .feed-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid #1E1D1A; }
-  .feed-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .feed-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid #3a2a27; }
+  .feed-icon { width: 40px; height: 40px;  display: flex; align-items: center; justify-content: center; }
   .feed-icon.risk { background: var(--risk-bg); color: var(--risk); } .feed-icon.money { background: var(--money-bg); color: var(--money); }
   .feed-icon.info { background: var(--info-bg); color: var(--info); } .feed-icon.gain { background: var(--gain-bg); color: var(--gain); }
   .feed-main { min-width: 0; }
@@ -307,34 +286,34 @@ export function renderAgentDashboardHtml(): string {
 
   .table-wrap { width: 100%; overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; color: var(--dim); font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; font-weight: 500; padding: 8px; text-transform: uppercase; }
-  td { padding: 12px 8px; border-top: 1px solid #1E1D1A; vertical-align: middle; overflow-wrap: anywhere; }
+  th { text-align: left; color: var(--dim); font-family: var(--mono); font-size: 11px; font-weight: 500; padding: 8px; }
+  td { padding: 12px 8px; border-top: 1px solid #3a2a27; vertical-align: middle; overflow-wrap: anywhere; }
   tbody tr:hover { background: rgba(255,255,255,0.02); }
-  .kind { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 7px; background: var(--money-bg); color: var(--money); }
+  .kind { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 9px;  background: var(--money-bg); color: var(--money); }
   .kind.bounty { background: var(--info-bg); color: var(--info); }
 
   .upnext { border-color: #3A2C0E; box-shadow: 0 0 0 4px rgba(242,184,75,0.06); display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
   .upnext-main { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-  .upnext-title { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.01em; }
+  .upnext-title { font-size: var(--fs-h3); font-weight: 600; }
 
-  .switch { width: 58px; height: 34px; border-radius: 17px; border: none; background: #2A2925; padding: 3px; display: flex; justify-content: flex-start; cursor: pointer; flex: none; }
-  .switch span { width: 28px; height: 28px; border-radius: 14px; background: var(--dim); }
+  .switch { width: 58px; height: 34px;  border: none; background: #3a2a27; padding: 3px; display: flex; justify-content: flex-start; cursor: pointer; flex: none; }
+  .switch span { width: 28px; height: 28px;  background: var(--dim); }
   .switch[aria-checked="true"] { background: var(--money); justify-content: flex-end; }
-  .switch[aria-checked="true"] span { background: #0B0B0A; }
+  .switch[aria-checked="true"] span { background: #0d0a0a; }
 
-  .market-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #3A3934 transparent; }
-  .term-list, .chat-log { scrollbar-width: thin; scrollbar-color: #3A3934 transparent; }
-  .mchip { flex: none; min-width: 176px; text-align: left; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--bone); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .market-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #57463f transparent; }
+  .term-list, .chat-log { scrollbar-width: thin; scrollbar-color: #57463f transparent; }
+  .mchip { flex: none; min-width: 176px; text-align: left; padding: 10px 14px;  border: 1px solid var(--line); background: var(--surface); color: var(--bone); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
   .mchip:hover { border-color: var(--line-2); background: var(--surface-2); }
   .mchip-top { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
   .mchip-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
   .vdot { display: inline-flex; align-items: center; gap: 5px; }
-  .vdot::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: currentColor; }
+  .vdot::before { content: ""; width: 7px; height: 7px;  background: currentColor; }
 
   .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
   label, .label { font-size: 13px; color: var(--dim); }
   input[type="text"], input[type="number"], input[type="password"], select, textarea {
-    min-height: 44px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 12px; color: var(--bone);
+    min-height: 44px; background: var(--bg); border: 1px solid var(--line-2);  color: var(--bone);
     padding: 0 12px; font-family: var(--sans); font-size: 14px; width: 100%;
   }
   input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
@@ -343,33 +322,33 @@ export function renderAgentDashboardHtml(): string {
   .check-label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
   .check-label input { width: 18px; height: 18px; }
 
-  .cost-preview { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .verdict-box { background: var(--surface-2); border-radius: 16px; padding: 16px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+  .cost-preview { background: var(--surface-2);  padding: 12px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .verdict-box { background: var(--surface-2);  padding: 16px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
   .verdict-box.allow { box-shadow: inset 0 0 0 1px #1D4A30; }
   .verdict-box.review { box-shadow: inset 0 0 0 1px #5A4515; }
   .verdict-box.block { box-shadow: inset 0 0 0 1px #6A2A16; }
   .verdict-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: var(--fs-h4); font-weight: 600; margin-bottom: 8px; }
-  .graph-banner { margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+  .graph-banner { margin-bottom: 12px; padding: 12px 14px;  font-size: 13px; line-height: 1.5; }
   .graph-banner.hit { background: var(--info-bg); color: #CFE2FF; }
   .graph-banner.seed { background: var(--money-bg); color: #F7DDA6; }
   .kv { font-family: var(--mono); font-size: 13px; line-height: 1.9; color: var(--muted); overflow-wrap: anywhere; }
   .kv strong { color: var(--bone); font-weight: 500; }
-  .code-block { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-family: var(--mono); font-size: 12px; color: var(--text-2); line-height: 1.7; overflow-x: auto; white-space: pre; margin-top: 10px; }
-  .graph-note { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+  .code-block { background: var(--bg); border: 1px solid var(--line);  padding: 12px 14px; font-family: var(--mono); font-size: 12px; color: var(--text-2); line-height: 1.7; overflow-x: auto; white-space: pre; margin-top: 10px; }
+  .graph-note { padding: 12px 14px;  background: var(--surface-2); font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
 
   /* ---------- Chat drawer ---------- */
-  .chat-drawer { position: fixed; top: 16px; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); z-index: 50; background: var(--surface); border: 1px solid var(--line-2); border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; transform: translateX(calc(100% + 32px)); transition: transform 0.25s ease; }
+  .chat-drawer { position: fixed; top: 16px; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); z-index: 50; background: var(--surface); border: 1px solid var(--line-2);  box-shadow: 0 30px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; transform: translateX(calc(100% + 32px)); transition: transform 0.25s ease; }
   .chat-drawer.open { transform: none; }
   .chat-header { padding: 14px 14px 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .chat-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { padding: 12px 14px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.5; max-width: 92%; }
-  .msg.user { align-self: flex-end; background: var(--bone); color: #0B0B0A; }
+  .msg { padding: 12px 14px;  white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.5; max-width: 92%; }
+  .msg.user { align-self: flex-end; background: var(--bone); color: #0d0a0a; }
   .msg.nami { align-self: flex-start; background: var(--surface-2); }
-  .msg-meta { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-bottom: 4px; letter-spacing: 0.04em; }
+  .msg-meta { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-bottom: 4px; }
   .msg.user .msg-meta { color: #4A463F; }
   .chat-controls { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .chip { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .chip { min-height: 32px; padding: 0 12px;  border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
   .chip:hover { color: var(--bone); border-color: var(--bone); }
   .chat-form { display: flex; gap: 8px; }
   .scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 40; display: none; }
@@ -381,60 +360,60 @@ export function renderAgentDashboardHtml(): string {
   .tlockup { display: block; height: 18px; width: auto; }
   .barcode { display: block; color: var(--bone); }
   .powered { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); position: relative; }
-  .powered-by { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--dim); text-transform: uppercase; text-decoration: none; }
+  .powered-by { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; color: var(--dim); text-decoration: none; }
   .powered .barcode { height: 26px; width: min(260px, 40%); opacity: 0.9; }
   .rail-brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
   .rail-brand .barcode { height: 16px; width: 96px; opacity: 0.55; }
 
   /* ---------- Terminal ---------- */
   .term-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-  .term-search { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: var(--dim); }
+  .term-search { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;  background: var(--surface); border: 1px solid var(--line); color: var(--dim); }
   .term-search input { border: none; background: transparent; min-height: 38px; padding: 0; width: 220px; }
   .terminal { display: grid; grid-template-columns: 292px minmax(0, 1fr) 308px; gap: 14px; align-items: stretch; }
-  .tpanel { background: #0F0F0E; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; position: relative; overflow: hidden; }
+  .tpanel { background: #1a1110; border: 1px solid var(--line);  min-width: 0; position: relative; overflow: hidden; }
   .tpanel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px); background-size: 100% 3px; }
   .tpanel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
   .term-list { max-height: 640px; overflow-y: auto; }
   .trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; width: 100%; text-align: left; padding: 11px 16px; border: none; border-left: 2px solid transparent; border-bottom: 1px solid #191816; background: transparent; color: var(--bone); cursor: pointer; }
-  .trow:hover { background: #161614; }
-  .trow.active { background: #1B1410; border-left-color: var(--action); }
+  .trow:hover { background: #241816; }
+  .trow.active { background: #4a1310; border-left-color: var(--action); }
   .trow-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .trow-price { font-family: var(--mono); font-size: 13px; text-align: right; }
   .trow-meta { font-family: var(--mono); font-size: 11px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
   .trow-chg { font-family: var(--mono); font-size: 11px; text-align: right; }
   .up { color: var(--action); } .down { color: var(--muted); }
-  .venue-tag { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 5px; background: #1E1D1A; color: var(--muted); text-transform: uppercase; }
+  .venue-tag { font-family: var(--mono); font-size: 10px; padding: 2px 6px;  background: #3a2a27; color: var(--muted); }
   body[data-pm="off"] .pm-only { display: none !important; }
   body[data-pax="off"] .pax-only { display: none !important; }
   .venue-tag.base { color: #9EC1FF; } .venue-tag.predictasiax { color: #FF7833; } .venue-tag.polymarket { color: #C9B2FF; } .venue-tag.kalshi { color: #8FE3C0; }
-  .pax-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,79,0,0.04); margin-bottom: 10px; font-size: 12px; }
+  .pax-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line);  background: rgba(255,79,0,0.04); margin-bottom: 10px; font-size: 12px; }
   .chip.active { border-color: var(--action); color: var(--action); background: rgba(255,79,0,0.14); }
   .pax-ob-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px; }
   .pax-ob-row { display: flex; justify-content: space-between; padding: 2px 0; }
-  .pax-attr { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.03em; }
+  .pax-attr { font-family: var(--mono); font-size: 11px; color: var(--dim); }
   .term-main-head { padding: 18px 20px 14px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; border-bottom: 1px solid var(--line); position: relative; z-index: 1; }
-  .term-title { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
-  .term-stat .label { font-size: var(--fs-micro); font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+  .term-title { font-size: var(--fs-h3); font-weight: 600; line-height: 1.2; }
+  .term-stat .label { font-size: var(--fs-micro); font-family: var(--mono); }
   .term-stat .v { font-family: var(--mono); font-size: var(--fs-h4); margin-top: 2px; }
   .term-price { font-size: var(--fs-title) !important; color: var(--action); text-shadow: 0 0 24px rgba(255,79,0,0.35); }
   .chart-wrap { position: relative; height: 380px; margin: 6px 8px 0; z-index: 1; }
   .chart-wrap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
-  .chart-tip { position: absolute; pointer-events: none; display: none; padding: 8px 10px; border-radius: 10px; background: rgba(11,11,10,0.94); border: 1px solid #3A2A20; font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: nowrap; }
+  .chart-tip { position: absolute; pointer-events: none; display: none; padding: 8px 10px;  background: rgba(11,11,10,0.94); border: 1px solid #3A2A20; font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: nowrap; }
   .chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 14px; text-align: center; padding: 20px; }
   .chart-mark { position: absolute; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 10px; opacity: 0.22; pointer-events: none; }
   .chart-mark .barcode { height: 18px; width: 140px; }
   .term-check { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--line); position: relative; z-index: 1; }
-  .checked-by { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .checked-by { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
   .ticket { padding: 16px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
-  .side-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
-  .side-btn { min-height: 44px; border-radius: 10px; border: none; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; }
-  .side-btn.active { background: var(--action); color: #0B0B0A; box-shadow: 0 0 22px rgba(255,79,0,0.35); }
+  .side-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px;  background: var(--bg); border: 1px solid var(--line); }
+  .side-btn { min-height: 44px;  border: none; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .side-btn.active { background: var(--action); color: #0d0a0a; box-shadow: 0 0 22px rgba(255,79,0,0.35); }
   .side-btn.active.no { background: var(--bone); box-shadow: none; }
-  .amount { display: flex; align-items: center; min-height: 56px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg); padding: 0 14px; }
+  .amount { display: flex; align-items: center; min-height: 56px;  border: 1px solid var(--line-2); background: var(--bg); padding: 0 14px; }
   .amount input { border: none; background: transparent; min-height: 54px; padding: 0; font-family: var(--mono); font-size: var(--fs-h3); }
   .amount:focus-within { border-color: var(--action); }
   .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .quick button { min-height: 34px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+  .quick button { min-height: 34px;  border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--mono); font-size: 12px; cursor: pointer; }
   .quick button:hover { border-color: var(--action); color: var(--bone); }
   .quick button.on { border-color: var(--action); color: var(--bone); }
   .quick button.locked { opacity: .55; border-style: dashed; cursor: not-allowed; }
@@ -470,38 +449,38 @@ export function renderAgentDashboardHtml(): string {
   .loot-pnl { font-family: var(--mono); font-size: 18px; margin: 6px 0 12px; }
   .loot-lines { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 13px; color: var(--cyan); }
   .loot-rcpt { margin-top: 12px; font-size: 12px; color: var(--muted); }
-  .chip-compliance { margin-top: 18px; font-family: var(--mono); font-size: 11px; color: #F2B84B; letter-spacing: .06em; }
+  .chip-compliance { margin-top: 18px; font-family: var(--mono); font-size: 11px; color: #F2B84B; }
   .kvline { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
   .kvline span:first-child { color: var(--dim); }
   .kvline span:last-child { font-family: var(--mono); }
-  .checklist { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+  .checklist { background: var(--surface-2);  padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
   .ck { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; }
   .ck svg { flex: none; margin-top: 1px; }
   .btn.glow { box-shadow: 0 0 28px rgba(255,79,0,0.35); }
   .acct { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); position: relative; z-index: 1; }
-  .acct .label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; }
+  .acct .label { font-size: 11px; font-family: var(--mono); }
   .acct .v { font-family: var(--mono); font-size: 15px; margin-top: 2px; }
   .flash-up { animation: flashUp 0.8s ease-out; } .flash-down { animation: flashDown 0.8s ease-out; }
   @keyframes flashUp { from { background: rgba(255,79,0,0.25); } to { background: transparent; } }
   @keyframes flashDown { from { background: rgba(255,255,255,0.10); } to { background: transparent; } }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 60; padding: 12px 18px; border-radius: 14px; background: #1A1410; border: 1px solid #5A2A10; color: var(--bone); font-size: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); transition: all 0.25s ease; pointer-events: none; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 60; padding: 12px 18px;  background: #1a1110; border: 1px solid #5A2A10; color: var(--bone); font-size: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); transition: all 0.25s ease; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
-  .need.approval { background: #1C1520; box-shadow: inset 0 0 0 1px #4A3570; }
-  .hunt-pool { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; }
-  .mini-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #1E1D1A; font-size: 14px; }
+  .need.approval { background: #4a1310; box-shadow: inset 0 0 0 1px #8a7266; }
+  .hunt-pool { font-size: var(--fs-title); font-weight: 600; }
+  .mini-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #3a2a27; font-size: 14px; }
   @media (max-width: 1320px) { .terminal { grid-template-columns: 260px minmax(0, 1fr); } .term-ticket { grid-column: 1 / -1; } }
   @media (max-width: 860px) { .terminal { grid-template-columns: 1fr; } .term-list { max-height: 320px; } }
 
   /* ---------- Settings: brain, keys, wallet ---------- */
   .prov-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .prov { text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--bone); font-family: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .prov { text-align: left; padding: 14px 16px;  border: 1px solid var(--line); background: var(--bg); color: var(--bone); font-family: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
   .prov:hover { border-color: var(--line-2); }
-  .prov.on { border: 2px solid var(--action); padding: 13px 15px; background: #1B1410; }
+  .prov.on { border: 2px solid var(--action); padding: 13px 15px; background: #4a1310; }
   .prov-n { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-body); font-weight: 600; }
   .prov-o { font-size: var(--fs-meta); color: var(--muted); }
   .key-row { display: flex; flex-wrap: wrap; gap: 10px; }
   .key-row input { flex: 1 1 280px; min-width: 0; font-family: var(--mono); }
-  .saved-key { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+  .saved-key { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px;  background: var(--bg); border: 1px solid var(--line); }
   .status-line { font-size: var(--fs-meta); color: var(--dim); margin-top: 8px; }
   .status-line:empty { display: none; }
   .status-line.ok { color: var(--gain); } .status-line.bad { color: var(--risk); } .status-line.warn { color: var(--money); } .status-line.info { color: var(--info); }
@@ -509,10 +488,10 @@ export function renderAgentDashboardHtml(): string {
   /* ---------- Owner notice + legal bar ---------- */
   .notice-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(5,5,5,0.78); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 24px; }
   .notice-scrim.open { display: flex; }
-  .notice-card { width: min(640px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; background: #111110; border: 1px solid var(--line-2); border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 90px rgba(0,0,0,0.6); }
-  .notice-title { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+  .notice-card { width: min(640px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; background: #1a1110; border: 1px solid var(--line-2);  padding: 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 90px rgba(0,0,0,0.6); }
+  .notice-title { font-size: var(--fs-h3); font-weight: 600; line-height: 1.2; }
   .notice-lead { font-size: var(--fs-body); color: var(--muted); }
-  .notice-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: var(--fs-meta); color: var(--text-2); line-height: 1.5; cursor: pointer; }
+  .notice-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px;  background: var(--surface-2); font-size: var(--fs-meta); color: var(--text-2); line-height: 1.5; cursor: pointer; }
   .notice-item input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--action); }
   .notice-item strong { color: var(--bone); }
   .verdict-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-meta); color: var(--dim); }
@@ -530,797 +509,53 @@ export function renderAgentDashboardHtml(): string {
   }
   /* ---------- v0.2: talk inside the NAMI window ---------- */
   .nw-ask { display: flex; gap: 8px; padding: 0 14px 12px; }
-  .nw-ask input { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line-2); background: #0B0B0A; color: var(--bone); padding: 0 12px; font: inherit; font-size: 14px; }
+  .nw-ask input { flex: 1; min-width: 0; height: 44px;  border: 1px solid var(--line-2); background: #0d0a0a; color: var(--bone); padding: 0 12px; font: inherit; font-size: 14px; }
   .nw-ask input:focus { outline: 2px solid var(--action); outline-offset: 1px; }
-  .nw-send { width: 44px; height: 44px; flex: none; border: 0; border-radius: 12px; background: var(--action); color: #0B0B0A; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .nw-send { width: 44px; height: 44px; flex: none; border: 0;  background: var(--action); color: #0d0a0a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
   .nw-send:disabled { opacity: 0.5; cursor: wait; }
   .nw-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 14px; }
-  .nw-quick button { font: inherit; font-size: 12px; color: var(--text-2); background: transparent; border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 10px; min-height: 32px; cursor: pointer; }
+  .nw-quick button { font: inherit; font-size: 12px; color: var(--text-2); background: transparent; border: 1px solid var(--line-2);  padding: 6px 10px; min-height: 32px; cursor: pointer; }
   .nw-quick button:hover { color: var(--bone); border-color: var(--bone); }
   /* ---------- v0.2: missions ---------- */
   .mission-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-  .mission { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .mission { background: var(--surface); border: 1px solid var(--line);  padding: 18px; display: flex; flex-direction: column; gap: 12px; }
   .mission.on { border-color: rgba(111,227,156,0.35); }
-  .mission-tag { font-family: var(--mono); font-size: 12px; color: var(--action); text-transform: uppercase; letter-spacing: 0.08em; }
+  .mission-tag { font-family: var(--mono); font-size: 12px; color: var(--action); }
   .mission-title { font-size: 18px; font-weight: 600; }
   .mission-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 13px; }
-  .mission-meta span { display: block; font-family: var(--mono); font-size: 11px; color: var(--dim); text-transform: uppercase; }
+  .mission-meta span { display: block; font-family: var(--mono); font-size: 11px; color: var(--dim); }
   .mission-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; }
   /* ---------- v0.2: create-your-agent wizard ---------- */
   .wiz-steps { display: flex; gap: 6px; }
-  .wiz-steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--line-2); }
+  .wiz-steps span { flex: 1; height: 4px;  background: var(--line-2); }
   .wiz-steps span.done { background: var(--action); }
   .wiz-choice { display: grid; gap: 10px; }
-  .wiz-choice button { font: inherit; text-align: left; color: var(--bone); background: #0E0E0D; border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .wiz-choice button { font: inherit; text-align: left; color: var(--bone); background: #1a1110; border: 2px solid var(--line);  padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
   .wiz-choice button[aria-pressed="true"] { border-color: var(--action); }
   .wiz-choice small { color: var(--text-2); font-size: 13px; }
   /* ---------- v0.2: weekly report ---------- */
   .report-note { font-size: 12px; color: var(--dim); font-family: var(--mono); }
 
-  /* =========================================================================
-     NAMI ZERO PROTOCOL x OPERA GX x WEB3 RPG HUD THEME (v0.2.1)
-     Flat squared tactical chrome · Neon Orange (#FF4F00) + Electric Cyan (#00F0FF)
-     Zero-scroll top HUD nav · Bottom-center RPG Dialogue Box
-     ========================================================================= */
-  :root {
-    --bg: #07070A;
-    --surface: #0E0E13;
-    --surface-2: #15151D;
-    --line: #23232F;
-    --line-2: #363649;
-    --bone: #F4F3EE;
-    --text-2: #D3D3DC;
-    --muted: #9292A4;
-    --dim: #737386;
-    --faint: #555566;
-    --action: #FF4F00;
-    --cyan: #00F0FF;
-    --cyan-bg: rgba(0, 240, 255, 0.10);
-    --no: #FF2E88;
-    --no-bg: rgba(255, 46, 136, 0.12);
-    --gain: #19C38A;
-    --gain-bg: rgba(25, 195, 138, 0.12);
-    --risk: #FF3355;
-    --risk-bg: rgba(255, 51, 85, 0.14);
-    --info: #00F0FF;
-    --info-bg: rgba(0, 240, 255, 0.10);
-    --money: #FFB800;
-    --money-bg: rgba(255, 184, 0, 0.12);
-    --radius: 0px;
-    --sans: "Space Grotesk", "Chakra Petch", "Instrument Sans", system-ui, -apple-system, sans-serif;
-  }
-  html, body {
-    background:
-      linear-gradient(rgba(0, 240, 255, 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 79, 0, 0.025) 1px, transparent 1px),
-      radial-gradient(900px 460px at 14% 0%, rgba(255, 79, 0, 0.11), transparent 60%),
-      radial-gradient(800px 440px at 92% 6%, rgba(0, 240, 255, 0.09), transparent 55%),
-      var(--bg);
-    background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%, 100% 100%;
-    color: var(--bone);
-  }
-  /* Top Fixed RPG Game HUD Navigation Bar */
-  .hud-topbar {
-    position: sticky; top: 0; z-index: 60; height: 50px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 0 14px;
-    background: rgba(8, 8, 12, 0.96);
-    border-bottom: 1px solid var(--line);
-    box-shadow: 0 1px 0 rgba(255, 79, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(10px);
-  }
-  .hud-brand { display: flex; align-items: center; gap: 8px; flex: none; }
-  .hud-logo {
-    font-family: var(--mono); font-weight: 800; font-size: 14px; letter-spacing: 0.14em;
-    color: var(--bone); padding: 4px 8px; background: var(--action); color: #07070A;
-    box-shadow: 0 0 14px rgba(255, 79, 0, 0.45);
-  }
-  .hud-sub { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; color: var(--cyan); text-transform: uppercase; }
-  @media (max-width: 1520px) { .hud-sub { display: none; } }
-  .hud-nav {
-    display: flex; align-items: center; gap: 3px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: flex-start; min-width: 0;
-  }
-  .hud-nav::-webkit-scrollbar { display: none; }
-  .hud-nav .nav-btn {
-    width: auto !important; min-height: 32px; padding: 0 7px; border-radius: 0 !important; border: 1px solid transparent;
-    background: transparent; color: var(--muted); font-family: var(--mono); font-size: 10.5px;
-    font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none;
-    transition: border-color .14s, color .14s, background .14s, box-shadow .14s;
-  }
-  .hud-nav .nav-btn svg { width: 14px; height: 14px; flex: none; }
-  .hud-nav .nav-btn:hover { color: var(--cyan); border-color: rgba(0, 240, 255, 0.45); background: rgba(0, 240, 255, 0.06); }
-  .hud-nav .nav-btn.active {
-    color: #07070A; background: var(--action); border-color: var(--action);
-    box-shadow: 0 0 14px rgba(255, 79, 0, 0.45);
-  }
-  .hud-nav .nav-badge {
-    font-size: 9px; padding: 1px 4px; background: rgba(0, 240, 255, 0.18); color: var(--cyan);
-  }
-  .hud-nav .nav-badge:empty { display: none; }
-  .hud-nav .nav-btn.active .nav-badge { background: #07070A; color: var(--action); }
-  .hud-right { display: flex; align-items: center; gap: 8px; flex: none; }
-  .hud-goal-pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; white-space: nowrap;
-    border: 1px solid rgba(0, 240, 255, 0.45); background: rgba(0, 240, 255, 0.08);
-    color: var(--cyan); font-family: var(--mono); font-size: 11px; font-weight: 700;
-    letter-spacing: 0.06em; cursor: pointer; text-transform: uppercase;
-  }
-  .hud-goal-pill:hover { background: rgba(0, 240, 255, 0.16); box-shadow: 0 0 12px rgba(0, 240, 255, 0.25); }
-  .hud-kill {
-    min-height: 32px; padding: 0 10px; border: 1px solid var(--risk); background: rgba(255, 51, 85, 0.14);
-    color: #FFD0D8; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
-    text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  }
-  .hud-kill:hover { background: var(--risk); color: #07070A; box-shadow: 0 0 14px rgba(255, 51, 85, 0.5); }
-
-  /* Sharp Flat NAMI Zero Protocol Chrome across ALL controls */
-  .card, .tpanel, .nami-window, .need, .verdict-box, .notice-card, .shop-confirm {
-    border-radius: 0 !important;
-    border-color: var(--line);
-    background: rgba(14, 14, 19, 0.94);
-    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
-  }
-  .card { padding: 16px; }
-  .btn, .subtab, .chip, .pill, .mchip, .trow, input, select, textarea, .nw-xp, .nw-ask input, .nw-send, .work-hook, .side-seg, .side-seg button, .quick button, .amount, .nw-lvl {
-    border-radius: 0 !important;
-  }
-  .nw-ver { display: none; }
-  .btn {
-    min-height: 36px; padding: 0 14px; font-family: var(--mono); font-size: 12px;
-    font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
-    border: 1px solid var(--line-2); transition: border-color .14s, box-shadow .14s, background .14s;
-  }
-  .btn.accent {
-    background: var(--action); border-color: var(--action); color: #07070A;
-    box-shadow: 0 0 16px rgba(255, 79, 0, 0.35);
-  }
-  .btn.accent:hover { box-shadow: 0 0 22px rgba(255, 79, 0, 0.6); filter: brightness(1.06); }
-  .btn.secondary { background: #12121A; border-color: var(--line-2); color: var(--bone); }
-  .btn.secondary:hover { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.22); }
-  .btn.sm { min-height: 30px; padding: 0 10px; font-size: 11px; }
-  .btn.lg { min-height: 42px; padding: 0 18px; font-size: 12px; }
-  .seg { border-radius: 0 !important; padding: 2px; background: #07070A; border: 1px solid var(--line-2); }
-  .subtab {
-    min-height: 28px; padding: 0 11px; font-family: var(--mono); font-size: 11px;
-    font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
-  }
-  .subtab.active { background: var(--action); color: #07070A; box-shadow: 0 0 10px rgba(255, 79, 0, 0.35); }
-  .subtab:not(.active):hover { color: var(--cyan); }
-  .chip {
-    min-height: 28px; padding: 0 10px; font-family: var(--mono); font-size: 11px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: 0.06em; background: #101018; border: 1px solid var(--line-2);
-  }
-  .chip:hover { border-color: var(--cyan); color: var(--cyan); }
-  .chip.active { background: rgba(255, 79, 0, 0.2); border-color: var(--action); color: var(--action); box-shadow: inset 0 0 10px rgba(255, 79, 0, 0.25); }
-  .pill { padding: 3px 9px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
-  .eyebrow { color: var(--cyan); letter-spacing: 0.14em; font-weight: 700; }
-  .view-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; margin-top: 2px; }
-  .pax-strip {
-    border-radius: 0 !important; border: 1px solid rgba(255, 79, 0, 0.45); border-left: 3px solid var(--action);
-    background: linear-gradient(90deg, rgba(255, 79, 0, 0.12), rgba(0, 240, 255, 0.05));
-    padding: 7px 12px;
-  }
-  .pax-attr { color: var(--cyan); font-family: var(--mono); font-size: 11px; }
-  .venue-tag.predictasiax { color: var(--action); font-weight: 700; }
-  .trow { border-bottom: 1px solid var(--line); }
-  .trow.active { background: rgba(255, 79, 0, 0.12) !important; border-left: 3px solid var(--action); }
-  .trow:hover { background: rgba(0, 240, 255, 0.06); }
-  .term-price { color: var(--cyan) !important; text-shadow: 0 0 12px rgba(0, 240, 255, 0.35); }
-  .side-seg button[data-side="yes"].active, .side-seg button[data-side="long"].active {
-    background: rgba(0, 240, 255, 0.16); border: 1px solid var(--cyan); color: var(--cyan);
-    box-shadow: 0 0 18px rgba(0, 240, 255, 0.28), inset 0 0 14px rgba(0, 240, 255, 0.14);
-  }
-  .side-seg button[data-side="no"].active {
-    background: var(--no-bg); border: 1px solid var(--no); color: var(--no);
-    box-shadow: 0 0 18px rgba(255, 46, 136, 0.28), inset 0 0 14px rgba(255, 46, 136, 0.14);
-  }
-
-  /* Oracle Run P0: Tug-of-War, Buffs/Debuffs, Hold-to-Seal, Timeline & Streamer Mode */
-  .tug-bar {
-    position: relative; height: 26px; display: flex; border: 1px solid var(--line-2); overflow: hidden;
-    background: #08080D; font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
-  }
-  .tug-bar.lg { height: 42px; font-size: 15px; margin: 10px 16px 0; border-color: rgba(0, 240, 255, 0.32); }
-  .tug-yes-fill {
-    background: linear-gradient(90deg, rgba(0, 240, 255, 0.14), rgba(0, 240, 255, 0.45));
-    height: 100%; transition: width .45s ease;
-  }
-  .tug-no-fill {
-    flex: 1; background: linear-gradient(90deg, rgba(255, 46, 136, 0.45), rgba(255, 46, 136, 0.14));
-    height: 100%;
-  }
-  .tug-labels {
-    position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between;
-    padding: 0 10px; pointer-events: none;
-  }
-  .tug-bar.lg .tug-labels { padding: 0 14px; }
-  .tug-yes-lbl { color: #C8FCFF; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
-  .tug-no-lbl { color: #FFD2E7; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
-  .tug-spark {
-    position: absolute; top: -2px; bottom: -2px; width: 3px; z-index: 2; background: #FFFFFF;
-    box-shadow: 0 0 10px #FFFFFF, 0 0 18px var(--action); transition: left .45s ease; pointer-events: none;
-  }
-  .buff-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; }
-  .buff-chip {
-    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-    padding: 4px 8px; border: 1px solid var(--line-2); background: #0C0C14;
-  }
-  .buff-chip.allow { border-color: rgba(25, 195, 138, 0.65); color: var(--gain); background: rgba(25, 195, 138, 0.08); }
-  .buff-chip.warn { border-color: rgba(255, 184, 0, 0.65); color: var(--money); background: rgba(255, 184, 0, 0.08); }
-  .buff-chip.block { border-color: rgba(255, 51, 85, 0.7); color: var(--risk); background: rgba(255, 51, 85, 0.12); }
-  .buff-chip.info { border-color: rgba(0, 240, 255, 0.55); color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
-
-  .hold-seal-btn {
-    position: relative; width: 100%; min-height: 48px; overflow: hidden; user-select: none;
-    background: var(--action); border: 1px solid var(--action); color: #07070A;
-    font-family: var(--mono); font-size: 12.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
-    cursor: pointer; box-shadow: 0 0 18px rgba(255, 79, 0, 0.42); transition: filter .15s;
-  }
-  .hold-seal-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
-  .hold-seal-fill {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
-    background: rgba(255, 255, 255, 0.38); pointer-events: none;
-  }
-  .hold-seal-btn.sealed { background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 22px rgba(0, 240, 255, 0.5); }
-  .hold-seal-btn span { position: relative; z-index: 1; }
-
-  .order-tl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 4px; }
-  .order-tl-step {
-    padding: 6px 3px; text-align: center; border: 1px solid var(--line-2); background: #0A0A10;
-    font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted);
-  }
-  .order-tl-step.done { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
-  .order-tl-step.now { border-color: var(--action); background: var(--action); color: #07070A; }
-  .order-tl-step.fail, .vt-step.fail { border-color: rgba(255, 51, 85, 0.7); color: var(--risk); background: rgba(255, 51, 85, 0.1); }
-
-  /* Streamer Mode (Kick & X Live) */
-  .hud-stream-btn {
-    min-height: 30px; padding: 0 10px; border: 1px solid var(--line-2); background: #0E0E15; white-space: nowrap;
-    color: var(--muted); font-family: var(--mono); font-size: 10.5px; font-weight: 700;
-    letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  }
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] .ticket { padding: 12px 14px; gap: 8px; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] .ticket .checklist { gap: 4px; font-size: 12px; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="4"] .term-ticket .acct { padding: 10px 14px; }
-  .hud-stream-btn:hover { border-color: var(--no); color: var(--no); }
-  body.streamer-mode .hud-stream-btn { border-color: var(--no); background: var(--no-bg); color: var(--no); box-shadow: 0 0 12px rgba(255, 46, 136, 0.3); }
-  body.streamer-mode #acctCash,
-  body.streamer-mode #acctEq,
-  body.streamer-mode #acctPnl,
-  body.streamer-mode #acctPill,
-  body.streamer-mode .nw-xp-num { filter: blur(6px); user-select: none; }
-  body.streamer-mode .rpg-text { font-size: 16.5px; line-height: 1.5; max-height: 82px; color: #FFFFFF; }
-  .stream-live-pill { display: none; font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; padding: 2px 7px; background: var(--no); color: #07070A; }
-  body.streamer-mode .stream-live-pill { display: inline-block; }
-
-  /* NAMI Character Portrait Frame (NAMI Zero vertical katakana + neon accents) */
-  .nami-window {
-    border: 1px solid rgba(255, 79, 0, 0.55) !important;
-    box-shadow: 0 0 24px rgba(255, 79, 0, 0.14), inset 0 0 0 1px rgba(0, 240, 255, 0.12);
-  }
-  .nw-stage { height: clamp(270px, 44vh, 380px); border-bottom: 2px solid var(--action); }
-  .nw-kana {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 24px; z-index: 4;
-    background: rgba(7, 7, 10, 0.88); border-right: 1px solid rgba(255, 79, 0, 0.6);
-    display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0;
-    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--bone); pointer-events: none;
-  }
-  .nw-kana span { writing-mode: vertical-rl; letter-spacing: 0.16em; }
-  .nw-kana i { width: 4px; height: 42px; background: var(--action); box-shadow: 0 0 8px var(--action); display: block; }
-  .nw-lvl { background: var(--cyan); color: #07070A; border-radius: 0; }
-  .nw-xp-bar > div { background: linear-gradient(90deg, var(--action), var(--cyan)); }
-
-  /* Full-Viewport Game HUD Layout on Desktop (NO page scrolling to reach menus!) */
-  .app { padding: 12px 16px 152px; gap: 16px; max-width: 1920px; }
-  .companion-col { flex: 0 0 278px; top: 62px; max-height: calc(100vh - 76px); gap: 10px; }
-  main { gap: 12px; }
-  .topbar { padding: 6px 10px; background: rgba(14, 14, 19, 0.88); border: 1px solid var(--line); }
-  .view { gap: 12px; }
-  .terminal { gap: 12px; }
-  .term-list { max-height: 460px; }
-  .chart-wrap {
-    height: 230px; position: relative;
-    background:
-      linear-gradient(180deg, rgba(0, 240, 255, 0.04) 0%, rgba(7, 7, 12, 0.92) 100%),
-      repeating-linear-gradient(0deg, rgba(0, 240, 255, 0.025) 0px, rgba(0, 240, 255, 0.025) 1px, transparent 1px, transparent 4px);
-    border-top: 1px solid rgba(0, 240, 255, 0.18);
-    border-bottom: 1px solid rgba(255, 79, 0, 0.22);
-  }
-  @media (min-width: 1120px) {
-    .nw-bubble { display: none !important; }
-    .nw-ask, .nw-quick, .rail-footer, .topbar, .work-hook, .legal-bar { display: none !important; }
-  }
-  .sidebar-mission {
-    padding: 11px 12px; background: rgba(14, 14, 20, 0.94); border: 1px solid var(--line);
-    border-left: 3px solid var(--cyan); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
-    cursor: pointer;
-  }
-  .sidebar-mission:hover { border-color: var(--cyan); }
-  .sidebar-compliance {
-    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--money);
-    border: 1px solid rgba(255, 184, 0, 0.45); background: rgba(255, 184, 0, 0.06);
-    padding: 5px 8px; text-align: center; text-transform: uppercase;
-  }
-
-  /* Compact System Dropdown inside Top HUD */
-  .hud-sys-wrap { position: relative; display: inline-flex; align-items: center; }
-  .hud-sys-menu {
-    display: none; position: absolute; top: calc(100% + 6px); right: 0; min-width: 190px; z-index: 90;
-    background: rgba(10, 10, 16, 0.98); border: 1px solid rgba(0, 240, 255, 0.45);
-    border-top: 2px solid var(--action); padding: 6px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8), 0 0 18px rgba(0, 240, 255, 0.14);
-    flex-direction: column; gap: 3px;
-  }
-  .hud-sys-wrap.open .hud-sys-menu { display: flex; }
-  .hud-sys-menu .nav-btn { width: 100% !important; justify-content: space-between; padding: 6px 10px !important; }
-
-  /* SCREEN 1: HUB (World Map + Hot Quests — 1:1 with Mockup 01) */
-  .gp-hub { display: grid; grid-template-columns: 1fr 370px; gap: 14px; align-items: stretch; min-height: 540px; }
-  @media (max-width: 1200px) { .gp-hub { grid-template-columns: 1fr; } }
-  .asia-map-panel {
-    position: relative; overflow: hidden; padding: 14px 16px 146px; min-height: 540px;
-    background: radial-gradient(circle at 55% 42%, rgba(0, 240, 255, 0.08), transparent 62%), rgba(12, 12, 18, 0.95);
-    border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-    display: flex; flex-direction: column;
-  }
-  .asia-map-stage {
-    position: relative; width: 100%; max-width: 780px; aspect-ratio: 800 / 460; margin: 4px auto 0; flex: none;
-  }
-  .asia-map-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .asia-map-svg path[data-country] {
-    fill: rgba(0, 240, 255, 0.055); stroke: rgba(0, 240, 255, 0.42); stroke-width: 0.95;
-    transition: fill .2s, stroke .2s;
-  }
-  .map-node {
-    position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px;
-    background: none; border: 0; cursor: pointer; z-index: 4; padding: 4px;
-  }
-  .map-dot {
-    width: 12px; height: 12px; background: var(--action);
-    box-shadow: 0 0 0 5px rgba(255, 79, 0, 0.18), 0 0 18px var(--action);
-    animation: gpPulse 2.2s infinite;
-  }
-  .map-node.c .map-dot { background: var(--cyan); box-shadow: 0 0 0 5px rgba(0, 240, 255, 0.16), 0 0 18px var(--cyan); }
-  .map-node .map-dot { border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 4px rgba(0, 240, 255, 0.14), 0 0 0 9px rgba(0, 240, 255, 0.07), 0 0 18px var(--cyan); }
-  .map-node.hot .map-dot { width: 16px; height: 16px; box-shadow: 0 0 0 6px rgba(0, 240, 255, 0.16), 0 0 0 14px rgba(0, 240, 255, 0.08), 0 0 0 22px rgba(0, 240, 255, 0.04), 0 0 26px var(--cyan); }
-  .map-node.empty { opacity: 0.42; }
-  .map-node.empty .map-dot { background: var(--muted); box-shadow: none; animation: none; }
-  @media (prefers-reduced-motion: reduce) { .map-dot { animation: none; } }
-  @keyframes gpPulse { 50% { transform: scale(1.22); } }
-  .map-tag {
-    font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em;
-    background: rgba(7, 7, 10, 0.92); border: 1px solid var(--line-2); color: var(--bone);
-    padding: 3px 7px; white-space: nowrap; text-transform: uppercase;
-  }
-  .map-tag em { font-style: normal; color: var(--cyan); margin-left: 5px; }
-  .map-node:hover .map-tag, .map-node.active .map-tag { border-color: var(--action); color: var(--action); box-shadow: 0 0 12px rgba(255, 79, 0, 0.3); }
-  .hot-quests-col { display: flex; flex-direction: column; gap: 10px; }
-  .gp-radar-grid { display: flex; flex-direction: column; gap: 10px; }
-  .gp-target-card {
-    display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-    background: rgba(13, 13, 20, 0.95); border: 1px solid var(--line); border-top: 2px solid rgba(0, 240, 255, 0.35);
-    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
-    cursor: pointer; text-align: left; transition: border-color .15s, transform .14s;
-  }
-  .gp-target-card:hover { border-color: var(--action); border-top-color: var(--action); transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55); }
-  .gp-target-card.selected { border-color: var(--cyan); box-shadow: 0 0 14px rgba(0, 240, 255, 0.18); }
-  .gp-tc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .gp-tc-tag { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; color: var(--action); text-transform: uppercase; }
-  .gp-tc-title { font-size: 13.5px; font-weight: 700; line-height: 1.32; color: var(--bone); }
-  .gp-tc-foot { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
-
-  /* SCREEN 3: LIVE / LOOT OVERLAY (1:1 with p3-live-loot.png & Mockup 03) */
-  .gp-live-stage { display: none; grid-template-columns: 245px 1fr 285px; gap: 14px; align-items: stretch; min-height: 500px; }
-  @media (max-width: 1200px) { .gp-live-stage { grid-template-columns: 1fr; } }
-  .vt-panel, .loot-panel, .crowd-panel {
-    background: rgba(14, 14, 20, 0.95); border: 1px solid var(--line); padding: 14px;
-    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
-    display: flex; flex-direction: column; gap: 9px;
-  }
-  .vt-step {
-    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
-    border: 1px solid var(--line-2); background: #0A0A10; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted);
-  }
-  .vt-step b { width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid var(--line-2); font-size: 10px; }
-  .vt-step.done { border-color: rgba(0, 240, 255, 0.5); color: var(--cyan); }
-  .vt-step.done b { border-color: var(--cyan); color: var(--cyan); }
-  .vt-step.now { border-color: var(--action); background: rgba(255, 79, 0, 0.12); color: var(--bone); }
-  .vt-step.now b { background: var(--action); border-color: var(--action); color: #07070A; }
-  .loot-panel {
-    position: relative; overflow: hidden; align-items: center; justify-content: center; text-align: center; gap: 12px;
-    background: radial-gradient(circle at 50% 38%, rgba(255, 79, 0, 0.20), transparent 55%), radial-gradient(circle at 50% 70%, rgba(0, 240, 255, 0.14), transparent 60%), rgba(14, 14, 20, 0.96);
-  }
-  .loot-rays {
-    position: absolute; inset: -40%; pointer-events: none;
-    background: conic-gradient(from 0deg, transparent 0 12deg, rgba(255, 79, 0, 0.06) 12deg 22deg, transparent 22deg 44deg, rgba(0, 240, 255, 0.05) 44deg 54deg, transparent 54deg 74deg);
-    animation: lootSpin 22s linear infinite;
-  }
-  @keyframes lootSpin { to { transform: rotate(360deg); } }
-  .loot-big { font-size: 38px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; text-shadow: 0 0 22px rgba(255, 79, 0, 0.55); position: relative; }
-  .loot-badge { font-family: var(--mono); font-size: 20px; font-weight: 800; color: var(--cyan); border: 1px solid var(--cyan); padding: 6px 16px; box-shadow: 0 0 16px rgba(0, 240, 255, 0.28); position: relative; }
-  .loot-pnl { font-family: var(--mono); font-size: 34px; font-weight: 800; color: var(--gain); position: relative; }
-  .loot-rcpt { font-family: var(--mono); font-size: 11px; color: var(--muted); border: 1px dashed var(--line-2); padding: 6px 10px; position: relative; }
-  .live-pill {
-    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
-    background: #E5102F; color: #FFFFFF; font-family: var(--mono); font-size: 10.5px; font-weight: 800; padding: 3px 9px;
-  }
-  .live-pill i { width: 7px; height: 7px; border-radius: 50%; background: #FFFFFF; animation: gpPulse 1s infinite; }
-  .crowd-chat { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; }
-  .live-scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .live-scenes .btn { padding-left: 4px; padding-right: 4px; font-size: 10.5px; }
-  .live-scenes .btn.on { border-color: var(--action); color: var(--action); }
-  #kickChannel { background: #09090F; color: var(--bone); border: 1px solid var(--line-2); padding: 6px 8px; font: 12px var(--mono); }
-  #kickChannel:focus { outline: 1px solid var(--cyan); }
-  .live-url { display: flex; gap: 4px; align-items: center; min-width: 0; }
-  .live-url code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: var(--muted); background: #09090F; padding: 6px 8px; }
-  .live-pill.on { color: var(--yes); border-color: var(--yes); }
-  .crowd-chat p { margin: 0; background: #09090F; border-left: 2px solid var(--line-2); padding: 5px 8px; }
-  .crowd-chat p b { font-family: var(--mono); font-size: 10.5px; color: var(--cyan); margin-right: 6px; }
-  .crowd-chat p.no b { color: var(--no); }
-
-  /* Gameplay Mode Visibility Rules (3 Clean Screens: 1=Hub, 2=Battle+Ticket, 3=Live/Loot) */
-  #view-investigate[data-play-mode="gameplay"] .pro-only { display: none !important; }
-  #view-investigate[data-play-mode="pro"] .gp-only { display: none !important; }
-
-  #view-investigate[data-play-mode="gameplay"][data-stage="1"] .terminal { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="1"] #gpBriefing { display: grid; }
-
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #gpBriefing { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .terminal { display: grid; grid-template-columns: 1fr 370px !important; gap: 14px; align-items: start; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termListPanel { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termMainPanel { display: flex; flex-direction: column; margin-bottom: 132px; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termTicketPanel { display: flex; flex-direction: column; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .chart-wrap { height: 225px !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .term-check { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #paxDetailPanel:not(.gp-open) { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #gpReceiptPanel,
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .term-ticket .acct { display: none !important; }
-
-  #view-investigate[data-play-mode="gameplay"][data-stage="3"] #gpBriefing,
-  #view-investigate[data-play-mode="gameplay"][data-stage="3"] .terminal { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="3"] #gpLiveStage { display: grid !important; margin-bottom: 130px; }
-
-  #view-investigate[data-play-mode="pro"] #gpLiveStage,
-  #view-investigate[data-play-mode="pro"] #gpReceiptPanel { display: none !important; }
-
-  /* Bottom-Center RPG Visual-Novel Dialogue Box (nests in center column on Hub/Battle, full-width on Live!) */
-  .rpg-dock {
-    position: fixed; left: 310px; right: 16px; bottom: 28px; z-index: 55;
-    background: rgba(9, 9, 14, 0.97);
-    border: 1px solid rgba(0, 240, 255, 0.45);
-    border-top: 2px solid var(--action);
-    box-shadow: 0 -6px 32px rgba(0, 0, 0, 0.72), 0 0 20px rgba(255, 79, 0, 0.16);
-    backdrop-filter: blur(12px);
-    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
-    padding: 10px 14px;
-    display: grid; grid-template-columns: 1fr 228px; gap: 12px; align-items: stretch;
-  }
-  body.gp-center-dock .rpg-dock { right: 400px; }
-  @media (max-width: 1199px) { body.gp-center-dock .rpg-dock { right: 16px; } }
-  @media (max-width: 1119px) { .rpg-dock { left: 10px; right: 10px; grid-template-columns: 1fr; } }
-  .rpg-left { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; }
-  .rpg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
-  .rpg-speaker { display: inline-flex; align-items: center; gap: 7px; min-width: 0; flex: 1; overflow: hidden; }
-  .rpg-nameplate {
-    font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.14em;
-    background: var(--action); color: #07070A; padding: 2px 8px; text-transform: uppercase; flex: none;
-  }
-  .rpg-tag {
-    font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; color: var(--cyan);
-    border: 1px solid rgba(0, 240, 255, 0.4); padding: 1px 6px; text-transform: uppercase; flex: none;
-  }
-  .rpg-context { font-family: var(--mono); font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .rpg-text {
-    font-size: 14px; line-height: 1.42; color: var(--bone);
-    max-height: 54px; overflow-y: auto; white-space: pre-wrap; scrollbar-width: thin;
-  }
-  .rpg-text::after { content: "▌"; color: var(--action); margin-left: 2px; animation: rpgBlink 1s steps(1) infinite; }
-  @keyframes rpgBlink { 50% { opacity: 0; } }
-  .rpg-dock.expanded .rpg-text { max-height: 180px; }
-  .rpg-actions { display: flex; flex-direction: column; gap: 5px; justify-content: center; }
-  .rpg-choice {
-    min-height: 29px; padding: 4px 10px; border: 1px solid var(--line-2); background: #14141E;
-    color: var(--bone); font-family: var(--mono); font-size: 10.5px; font-weight: 700;
-    letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; text-align: left;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .rpg-choice:first-child { background: var(--action); border-color: var(--action); color: #07070A; box-shadow: 0 0 12px rgba(255, 79, 0, 0.35); }
-  .rpg-choice:first-child b { color: #07070A; }
-  .rpg-choice b { color: var(--cyan); margin-right: 5px; }
-  .rpg-choice:hover { border-color: var(--cyan); color: var(--cyan); }
-  .rpg-choice:first-child:hover { color: #07070A; filter: brightness(1.08); }
-  .rpg-form { display: flex; align-items: center; gap: 6px; }
-  .rpg-form input {
-    flex: 1; min-height: 26px; height: 26px; padding: 0 8px; font-size: 11.5px; font-family: var(--mono);
-    background: #07070A; border: 1px solid var(--line); color: var(--bone);
-  }
-  .rpg-form input:focus { outline: none; border-color: var(--cyan); }
-  .oracle-footer-bar {
-    position: fixed; left: 16px; right: 16px; bottom: 4px; z-index: 50;
-    display: flex; align-items: center; justify-content: space-between;
-    font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); pointer-events: none;
-  }
-  @media (max-width: 1119px) { .oracle-footer-bar { display: none; } }
-
-  /* Tactical Goals Grid */
-  .goal-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .goal-bar-wrap { height: 12px; background: #07070A; border: 1px solid var(--line-2); overflow: hidden; margin: 10px 0; }
-  .goal-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--action), var(--cyan)); box-shadow: 0 0 12px rgba(0, 240, 255, 0.45); transition: width .4s ease; }
-  .goal-cand { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .toast { bottom: 188px !important; border-radius: 0 !important; border: 1px solid var(--cyan) !important; background: rgba(9, 9, 14, 0.96) !important; font-family: var(--mono); font-size: 12px; }
-
-  /* ═══════════ ORACLE RUN SHELL · direction screens (dir-hub / dir-battle / dir-live) ═══════════ */
-  :root { --or-cut: 16px; --or-line: rgba(120, 170, 195, 0.22); --or-line-hi: rgba(120, 170, 195, 0.45); --or-panel: rgba(9, 12, 17, 0.92); --or-cyan: #00E5FF; --or-pink: #FF2E88; --or-top: 64px; --or-left: 300px; --or-right: 330px; --or-gap: 22px; --or-dock: 132px; }
-  body { background: #07090D radial-gradient(ellipse at 50% 0%, rgba(0, 229, 255, 0.05), transparent 60%); }
-  body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; background-image: linear-gradient(rgba(120,170,195,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,170,195,0.05) 1px, transparent 1px); background-size: 48px 48px; }
-
-  /* top bar */
-  .or-top.hud-topbar { height: var(--or-top); padding: 0 28px; background: rgba(7, 9, 13, 0.94); border-bottom: 1px solid var(--or-line); box-shadow: none; }
-  .or-top .hud-brand { gap: 10px; }
-  .or-top .or-mark { width: 30px; height: 30px; color: var(--action); filter: drop-shadow(0 0 8px rgba(255,79,0,0.5)); }
-  .or-top .hud-logo { background: none; box-shadow: none; color: var(--action); font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 24px; font-weight: 800; letter-spacing: 0.02em; padding: 0; text-shadow: 0 0 18px rgba(255,79,0,0.35); }
-  .or-top .hud-sub { display: none; }
-  .or-top .hud-nav { gap: 0; margin-left: 26px; padding-left: 26px; border-left: 1px solid var(--or-line); height: 32px; flex: 1; }
-  .or-top .hud-nav .nav-btn { height: var(--or-top); min-height: var(--or-top); padding: 0 18px; border: 0 !important; background: transparent !important; box-shadow: none !important; color: #9BA3AE; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0.06em; position: relative; }
-  .or-top .hud-nav .nav-btn + .nav-btn::before { content: ''; position: absolute; left: 0; top: 50%; height: 18px; margin-top: -9px; width: 1px; background: var(--or-line-hi); }
-  .or-top .hud-nav .nav-btn:hover { color: var(--bone); }
-  .or-top .hud-nav .nav-btn.active { color: var(--action) !important; }
-  .or-top .hud-nav .nav-btn.active::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; background: var(--action); box-shadow: 0 0 12px var(--action); }
-  .or-top .hud-nav .nav-badge { background: rgba(255,79,0,0.15); color: var(--action); font-family: var(--mono); }
-  .or-top .or-nav-live { display: none !important; }
-  body.streamer-mode .or-top .or-nav-live { display: inline-flex !important; }
-  .or-top .hud-right { gap: 12px; }
-  .or-lv, .or-streak, .or-toggle.hud-stream-btn { height: 38px; display: inline-flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid var(--or-line-hi); background: rgba(12, 16, 22, 0.9); color: var(--bone); font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 4px; cursor: pointer; }
-  .or-lv b { color: var(--bone); }
-  .or-lv, .or-streak, .or-toggle.hud-stream-btn, .or-lv > span { white-space: nowrap; }
-  .or-top .hud-kill { color: var(--risk) !important; background: transparent !important; border: 1px solid rgba(255,90,90,0.4) !important; }
-  .or-lv-bar { display: inline-flex; gap: 2px; }
-  .or-lv-bar i { width: 7px; height: 14px; background: rgba(255,79,0,0.18); transform: skewX(-18deg); }
-  .or-lv-bar i.on { background: var(--action); box-shadow: 0 0 6px rgba(255,79,0,0.6); }
-  .or-streak { color: var(--action); cursor: default; }
-  .or-streak svg { width: 16px; height: 16px; }
-  .or-toggle.hud-stream-btn { border-color: var(--action) !important; color: var(--bone) !important; background: rgba(255,79,0,0.08) !important; box-shadow: 0 0 16px rgba(255,79,0,0.18) !important; }
-  .or-toggle i { width: 30px; height: 16px; border-radius: 9px; background: #2A2F38; position: relative; flex: none; }
-  .or-toggle i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9BA3AE; transition: left .15s, background .15s; }
-  body.streamer-mode .or-toggle i { background: var(--action); }
-  body.streamer-mode .or-toggle i::after { left: 16px; background: #fff; }
-  .or-toggle .or-on, .or-toggle .or-off { color: var(--action); }
-  .or-toggle .or-on { display: none; }
-  body.streamer-mode .or-toggle .or-on { display: inline; }
-  body.streamer-mode .or-toggle .or-off { display: none; }
-  .or-top .hud-sys-wrap #hudSysBtn { height: 38px; min-height: 38px; width: 38px; padding: 0; font-size: 16px; border-radius: 4px; }
-  .or-top .hud-sys-menu .hud-goal-pill { width: 100%; text-align: left; margin-bottom: 4px; }
-  .or-top .hud-kill { height: 38px; padding: 0 12px; border-radius: 4px; font-size: 11px; }
-  .or-status { position: fixed; top: var(--or-top); right: 28px; z-index: 59; display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: #9BA3AE; background: rgba(7,9,13,0.9); border: 1px solid var(--or-line); border-top: 0; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
-  .or-status svg { width: 13px; height: 13px; }
-  .or-status .or-sig { width: 10px; height: 10px; background: linear-gradient(90deg, var(--gain) 0 2px, transparent 2px 4px, var(--gain) 4px 6px, transparent 6px 8px, var(--gain) 8px 10px); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
-  .or-status #orLatency { color: var(--gain); }
-
-  /* frame: NAMI column, stage, side column */
-  .app { padding: 26px 28px 0 !important; gap: var(--or-gap) !important; max-width: none !important; position: relative; z-index: 1; }
-  .companion-col { flex: 0 0 var(--or-left) !important; top: calc(var(--or-top) + 26px) !important; height: calc(100vh - var(--or-top) - 26px - 40px); max-height: none !important; overflow: visible !important; }
-  .companion-col > :not(.nami-window) { display: none !important; }
-  .nami-window { height: 100%; display: flex; flex-direction: column; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; background: linear-gradient(180deg, rgba(12,18,24,0.9), rgba(7,9,13,0.96)) !important; box-shadow: none !important; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); position: relative; overflow: hidden; }
-  .nami-window::after { content: ''; position: absolute; top: 10px; right: -5px; width: 31px; height: 1px; background: var(--or-line-hi); transform: rotate(45deg); }
-  .nami-window .nw-bar, .nami-window .nw-foot, .nami-window .nw-ask, .nami-window .nw-quick { display: none !important; }
-  .nami-window .nw-stage { flex: 1; height: auto !important; min-height: 0; background: transparent !important; border: 0 !important; }
-  .nami-window .nw-stage > canvas, .nami-window .nw-stage > img.fallback, .nami-window .nw-stage iframe.nw-godot { display: none !important; }
-  .or-bust { position: absolute; left: 50%; bottom: 0; height: 96%; width: auto; max-width: none; transform: translateX(-46%); z-index: 1; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 30px rgba(0,0,0,0.6)); pointer-events: none; }
-  .nami-window[data-mood="earned"] .or-bust, .nami-window[data-mood="found"] .or-bust { filter: drop-shadow(0 0 24px rgba(255,79,0,0.35)); }
-  .nami-window .nw-kana { left: 0; top: auto; bottom: 0; height: 58%; z-index: 3; writing-mode: vertical-rl; transform: rotate(180deg); background: rgba(7,9,13,0.85); border-right: 1px solid var(--or-line); padding: 14px 8px; font-size: 22px; letter-spacing: 0.08em; color: var(--bone); }
-  .nami-window .nw-kana span + i, .nami-window .nw-kana span:last-child { display: none; }
-  .nami-window .nw-bubble { z-index: 4; }
-  .or-sys { position: relative; z-index: 3; margin: 0 0 0 48px; padding: 12px 14px 14px; border-top: 1px solid var(--or-line); border-left: 1px solid var(--or-line); background: rgba(7,9,13,0.9); font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: #9BA3AE; }
-  .or-sys-head { color: #C9CED6; margin-bottom: 8px; }
-  .or-sys-row { display: flex; justify-content: space-between; margin-top: 6px; }
-  .or-sys-row b { color: var(--bone); font-weight: 600; }
-  .or-sys-bar { height: 3px; background: #1C222B; margin-top: 4px; }
-  .or-sys-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8FA1B5, var(--bone)); }
-  .or-sys-limits { margin-top: 10px; width: 100%; height: 26px; border: 1px solid var(--or-line); background: transparent; color: var(--cyan); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; cursor: pointer; text-align: left; padding: 0 8px; }
-  .or-sys-limits:hover { border-color: var(--cyan); }
-  main { position: relative; }
-  main > .topbar { display: none !important; }
-  main > .legal-bar { display: none !important; }
-  .or-panel-cut { clip-path: polygon(0 0, calc(100% - var(--or-cut)) 0, 100% var(--or-cut), 100% 100%, 0 100%); }
-
-  /* dialogue box: inside the stage column, under the stage */
-  .rpg-dock { left: calc(28px + var(--or-left) + var(--or-gap)) !important; right: calc(28px + var(--or-right) + var(--or-gap)) !important; bottom: 40px !important; min-height: 0; padding: 22px 22px 20px !important; background: rgba(9, 9, 13, 0.97) !important; border: 1.5px solid var(--action) !important; border-top-width: 1.5px !important; box-shadow: 0 0 0 1px rgba(255,79,0,0.12), 0 0 26px rgba(255,79,0,0.12) !important; grid-template-columns: 1fr 210px !important; gap: 24px !important; }
-  body:has(.view.active:not(#view-investigate)) .rpg-dock { right: 28px !important; }
-  .rpg-dock { overflow: visible !important; clip-path: none !important; }
-  .rpg-dock .rpg-left { overflow: visible !important; position: static !important; }
-  .rpg-dock .rpg-head { position: absolute; top: -14px; left: 20px; z-index: 2; overflow: visible; }
-  .nami-window .fx-bang, .nami-window .fx-lines, .nami-window .fx-vignette, .nami-window .nw-badge { display: none !important; }
-  .rpg-dock .rpg-nameplate { background: var(--action); color: #0B0B0F; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 13px; font-weight: 700; padding: 4px 12px; letter-spacing: 0.04em; }
-  .rpg-dock .rpg-tag, .rpg-dock .rpg-context, .rpg-dock #rpgExpandBtn, .rpg-dock .stream-live-pill { display: none !important; }
-  .rpg-dock .rpg-text { font-family: var(--mono) !important; font-size: 15px !important; line-height: 1.55 !important; color: var(--bone) !important; max-height: 72px; margin-top: 4px; }
-  .rpg-dock .rpg-form { margin-top: 8px; }
-  .rpg-dock .rpg-form input { background: transparent; border: 0; border-bottom: 1px solid var(--or-line); font-family: var(--mono); font-size: 12px; }
-  .rpg-dock .rpg-actions { gap: 8px; }
-  .rpg-dock .rpg-choice { min-height: 32px; border: 1px solid #3A414C; background: transparent; font-size: 12px; letter-spacing: 0.08em; padding: 0 12px; }
-  .rpg-dock .rpg-choice b { color: inherit; margin-right: 6px; font-weight: 500; }
-  .rpg-dock .rpg-choice:first-child { background: var(--action); border-color: var(--action); color: #0B0B0F; }
-  .rpg-dock .rpg-choice:hover { border-color: var(--action); }
-
-  .oracle-footer-bar { left: 28px !important; right: 28px !important; bottom: 0 !important; height: 34px; border-top: 1px solid var(--or-line); background: rgba(7,9,13,0.96); font-size: 11px !important; pointer-events: auto; }
-  .or-foot-right { display: inline-flex; align-items: center; gap: 14px; }
-  .or-foot-right b { font-weight: 500; color: #C9CED6; border: 1px solid var(--or-line-hi); padding: 3px 10px; }
-
-  /* ── HUB ── */
-  #view-investigate[data-play-mode="gameplay"][data-stage="1"] .gp-hub { grid-template-columns: 1fr var(--or-right) !important; gap: var(--or-gap) !important; height: calc(100vh - var(--or-top) - 26px - 40px); min-height: 560px; }
-  #view-investigate[data-play-mode="gameplay"] .asia-map-panel { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; display: flex; flex-direction: column; margin-bottom: calc(var(--or-dock) + 14px); position: relative; }
-  #view-investigate[data-play-mode="gameplay"] .asia-map-panel > div:first-child { position: absolute !important; top: 6px; left: 0; right: 0; z-index: 6 !important; }
-  .or-map-label { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; color: #8E98A4; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--or-line); }
-  .or-map-label svg { width: 22px; height: 22px; color: #6F7B88; }
-  #view-investigate[data-play-mode="gameplay"] .asia-map-panel .chip, #view-investigate[data-play-mode="gameplay"] #playModeToggleBtn { height: 28px; min-height: 28px; border-radius: 3px; font-size: 10.5px; background: rgba(9,12,17,0.85); }
-  #view-investigate[data-play-mode="gameplay"] .asia-map-stage { flex: 1; min-height: 0; height: auto !important; margin: 0 !important; border: 0 !important; background: transparent !important; }
-  .asia-map-svg path[data-country] { fill: rgba(18, 62, 74, 0.55) !important; stroke: rgba(90, 190, 210, 0.55) !important; stroke-width: 0.7 !important; }
-  .or-crosshair { position: absolute; width: 34px; height: 34px; color: #6F7B88; z-index: 2; pointer-events: none; }
-  .or-crosshair.a { left: 9%; top: 18%; }
-  .or-crosshair.b { right: 7%; bottom: 22%; }
-  .or-coords { position: absolute; right: 8%; bottom: 9%; font-family: var(--mono); font-size: 11px; color: #8E98A4; z-index: 2; }
-  .or-scale { position: absolute; right: 3%; top: 54%; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
-  .or-scale i { width: 10px; height: 1px; background: #6F7B88; }
-  .or-scale i:nth-child(3) { width: 3px; height: 26px; background: #9BA3AE; }
-  .map-node { background: none !important; border: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column; align-items: center; gap: 6px; transform: translate(-50%, -50%); cursor: pointer; }
-  .map-node .map-dot { width: 14px !important; height: 14px !important; border-radius: 50% !important; background: var(--or-cyan) !important; box-shadow: 0 0 0 3px rgba(0,229,255,0.25), 0 0 0 7px rgba(0,229,255,0.12), 0 0 18px var(--or-cyan) !important; animation: orPulse 2.4s ease-out infinite; }
-  .map-node .map-dot { position: relative; }
-  .map-node.hot .map-dot { width: 16px !important; height: 16px !important; box-shadow: 0 0 0 4px rgba(0,229,255,0.25), 0 0 26px var(--or-cyan) !important; }
-  .map-node.hot .map-dot::before, .map-node.hot .map-dot::after { content: ''; position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 1.5px solid rgba(0,229,255,0.55); transform: translate(-50%, -50%); pointer-events: none; }
-  .map-node.hot .map-dot::before { width: 38px; height: 38px; }
-  .map-node.hot .map-dot::after { width: 64px; height: 64px; border-color: rgba(0,229,255,0.3); box-shadow: 0 0 18px rgba(0,229,255,0.15), inset 0 0 18px rgba(0,229,255,0.1); }
-  @keyframes orPulse { 0% { outline: 0 solid rgba(0,229,255,0.5); outline-offset: 0; } 100% { outline: 1px solid rgba(0,229,255,0); outline-offset: 16px; } }
-  .map-node.empty { opacity: 0.55 !important; }
-  .map-node.empty .map-dot { background: #4B5560 !important; box-shadow: 0 0 0 3px rgba(120,130,140,0.18) !important; animation: none; }
-  .map-node .map-tag { background: none !important; border: 0 !important; padding: 0 !important; display: flex; flex-direction: column; align-items: center; font-family: var(--mono) !important; font-size: 13px !important; font-weight: 700; letter-spacing: 0.06em; color: var(--bone) !important; text-shadow: 0 1px 6px #000; white-space: nowrap; }
-  .map-node.hot .map-tag { font-size: 19px !important; }
-  .map-node .map-tag em { font-style: normal; font-size: 10.5px; font-weight: 500; color: var(--action) !important; letter-spacing: 0.06em; }
-  .map-node .map-tag em::before { content: '['; } .map-node .map-tag em::after { content: ']'; }
-  .map-node:hover .map-tag, .map-node.active .map-tag { color: var(--or-cyan) !important; }
-  #view-investigate[data-play-mode="gameplay"] .hot-quests-col { background: var(--or-panel) !important; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; padding: 20px 18px !important; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
-  .or-hq-title { display: inline-flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; color: var(--bone); }
-  .or-hq-title svg { width: 22px; height: 22px; color: var(--action); }
-  .hot-quests-col #gpSearch { width: 110px !important; }
-  .gp-radar-grid { display: flex !important; flex-direction: column; gap: 14px; overflow-y: auto; }
-  .or-hq { border: 1px solid #262D37; background: rgba(15, 19, 26, 0.95); border-radius: 6px; padding: 16px 16px 12px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-  .or-hq:hover, .or-hq.selected { border-color: var(--or-cyan); box-shadow: 0 0 16px rgba(0,229,255,0.15); }
-  .or-hq-q { font-family: var(--mono); font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--bone); margin-bottom: 12px; }
-  .or-hq-bar { display: flex; height: 7px; gap: 3px; }
-  .or-hq-bar i { display: block; background: var(--or-cyan); border-radius: 2px; }
-  .or-hq-bar b { flex: 1; background: var(--or-pink); border-radius: 2px; }
-  .or-hq-odds { display: flex; justify-content: space-between; margin-top: 7px; font-family: var(--mono); font-size: 12px; }
-  .or-hq-odds .y { color: var(--or-cyan); } .or-hq-odds .n { color: var(--or-pink); }
-  .or-hq-foot { margin-top: 10px; padding-top: 9px; border-top: 1px solid #222832; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; color: #8E98A4; }
-  .or-hq.snap .or-hq-foot { color: var(--money); }
-
-  /* ── BATTLE ── */
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .terminal { grid-template-columns: 1fr var(--or-right) !important; gap: var(--or-gap) !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termMainPanel { background: transparent !important; border: 0 !important; box-shadow: none !important; margin-bottom: calc(var(--or-dock) + 14px) !important; padding: 0 !important; }
-  #view-investigate[data-play-mode="gameplay"] .term-main-head { padding: 0 !important; border: 0 !important; background: transparent !important; }
-  #view-investigate[data-play-mode="gameplay"] .term-main-head .term-stat, #view-investigate[data-play-mode="gameplay"] #termSub { display: none !important; }
-  .or-kicker { font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; color: var(--or-cyan); margin-bottom: 6px; }
-  .or-kicker:empty { display: none; }
-  #view-investigate[data-play-mode="gameplay"] #termTitle { font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: clamp(22px, 2.1vw, 30px) !important; font-weight: 700 !important; line-height: 1.2 !important; color: var(--bone); white-space: normal !important; }
-  #view-investigate[data-play-mode="gameplay"] #gpTugBar { height: 52px !important; margin: 22px 0 18px !important; border: 0 !important; border-radius: 0 !important; overflow: visible; background: var(--or-pink); }
-  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-yes-fill { background: var(--or-cyan) !important; box-shadow: 0 0 22px rgba(0,229,255,0.45); }
-  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-no-fill { background: var(--or-pink) !important; box-shadow: 0 0 22px rgba(255,46,136,0.35); }
-  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-labels { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 22px !important; font-weight: 700; padding: 0 16px !important; }
-  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-yes-lbl { color: #04161C !important; text-shadow: none !important; }
-  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-no-lbl { color: #fff !important; }
-  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-spark { width: 70px !important; height: 70px !important; top: 50% !important; margin: -35px 0 0 -35px !important; border-radius: 50%; border: 1px solid rgba(255,255,255,0.5); background: radial-gradient(circle, #fff 0 3px, rgba(255,200,120,0.9) 4px, rgba(255,120,40,0.5) 12px, transparent 26px) !important; box-shadow: 0 0 0 14px rgba(255,255,255,0.05); }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termMainPanel > div:nth-of-type(3) { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"] #termTicketPanel .ticket > label, #view-investigate[data-play-mode="gameplay"] #termTicketPanel .ticket > .label { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .chart-wrap { height: 300px !important; border: 1px solid var(--or-line-hi); background: rgba(9,12,17,0.7); padding-bottom: 26px; position: relative; }
-  #view-investigate[data-play-mode="gameplay"] .chart-mark { display: none !important; }
-  .or-chart-meta { position: absolute; left: 14px; bottom: 7px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: #8E98A4; z-index: 2; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .gp-stage-bar { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termTicketPanel { background: var(--or-panel) !important; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); padding: 20px 18px 18px !important; height: calc(100vh - var(--or-top) - 26px - 40px); overflow-y: auto; position: sticky; top: calc(var(--or-top) + 26px); }
-  #termTicketPanel > .tpanel-head { display: none !important; }
-  .or-commit-head { display: none; }
-  #view-investigate[data-play-mode="gameplay"] .or-commit-head { display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid var(--action); width: max-content; }
-  .or-commit-head svg { width: 20px; height: 20px; color: var(--action); }
-  #view-investigate[data-play-mode="gameplay"] #termTicketPanel .ticket { padding: 0 !important; gap: 14px !important; }
-  #view-investigate[data-play-mode="gameplay"] #sideSeg { background: transparent !important; border: 0 !important; padding: 0 !important; gap: 14px !important; }
-  #view-investigate[data-play-mode="gameplay"] #sideSeg button { height: 88px !important; border-radius: 6px !important; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 20px !important; font-weight: 700; border: 1.5px solid rgba(255,46,136,0.55) !important; background: rgba(255,46,136,0.12) !important; color: var(--or-pink) !important; }
-  #view-investigate[data-play-mode="gameplay"] #sideSeg button[data-side="yes"], #view-investigate[data-play-mode="gameplay"] #sideSeg button[data-side="long"] { border-color: rgba(0,229,255,0.5) !important; background: rgba(0,229,255,0.08) !important; color: var(--or-cyan) !important; }
-  #view-investigate[data-play-mode="gameplay"] #sideSeg button.active { box-shadow: 0 0 0 1px currentColor, 0 0 24px currentColor !important; border-color: currentColor !important; }
-  #view-investigate[data-play-mode="gameplay"] #sideSeg button:not(.active) { opacity: 0.6; }
-  #view-investigate[data-play-mode="gameplay"] #termTicketPanel .amount { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"] #quickSizes::before { content: 'STAKE CHIPS'; grid-column: 1 / -1; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: #8E98A4; }
-  #view-investigate[data-play-mode="gameplay"] #quickSizes { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  #view-investigate[data-play-mode="gameplay"] #quickSizes button { height: 40px; border-radius: 5px !important; border: 1px solid #3A414C !important; background: transparent !important; font-family: var(--mono); font-size: 14px !important; color: var(--bone); }
-  #view-investigate[data-play-mode="gameplay"] #quickSizes button.active, #view-investigate[data-play-mode="gameplay"] #quickSizes button.on { border-color: var(--action) !important; background: rgba(255,79,0,0.14) !important; color: var(--bone) !important; box-shadow: 0 0 14px rgba(255,79,0,0.25); }
-  #view-investigate[data-play-mode="gameplay"] #orderCalc { font-family: var(--mono); font-size: 13px; }
-  #view-investigate[data-play-mode="gameplay"] #orderCalc > * { border-bottom: 1px solid #1E242D; padding: 8px 0; }
-  #view-investigate[data-play-mode="gameplay"] #ticketBuffs::before { content: 'BUFFS/DEBUFFS'; flex-basis: 100%; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: #8E98A4; }
-  #view-investigate[data-play-mode="gameplay"] #ticketBuffs { display: flex !important; flex-wrap: wrap; gap: 6px; }
-  #view-investigate[data-play-mode="gameplay"] #ticketBuffs .buff-chip { border-radius: 3px; font-size: 11px; }
-  #view-investigate[data-play-mode="gameplay"] #ticketChecks, #view-investigate[data-play-mode="gameplay"][data-stage="2"] #gpOrderTimeline, #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termTicketPanel .card-sub:not(#stakeLockWhy) { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"] #stakeLockWhy:empty { display: none; }
-  #view-investigate[data-play-mode="gameplay"] #confSeg { font-family: var(--mono); }
-  #view-investigate[data-play-mode="gameplay"] #holdSealBtn { height: 60px !important; border-radius: 6px !important; background: var(--action) !important; border: 0 !important; color: #fff !important; font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: 19px !important; font-weight: 700 !important; letter-spacing: 0.02em !important; text-transform: uppercase; box-shadow: 0 0 26px rgba(255,79,0,0.45) !important; }
-  #view-investigate[data-play-mode="gameplay"] #holdSealBtn:disabled, #view-investigate[data-play-mode="gameplay"] #holdSealBtn.locked { background: #3A2418 !important; color: #C79A80 !important; box-shadow: none !important; }
-
-  /* ── LIVE / LOOT ── */
-  #view-investigate[data-play-mode="gameplay"][data-stage="3"] #gpLiveStage { grid-template-columns: 250px 1fr var(--or-right) !important; gap: var(--or-gap) !important; min-height: calc(100vh - var(--or-top) - 26px - 40px - var(--or-dock) - 20px); margin-bottom: calc(var(--or-dock) + 20px) !important; position: relative; padding-top: 56px; }
-  .or-live-head { display: none; }
-  #gpLiveStage .or-live-head { display: flex; position: absolute; top: 0; left: 0; right: 0; flex-direction: column; align-items: center; gap: 2px; }
-  .or-live-kicker { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 15px; letter-spacing: 0.06em; color: var(--or-cyan); }
-  .or-live-clock { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--bone); }
-  .or-live-clock:empty { display: none; }
-  .or-live-nami { display: none; }
-  body:has(#view-investigate.active[data-play-mode="gameplay"][data-stage="3"]) .companion-col { display: none !important; }
-  #view-investigate[data-play-mode="gameplay"][data-stage="3"] .or-live-nami { display: block; position: fixed; z-index: 56; left: calc(28px + 250px + var(--or-gap) - 40px); bottom: 34px; height: 250px; width: auto; pointer-events: none; filter: drop-shadow(0 0 18px rgba(0,0,0,0.7)); }
-  body:has(#view-investigate.active[data-play-mode="gameplay"][data-stage="3"]) .rpg-dock { left: calc(28px + 250px + var(--or-gap) + 150px) !important; }
-  #gpLiveStage .crowd-panel, #gpLiveStage .vt-panel { align-self: start; }
-  #gpLiveStage #gpLootHeadline { display: none !important; }
-  #gpLiveStage .vt-panel, #gpLiveStage .crowd-panel { background: var(--or-panel) !important; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%); padding: 18px !important; }
-  #gpLiveStage .vt-panel > .eyebrow:first-child, #gpLiveStage .crowd-panel > .eyebrow { font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: 15px !important; color: var(--bone) !important; letter-spacing: 0.04em !important; padding-bottom: 10px; border-bottom: 1px solid var(--or-line); }
-  #gpLiveStage .vt-step { border: 0 !important; background: transparent !important; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 15px; padding: 9px 0 !important; color: #8E98A4; }
-  #gpLiveStage .vt-step b { width: 20px !important; height: 20px !important; border-radius: 3px; border: 1.5px solid #3A414C !important; color: transparent !important; }
-  #gpLiveStage .vt-step.done { color: var(--bone) !important; }
-  #gpLiveStage .vt-step.done b { background: var(--or-cyan) !important; border-color: var(--or-cyan) !important; color: #04161C !important; }
-  #gpLiveStage .vt-step.done b::after { content: '✓'; font-size: 13px; font-weight: 900; }
-  #gpLiveStage .vt-step.now { color: var(--action) !important; background: transparent !important; }
-  #gpLiveStage .vt-step.now b { background: var(--action) !important; border-color: var(--action) !important; }
-  #gpLiveStage .loot-panel { background: rgba(6, 14, 20, 0.92) !important; border: 2px solid var(--or-cyan) !important; border-radius: 0 !important; box-shadow: 0 0 0 6px rgba(0,229,255,0.06), 0 0 40px rgba(0,229,255,0.25), inset 0 0 40px rgba(0,229,255,0.08) !important; clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px); padding: 34px 30px !important; gap: 14px !important; }
-  #gpLiveStage .loot-panel::before { content: ''; position: absolute; inset: 8px; border: 1.5px solid rgba(255,79,0,0.7); clip-path: polygon(0 0, 60px 0, 60px 2px, 2px 2px, 2px 60px, 0 60px, 0 calc(100% - 60px), 2px calc(100% - 60px), 2px calc(100% - 2px), 60px calc(100% - 2px), 60px 100%, 0 100%, 0 0, 100% 0, 100% 60px, calc(100% - 2px) 60px, calc(100% - 2px) 2px, calc(100% - 60px) 2px, calc(100% - 60px) 0, 100% 0, 100% 100%, calc(100% - 60px) 100%, calc(100% - 60px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 60px), 100% calc(100% - 60px), 100% 100%); pointer-events: none; }
-  #gpLiveStage .loot-rays { opacity: 0.35; }
-  #gpLiveStage #gpLootEyebrow { font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: 13px !important; letter-spacing: 0.06em; color: var(--action) !important; border: 1px solid rgba(255,79,0,0.6); padding: 5px 14px; }
-  #gpLiveStage #gpLootEyebrow::before { content: '[ '; } #gpLiveStage #gpLootEyebrow::after { content: ' ]'; }
-  #gpLiveStage #gpLootHeadline { font-size: 16px !important; color: #8E98A4; text-shadow: none !important; letter-spacing: 0.1em; }
-  #gpLiveStage #gpLootTitle { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: clamp(19px, 1.7vw, 27px) !important; max-width: 620px !important; text-align: center; }
-  #gpLiveStage .loot-panel { align-self: start; justify-content: center; }
-  #gpLiveStage #gpLootSide { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: clamp(40px, 4.4vw, 74px) !important; font-weight: 800; border: 0 !important; background: none !important; color: var(--or-cyan) !important; text-shadow: 0 0 28px rgba(0,229,255,0.6); padding: 0 28px !important; position: relative; }
-  #gpLiveStage #gpLootSide::before, #gpLiveStage #gpLootSide::after { content: ''; position: absolute; top: 8%; bottom: 8%; width: 14px; border: 3px solid var(--or-cyan); }
-  #gpLiveStage #gpLootSide::before { left: 0; border-right: 0; } #gpLiveStage #gpLootSide::after { right: 0; border-left: 0; }
-  #gpLiveStage[data-or-state="resolved"][data-or-won="no"] #gpLootSide { color: #9BA3AE !important; text-shadow: none; }
-  #gpLiveStage[data-or-state="resolved"] #gpLootHeadline { display: block !important; font-family: var(--mono); font-size: 13px !important; }
-  #gpLiveStage #gpLootRcpt { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--or-cyan); border: 1px solid rgba(0,229,255,0.5); padding: 5px 12px; }
-  #gpLiveStage #gpLootPnl { font-family: 'Space Grotesk', var(--sans), sans-serif; }
-  #gpLiveStage #gpLootXp:not(:empty) { border: 1.5px solid var(--money); background: rgba(242,184,75,0.1); padding: 6px 14px; font-size: 18px !important; font-weight: 700; }
-  #gpLiveStage .loot-panel .btn { border-radius: 4px !important; }
-  body:has(#view-investigate.active[data-stage="3"]) .rpg-dock .rpg-choice:first-child { background: transparent; color: var(--or-cyan); border-color: var(--or-cyan); }
-
-  /* other views keep the frame */
-  .view:not(#view-investigate).active { padding-bottom: calc(var(--or-dock) + 40px); }
-  @media (max-width: 1280px) { :root { --or-left: 240px; --or-right: 290px; } .or-top .hud-nav .nav-btn { padding: 0 10px; font-size: 14px; } .or-streak { display: none; } }
+${CONSOLE_SKIN_CSS}
 </style>
 </head>
 <body data-pm="off" data-pax="off">
-<header class="hud-topbar or-top" aria-label="NAMI Game HUD Navigation">
-  <div class="hud-brand">
-    <svg class="or-mark" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M16 3 L27 9.5 L27 22.5 L16 29 L5 22.5 L5 9.5 Z"/><path d="M16 10 L21.5 13.2 L21.5 18.8 L16 22 L10.5 18.8 L10.5 13.2 Z"/><path d="M16 3 L16 10 M27 22.5 L21.5 18.8 M5 22.5 L10.5 18.8"/></g></svg>
-    <span class="hud-logo">NAMI // ZERO</span>
-    <span class="hud-sub" id="hudVenueSub">PREDICTASIAX · TERENO</span>
-  </div>
-  <nav class="hud-nav" id="mainNav" aria-label="Main">
-    <a class="nav-btn" href="/play" style="text-decoration:none"><span class="nav-label">Play</span></a>
-    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="1"><span class="nav-label">Hub</span></button>
-    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="2"><span class="nav-label">Quests</span><span class="nav-badge" id="navMarketsBadge"></span></button>
-    <button type="button" class="nav-btn or-nav-live" data-view="investigate" data-gp-nav="3"><span class="nav-label">Live</span></button>
-    <button type="button" class="nav-btn" data-view="party"><span class="nav-label">Party</span><span class="nav-badge" id="navGoalsBadge"></span></button>
-    <button type="button" class="nav-btn" data-view="profile"><span class="nav-label">Season</span><span class="nav-badge" id="navProfileBadge"></span></button>
+<header class="top" aria-label="NAMI">
+  <div class="top-logo">NAMI</div>
+  <nav class="top-nav" id="mainNav" aria-label="Main">
+    <button type="button" class="top-btn" data-group="markets">Markets<span class="nav-badge" id="navMarketsBadge"></span></button>
+    <button type="button" class="top-btn" data-group="work">Work<span class="nav-badge" id="navHomeBadge"></span></button>
+    <button type="button" class="top-btn" data-group="record">Record</button>
+    <button type="button" class="top-btn" data-group="wallet">Wallet</button>
+    <button type="button" class="top-btn" data-group="style">Style<span class="nav-badge" id="navWardrobeBadge"></span></button>
+    <button type="button" class="top-btn" data-group="settings">Settings</button>
   </nav>
-  <div class="hud-right">
-    <button type="button" class="or-lv" id="orLvBtn" data-view-jump="profile" title="Season"><span>LV <b id="orLvNum">1</b></span><span class="or-lv-bar" id="orLvBar" aria-hidden="true"></span></button>
-    <span class="or-streak" id="orStreak" title="Days in a row with a checked seal or a day on watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.5-1.2 5.4-2.6 7.2C8 11 7 12.7 7 15a5 5 0 0 0 10 0c0-2.1-.9-3.6-1.9-4.8.2 1.7-.5 3-1.6 3.4.6-2.9-.3-5.6-1.5-11.6z"/></svg><span id="orStreakNum">0 DAYS</span></span>
-    <button type="button" class="hud-stream-btn or-toggle" id="streamerModeBtn" title="Hide balances and enlarge captions for a stream"><i aria-hidden="true"></i>STREAMER MODE <b class="or-on">[ON]</b><b class="or-off">[OFF]</b></button>
-    <div class="hud-sys-wrap" id="hudSysWrap">
-      <button type="button" class="btn secondary sm" id="hudSysBtn" aria-expanded="false" aria-label="Menu">☰</button>
-      <div class="hud-sys-menu" id="hudSysMenu" role="menu">
-        <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open your limits">LIMITS: $10 · STOP 5%</button>
-        <button type="button" class="nav-btn" data-view="home"><span class="nav-label">Contracts</span><span class="nav-badge" id="navHomeBadge"></span></button>
-        <button type="button" class="nav-btn" data-view="work"><span class="nav-label">Bounties</span><span class="nav-badge" id="navWorkBadge"></span></button>
-        <button type="button" class="nav-btn" data-view="wardrobe"><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
-        <button type="button" class="nav-btn" data-view="economy"><span class="nav-label">Wallet</span><span class="nav-badge" id="navEconBadge"></span></button>
-        <button type="button" class="nav-btn" data-view="settings"><span class="nav-label">Settings</span></button>
-      </div>
-    </div>
-    <button type="button" class="hud-kill kill-btn" id="killBtn" title="Stop everything NAMI is doing"><span id="killBtnLabel">HALT</span></button>
+  <div class="top-right">
+    <button type="button" class="top-lv" id="orLvBtn" title="Open her record"><span>Lv <b id="orLvNum">1</b></span><span class="bar"><i id="orLvBar"></i></span></button>
+    <a class="btn accent" href="/play">Play</a>
+    <button type="button" class="btn kill-btn" id="killBtn" title="Stop everything NAMI is doing"><span id="killBtnLabel">Stop her</span></button>
   </div>
 </header>
-<div class="or-status" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="orClock">--:-- UTC</span><i class="or-sig"></i><span id="orLatency">— ms</span><span>// <b id="orRegion">ASIA</b></span></div>
 <div class="app">
   <aside class="companion-col" aria-label="NAMI companion">
     <section class="nami-window" id="namiWindow" data-mood="idle">
@@ -1338,34 +573,15 @@ export function renderAgentDashboardHtml(): string {
         </div>
       </div>
       <div class="nw-stage" id="namiStage" title="Click NAMI">
-        <div class="nw-kana" aria-hidden="true"><span>ナミ // ゼロ</span><i></i><span>PAX</span></div>
         <div class="fx fx-bang" aria-hidden="true">!</div>
-        <svg class="fx fx-lines" aria-hidden="true" viewBox="0 0 120 120"><g stroke="#FF4F00" stroke-width="5" stroke-linecap="round"><path d="M10 30 L44 44"/><path d="M6 62 L42 62"/><path d="M14 94 L46 80"/></g></svg>
-        <img class="or-bust" id="orBust" src="/assets/nami-bust.webp" alt="" aria-hidden="true" />
         <canvas id="namiRigCanvas" width="344" height="420"></canvas>
         <img id="namiFallbackImg" class="fallback" src="/assets/nami-avatar.png" alt="NAMI" />
-        <div class="fx fx-vignette" aria-hidden="true"></div>
-        <div class="fx fx-scan" aria-hidden="true"></div>
-        <div class="fx fx-scanline" aria-hidden="true"></div>
-        <div class="fx fx-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-        <svg class="fx fx-spark" aria-hidden="true" viewBox="0 0 100 100" style="left:7%;top:14%;width:38px;height:38px;"><path d="M50 0 L60 40 L100 50 L60 60 L50 100 L40 60 L0 50 L40 40 Z" fill="#FFFFFF"/></svg>
-        <svg class="fx fx-spark" aria-hidden="true" viewBox="0 0 100 100" style="right:16%;top:36%;width:22px;height:22px;animation-delay:0.4s;"><path d="M50 0 L60 40 L100 50 L60 60 L50 100 L40 60 L0 50 L40 40 Z" fill="#FFFFFF"/></svg>
-        <svg class="fx fx-spark" aria-hidden="true" viewBox="0 0 100 100" style="left:12%;top:42%;width:18px;height:18px;animation-delay:0.8s;"><path d="M50 0 L60 40 L100 50 L60 60 L50 100 L40 60 L0 50 L40 40 Z" fill="#FF4F00"/></svg>
         <div class="fx fx-coin" id="namiCoin" aria-hidden="true">+$</div>
         <div class="fx fx-zzz" aria-hidden="true"><div style="font-size:44px;">Z</div><div style="font-size:30px;margin-left:-22px;">z</div><div style="font-size:20px;margin-left:-36px;">z</div></div>
         <div class="nw-badge" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path id="namiBadgeIcon" d="M12 4v10M12 19.5h.01"/></svg></div>
         <div class="nw-bubble" id="namiSpeechBubble" role="status" aria-live="polite">
           <div class="nw-bubble-text" id="namiBubbleText">Hi! I am getting ready.</div>
-          <div class="nw-actions" id="namiBubbleActions"></div>
         </div>
-      </div>
-      <div class="or-sys" id="orSys">
-        <div class="or-sys-head">AI COMPANION // SYS <span id="orSysVer">v0.2.1</span></div>
-        <div class="or-sys-row"><span id="orSysClass">ROOKIE · XP</span><b id="orSysXp">0 / 100</b></div>
-        <div class="or-sys-bar"><i id="orSysXpBar"></i></div>
-        <div class="or-sys-row"><span>CALIBRATION</span><b id="orSysCalib">—</b></div>
-        <div class="or-sys-bar"><i id="orSysCalibBar"></i></div>
-        <button type="button" class="or-sys-limits" id="orSysLimits">LIMITS $10 · STOP 5%</button>
       </div>
       <div class="nw-foot">
         <div class="nw-now"><span class="eyebrow">Now</span><span class="nw-task" id="namiTaskText">Starting up</span><span class="nw-pct" id="namiTaskPct"></span></div>
@@ -1388,33 +604,55 @@ export function renderAgentDashboardHtml(): string {
       </div>
     </section>
 
-    <div class="sidebar-mission" id="sidebarGoalCard" data-jump="goals">
-      <div class="eyebrow" style="font-size:9.5px;">TODAY'S MISSION</div>
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;">
-        <strong class="mono" style="font-size:19px;color:var(--cyan);" id="sideGoalTarget">0 / 3</strong>
-        <span class="mono t-dim" style="font-size:10.5px;" id="sideGoalPace">CHECKED SEALS</span>
+    <div class="nami-low">
+    <section class="say" id="rpgDialogueDock" aria-label="NAMI says">
+      <span class="say-name">NAMI</span>
+      <div class="say-box">
+        <div class="rpg-text" id="rpgDialogueText" role="status" aria-live="polite">Pick a region on the map, or tell me what you are looking for.</div>
+        <div class="nw-actions" id="namiBubbleActions"></div>
+        <form class="rpg-form" id="rpgForm" autocomplete="off">
+          <label class="sr-only" for="rpgInput">Talk to NAMI</label>
+          <input id="rpgInput" type="text" maxlength="2000" placeholder="Talk to NAMI" />
+          <button type="submit" aria-label="Send to NAMI">Send</button>
+        </form>
       </div>
-      <div class="goal-bar-wrap" style="height:6px;margin:7px 0 6px;"><div class="goal-bar-fill" id="sideGoalBar"></div></div>
-      <div class="mono t-dim" style="font-size:10px;" id="sideGoalRisk">STOP −$0.50 · MAX $1/SETUP</div>
-    </div>
-    <div class="sidebar-compliance">PRACTICE · NOT FINANCIAL ADVICE · 18+</div>
-    <button type="button" class="work-hook" id="workHookBtn">
-      <span style="display:inline-flex;align-items:center;gap:10px;"><span class="work-hook-dot"></span><span id="workHookText">Open work available</span></span>
-      <span aria-hidden="true">→</span>
-    </button>
-
-    <div class="rail-footer">
-      <div class="tagline">Designed to work. Built for shared intelligence.</div>
-      <div class="rail-brand">
-        <a href="https://www.tereno.xyz" target="_blank" rel="noreferrer" aria-label="tereno"><img class="tlockup" style="height:16px;" src="/assets/brand/tereno-lockup-light.png" alt="tereno" /></a>
-        <svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg>
-      </div>
-      <div style="margin-top:6px;"><a class="docs-link" href="https://www.tereno.xyz/docs/nami" target="_blank" rel="noreferrer">NAMI docs on tereno.xyz ↗</a></div>
-      <div id="railWhere">Keys stay on this machine · 127.0.0.1</div>
+      <div class="rpg-actions"></div>
+    </section>
+    <section class="day" id="sidebarGoalCard" aria-labelledby="dayTitle">
+      <h2 id="dayTitle">Today</h2>
+      <div class="day-row"><span>Spent on checks</span><b id="daySpend">$0.00</b></div>
+      <div class="bar red"><i id="daySpendBar"></i></div>
+      <div class="day-row"><span id="sideGoalPace">Checked calls</span><b id="sideGoalTarget">0 of 3</b></div>
+      <div class="bar gold"><i id="sideGoalBar"></i></div>
+      <div class="day-row"><span>Streak</span><b id="orStreakNum">0 days</b></div>
+      <button type="button" class="day-limits" data-jump="goals"><span id="sideGoalRisk">Limits</span><span class="day-change">Change</span></button>
+    </section>
+    <button type="button" class="work-hook" id="workHookBtn" hidden><span id="workHookText">Open work available</span></button>
     </div>
   </aside>
 
   <main>
+    <nav class="sub-nav" id="subNav" aria-label="Section">
+      <div data-group="markets">
+        <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="1">Map</button>
+        <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="2">Call</button>
+        <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="3">Live</button>
+        <button type="button" class="nav-btn" id="gpReplayBtn" data-view="replay" title="Markets that already resolved, played blind">Replay</button>
+        <button type="button" class="nav-btn" id="playModeToggleBtn" title="Every venue, the order book and deep checks">Pro terminal</button>
+      </div>
+      <div data-group="work">
+        <button type="button" class="nav-btn" data-view="work">Contracts<span class="nav-badge" id="navWorkBadge"></span></button>
+        <button type="button" class="nav-btn" data-view="home">Needs you</button>
+      </div>
+      <div data-group="record">
+        <button type="button" class="nav-btn" data-view="profile">Level and Trust</button>
+        <button type="button" class="nav-btn" data-view="party">Open calls</button>
+      </div>
+      <div data-group="settings">
+        <button type="button" class="nav-btn" data-view="settings">Brain and safety</button>
+        <button type="button" class="nav-btn" data-view="goals">Limits</button>
+      </div>
+    </nav>
     <div class="topbar">
       <div class="topbar-status" id="topbarPills"><span class="pill">Syncing…</span></div>
       <button type="button" class="btn secondary sm" id="askNamiBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Ask NAMI</button>
@@ -1424,58 +662,53 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-goals" aria-labelledby="goalsTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow">Limits // Practice &amp; Sandbox</div>
-          <h1 class="view-title" id="goalsTitle">Your Limits</h1>
+          <h1 class="view-title" id="goalsTitle">Your limits</h1>
           <p class="view-sub">Set how much you can lose, not how much you want to win. NAMI keeps every seal inside these limits and checks each quest on Tereno first.</p>
         </div>
-        <span class="pill info" id="goalStatusPill">NOT SET</span>
+        <span class="pill info" id="goalStatusPill">Not set</span>
       </div>
 
-      <div class="card" style="border-left:3px solid var(--cyan);background:rgba(0,240,255,0.06);">
-        <div class="mono" style="font-size:11.5px;color:var(--text-2);" id="goalGuardrailText">
-          Practice &amp; sandbox research goal only — prediction markets carry risk of total loss, daily returns are never guaranteed, and NAMI never submits live real-money orders without your explicit approval.
-        </div>
-      </div>
+      <p class="view-sub" id="goalGuardrailText">Practice &amp; sandbox research goal only — prediction markets carry risk of total loss, daily returns are never guaranteed, and NAMI never submits live real-money orders without your explicit approval.</p>
 
       <div class="row">
         <section class="card grow-1">
-          <div class="card-head"><h2 class="card-title">Set Limits</h2><span class="card-sub mono">PredictAsiaX Primary</span></div>
+          <div class="card-head"><h2 class="card-title">Set them</h2></div>
           <div class="goal-presets">
-            <button type="button" class="chip" data-goal-preset="10,2,5">$10 · STOP 5%</button>
-            <button type="button" class="chip" data-goal-preset="50,2,5">$50 · STOP 5%</button>
-            <button type="button" class="chip" data-goal-preset="100,2,4">$100 · STOP 4%</button>
+            <button type="button" class="chip" data-goal-preset="10,2,5">$10, stop at 5%</button>
+            <button type="button" class="chip" data-goal-preset="50,2,5">$50, stop at 5%</button>
+            <button type="button" class="chip" data-goal-preset="100,2,4">$100, stop at 4%</button>
           </div>
           <form id="goalForm">
             <div class="form-grid-2">
-              <div class="field"><label for="goalBankroll">Practice Bankroll (USD)</label><input type="number" id="goalBankroll" min="1" max="100000" step="1" value="10" /></div>
-              <div class="field"><label>Max per setup</label><div class="mono" style="padding:10px 0;" id="goalMaxHint">20% of bankroll · $1 cap up to $10</div><input type="hidden" id="goalDailyPct" value="2" /></div>
+              <div class="field"><label for="goalBankroll">Practice bankroll (USD)</label><input type="number" id="goalBankroll" min="1" max="100000" step="1" value="10" /></div>
+              <div class="field"><label>Most per call</label><div class="mono" style="padding:10px 0;" id="goalMaxHint">20% of bankroll · $1 cap up to $10</div><input type="hidden" id="goalDailyPct" value="2" /></div>
             </div>
             <div class="form-grid-2">
-              <div class="field"><label for="goalStopPct">Hard Daily Loss Stop (%)</label><input type="number" id="goalStopPct" min="0.5" max="50" step="0.5" value="5" /></div>
-              <div class="field"><label for="goalVenue">Target Venue</label><select id="goalVenue"><option value="predictasiax">PredictAsiaX (Asia Focus)</option><option value="all">All Enabled Venues</option></select></div>
+              <div class="field"><label for="goalStopPct">Stop for the day at (%)</label><input type="number" id="goalStopPct" min="0.5" max="50" step="0.5" value="5" /></div>
+              <div class="field"><label for="goalVenue">Venue</label><select id="goalVenue"><option value="predictasiax">PredictAsiaX (Asia Focus)</option><option value="all">All Enabled Venues</option></select></div>
             </div>
             <div class="action-row">
-              <button type="submit" class="btn accent">Save Limits</button>
-              <button type="button" class="btn secondary" id="goalOpenPaxBtn">Open PredictAsiaX Terminal →</button>
+              <button type="submit" class="btn accent">Save limits</button>
+              <button type="button" class="btn secondary" id="goalOpenPaxBtn">Open the pro terminal</button>
             </div>
           </form>
         </section>
 
         <section class="card grow-1">
-          <div class="card-head"><h2 class="card-title">Today</h2><span class="pill" id="goalPctPill">STOP 0% USED</span></div>
+          <div class="card-head"><h2 class="card-title">Today</h2><span class="pill" id="goalPctPill">0% of the stop used</span></div>
           <div class="grid-3">
             <div><div class="eyebrow">Realized today</div><div class="stat-val" id="goalTargetUsd">$0.00</div></div>
-            <div><div class="eyebrow">Daily Stop</div><div class="stat-val t-risk" id="goalStopUsd">-$0.50</div></div>
-            <div><div class="eyebrow">Max / Setup</div><div class="stat-val t-info" id="goalMaxPosUsd">$1.00</div></div>
+            <div><div class="eyebrow">Daily stop</div><div class="stat-val t-risk" id="goalStopUsd">-$0.50</div></div>
+            <div><div class="eyebrow">Most per call</div><div class="stat-val t-info" id="goalMaxPosUsd">$1.00</div></div>
           </div>
           <div class="goal-bar-wrap"><div class="goal-bar-fill" id="goalBarFill"></div></div>
-          <div class="row mono" style="justify-content:space-between;font-size:12px;">
+          <div class="row mono" style="justify-content:space-between;">
             <span class="mono t-dim">Practice P&amp;L: <strong id="goalPnlVal" style="color:var(--bone);">$0.00</strong></span>
-            <span class="mono t-dim">Mode: PRACTICE / SANDBOX</span>
+            <span class="mono t-dim">Practice mode</span>
           </div>
           <div style="margin-top:14px;">
-            <div class="eyebrow" style="margin-bottom:6px;">Hot PredictAsiaX quests (check on Tereno first)</div>
-            <div id="goalCandidates"><div class="empty">Switch to Markets or click Refresh to scan live PredictAsiaX markets.</div></div>
+            <div class="eyebrow" style="margin-bottom:6px;">Busy markets right now</div>
+            <div id="goalCandidates"><div class="empty">Open Markets to load them.</div></div>
           </div>
         </section>
       </div>
@@ -1524,11 +757,10 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-work" aria-labelledby="workTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow" style="color:var(--money);display:flex;align-items:center;gap:8px;"><svg class="tmark" style="color:var(--bone);" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> Missions</div>
-          <h1 class="view-title" id="workTitle">What NAMI works on</h1>
-          <p class="view-sub">Each mission has a cadence, a budget and an approval rule. Quests run on your own Base RPC with no gas and no USDC; the credits pay for the checks that protect you.</p>
+          <h1 class="view-title" id="workTitle">Contracts for Tereno</h1>
+          <p class="view-sub">Verified work earns credit for more checks, Worker XP and Trust. Contracts cost no gas and no USDC.</p>
         </div>
-        <div class="card" style="padding:10px 10px 10px 18px;display:flex;align-items:center;gap:14px;border-radius:16px;">
+        <div class="card" style="display:flex;align-items:center;gap:20px;">
           <div><div style="font-size:15px;font-weight:600;">Auto-work</div><div class="card-sub" id="watchStatusNote">Syncing…</div></div>
           <button type="button" class="switch" id="autoWorkSwitch" role="switch" aria-checked="false" aria-label="Auto-work"><span></span></button>
         </div>
@@ -1546,7 +778,7 @@ export function renderAgentDashboardHtml(): string {
         <div class="action-row">
           <button type="button" class="btn accent lg" id="workSubmitBtn">Start job</button>
           <button type="button" class="btn secondary lg" id="workDryRunBtn">Practice run</button>
-          <button type="button" class="btn secondary lg" id="workAutoSolveBtn">Enable $0 auto-work</button>
+          <button type="button" class="btn secondary lg" id="workAutoSolveBtn">Let her take $0 work</button>
         </div>
         <div id="workSolveOutput" style="flex-basis:100%;"></div>
       </div>
@@ -1630,8 +862,8 @@ export function renderAgentDashboardHtml(): string {
     <section class="view active" id="view-investigate" data-play-mode="gameplay" data-stage="1" aria-labelledby="marketsTitle">
       <div class="view-head pro-only">
         <div>
-          <div class="eyebrow" id="marketsEyebrow" style="color:var(--action);">Investigate · Base</div>
-          <h1 class="view-title" id="marketsTitle">Check before you sign or trade</h1>
+          <div class="eyebrow" id="marketsEyebrow" hidden>Investigate · Base</div>
+          <h1 class="view-title" id="marketsTitle">Pro terminal</h1>
         </div>
         <div class="action-row">
           <span class="pill ok">Practice only · nothing is signed</span>
@@ -1643,12 +875,12 @@ export function renderAgentDashboardHtml(): string {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="pill" style="border-color:rgba(255,79,0,0.4);color:var(--action);">PredictAsiaX</span>
           <button type="button" class="chip" id="paxAsiaToggle" data-asia="0">Asia Markets</button>
-          <button type="button" class="chip" id="paxWatchToggle" data-watch="0">Watchlist ★</button>
+          <button type="button" class="chip" id="paxWatchToggle" data-watch="0">Watchlist</button>
           <span class="pax-attr">Market data via PredictAsiaX · Intelligence powered by Tereno</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <span class="pill" id="paxConnPill">PAX: Read-only</span>
-          <button type="button" class="btn secondary sm" id="paxConnectBtn">Connect PAX (Device)</button>
+          <span class="pill" id="paxConnPill">PredictAsiaX, read only</span>
+          <button type="button" class="btn secondary sm" id="paxConnectBtn">Connect PredictAsiaX</button>
         </div>
       </div>
 
@@ -1666,46 +898,32 @@ export function renderAgentDashboardHtml(): string {
       <!-- SCREEN 1: WORLD MAP HUB + HOT QUESTS (1:1 with Mockup 01) -->
       <section class="gp-hub gp-only" id="gpBriefing" aria-label="World Map Hub">
         <div class="asia-map-panel">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;position:relative;z-index:5;">
-            <div>
-              <div class="or-map-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor"/></svg>TACTICAL MARKET OVERVIEW · <span id="gpFeedStatus">LIVE FEED</span></div>
-            </div>
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <div class="map-head">
+            <h1 class="view-title">Pick a market</h1>
+            <div class="map-tools">
               <button type="button" class="chip active" id="gpFilterAllPax">All Asia</button>
-              <button type="button" class="chip" id="gpFilterWatch">Watch ★</button>
-              <button type="button" class="chip" id="gpReplayBtn" title="Resolved PredictAsiaX markets, played blind">▶ Replay</button>
-              <button type="button" class="btn secondary sm" id="playModeToggleBtn">Pro Terminal</button>
+              <button type="button" class="chip" id="gpFilterWatch">Watchlist</button>
+              <input type="search" id="gpSearch" aria-label="Search markets on the map" placeholder="Search" />
             </div>
           </div>
           <div class="asia-map-stage">
-            <svg class="or-crosshair a" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor"/><path d="M20 2v10M20 28v10M2 20h10M28 20h10" stroke="currentColor"/></svg>
-            <svg class="or-crosshair b" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor"/><path d="M20 2v10M20 28v10M2 20h10M28 20h10" stroke="currentColor"/></svg>
-            <div class="or-coords" id="orCoords">37.5665° N, 126.9780° E</div>
-            <div class="or-scale" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <svg class="asia-map-svg" viewBox="0 0 800 460" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
               <g><path d="M284.9,52.1L280.4,58.0L275.5,58.9L275.3,67.7L272.0,71.6L260.3,68.8L256.0,84.1L253.0,86.0L241.3,89.3L246.6,103.6L242.6,105.7L243.0,110.2L239.4,109.1L236.4,106.2L227.7,105.3L217.9,105.1L215.8,106.0L207.4,102.6L204.0,104.3L203.1,109.0L193.4,106.3L189.5,107.4L188.2,110.9L184.8,112.4L177.0,117.9L174.5,123.5L172.2,123.5L170.6,119.8L163.1,119.6L161.9,113.1L159.1,113.1L159.5,105.0L152.4,99.1L142.3,99.7L135.4,100.9L129.8,93.5L124.9,90.4L115.8,84.4L114.7,83.7L99.5,88.7L99.7,118.5L96.7,118.9L92.6,112.7L88.6,110.4L81.9,112.1L79.3,114.7L79.0,112.8L80.4,109.5L79.3,106.7L72.5,103.9L69.8,96.6L66.5,94.5L66.3,91.9L72.1,92.6L72.3,86.6L77.3,85.2L82.5,86.4L83.5,78.2L82.5,72.9L76.6,73.3L71.6,71.2L64.7,75.0L59.2,76.8L56.2,75.4L56.8,71.0L53.1,65.1L48.7,65.4L43.7,59.4L47.1,52.6L45.4,50.8L50.1,40.7L56.1,46.1L56.9,39.3L69.1,29.1L78.3,28.8L91.3,35.4L98.3,39.2L104.5,35.2L113.9,35.0L121.4,39.9L123.1,37.1L131.4,37.5L132.9,33.1L123.3,26.5L129.0,21.8L127.9,19.2L133.6,16.7L129.3,9.9L132.0,6.5L154.1,3.0L157.0,0.5L171.7,-3.2L177.0,-7.5L187.6,-5.3L189.5,5.2L195.6,2.7L203.2,6.2L202.7,11.6L208.4,11.1L223.2,1.6L221.0,4.8L228.5,12.5L241.7,36.9L244.9,32.0L253.0,37.4L261.5,35.0L264.7,36.7L267.6,42.0L271.7,43.8L274.2,47.7L281.8,46.5Z" data-country="Kazakhstan"/><path d="M99.7,118.5L99.5,88.7L114.7,83.7L115.8,84.4L124.9,90.4L129.8,93.5L135.4,100.9L142.3,99.7L152.4,99.1L159.5,105.0L159.1,113.1L161.9,113.1L163.1,119.6L170.6,119.8L172.2,123.5L174.5,123.5L177.0,117.9L184.8,112.4L188.2,110.9L190.0,111.7L185.0,116.8L189.3,119.8L193.5,117.8L200.5,121.9L193.0,127.5L188.5,126.8L186.1,127.0L185.2,124.8L186.5,121.2L178.6,123.0L176.7,128.0L173.9,132.2L169.0,131.9L167.4,135.2L171.8,137.0L173.0,142.7L169.7,150.2L165.3,148.6L162.0,148.6L162.1,144.0L154.3,140.8L148.1,137.1L144.3,133.5L137.5,128.2L134.6,120.2L132.7,118.8L126.3,119.2L124.0,117.6L123.4,111.2L115.4,107.0L110.5,111.7L105.4,114.4L106.4,118.4Z" data-country="Uzbekistan"/><path d="M601.3,401.9L601.5,421.1L601.5,440.5L596.3,435.6L590.3,434.4L588.8,436.1L581.4,436.3L583.9,431.5L587.6,429.8L586.1,423.3L583.2,418.4L571.8,413.4L566.9,412.9L558.1,407.4L556.3,410.3L554.1,410.8L552.7,408.6L552.7,406.1L548.2,403.2L554.5,401.0L558.7,401.1L558.3,399.6L549.6,399.6L547.3,396.0L542.0,395.0L539.5,392.0L547.5,390.6L550.5,388.7L560.0,391.1L560.9,393.3L562.5,402.8L568.6,406.4L573.6,400.1L580.3,396.6L585.6,396.5L590.6,398.6L595.0,400.7ZM506.8,439.2L507.4,440.4L507.5,442.2L503.6,446.6L498.6,448L497.9,447.2L498.4,445.2L500.9,441.5ZM561.3,427.3L560.7,422.8L561.8,420.7L563.0,418.7L564.3,420.4L564.3,423.2ZM465.0,362.1L461.6,367.4L465.9,373.0L464.9,375.7L471.5,381.2L464.6,381.9L462.6,385.9L462.8,391.2L457.2,395.3L457.0,401.2L454.8,410.2L453.9,408.1L447.2,410.8L444.8,407.1L440.6,406.8L437.7,404.9L430.7,407.0L428.5,404.2L424.7,404.5L419.8,403.8L418.9,395.9L416.0,394.3L413.1,389.2L412.3,384.1L413.0,378.6L416.5,374.7L417.5,378.6L421.5,381.9L425.3,380.7L429.1,381.2L432.5,378.2L435.3,377.7L440.9,379.3L445.7,378.1L448.8,369.9L451.0,367.8L453.1,361.1L459.8,361.1ZM532.8,403.0L539.2,404.8L541.4,409.3L536.4,406.8L531.5,406.4L528.1,406.7L524.1,406.5L525.4,403.3ZM518.0,408.9L513.9,407.8L512.8,405.3L518.8,405.0L520.2,406.9ZM524.3,373.7L524.7,376.9L528.2,377.4L528.7,379.8L528.4,385.0L525.4,384.4L524.5,388.0L526.9,391.1L525.2,391.8L522.9,388.1L521.1,380.5L522.3,375.8ZM494.7,381.3L501.5,381.1L507.4,376.8L508.4,378.1L503.6,384.0L499.2,385.1L493.5,384.0L483.7,384.3L478.5,385.1L477.7,389.6L483.0,394.8L486.2,392.1L497.2,390.1L496.7,392.9L494.1,392.0L491.6,395.5L486.4,397.7L491.9,405.3L490.9,407.3L496.2,414.2L496.1,418.1L493.0,419.8L490.7,417.7L493.5,412.9L487.7,415.2L486.2,413.5L487.0,411.2L482.8,407.8L483.2,402.0L479.3,403.8L479.8,410.7L480.0,419.2L476.3,420.0L473.7,418.3L475.4,412.8L474.5,407.1L472.0,407.1L470.2,403.0L472.6,399.2L473.5,394.5L476.4,385.6L477.7,383.2L482.7,378.8L487.3,380.5ZM479.2,447.3L471.4,443.1L476.9,442.0L480.0,443.8L482.0,445.6L481.7,447.2ZM485.4,437.0L489.3,436.6L494.6,434.4L493.7,437.7L484.9,439.4L477.0,438.7L477.0,436.5L481.7,435.3ZM467.2,436.0L470.8,435.5L472.3,438.1L465.5,439.3L461.4,440.1L458.2,440.0L460.3,436.6L463.5,436.5L465.1,434.4ZM409.5,424.5L410.3,426.6L421.7,427.2L423.0,424.7L433.9,427.6L436.0,431.4L444.9,432.5L452.1,436.1L445.4,438.3L438.9,435.9L433.6,436.1L427.5,435.6L421.9,434.6L415.1,432.3L410.8,431.7L408.3,432.5L397.6,430.0L396.5,427.5L391.1,427.0L395.2,421.3L402.3,421.7L407.1,424.0ZM385.3,392.9L386.3,397.0L388.3,400.3L392.7,400.8L395.5,404.6L394.0,411.9L393.8,421.1L387.3,421.2L382.3,416.3L374.7,411.4L372.2,407.8L367.7,403.0L364.8,398.6L360.3,390.3L355.1,385.4L353.4,380.4L351.2,375.7L345.9,372.0L342.8,367.0L338.4,363.7L332.2,357.1L331.7,354.1L335.5,354.4L344.6,355.5L349.9,361.3L354.4,365.3L357.7,367.8L363.3,374.1L369.3,374.2L374.2,378.3L377.6,383.2L382.1,385.9L379.8,390.7L383.1,392.8Z" data-country="Indonesia"/><path d="M322.8,-473.5L335.5,-482.2L347.0,-463.2L360.6,-429.4L359.1,-400.7L346.3,-397.0L329.8,-405.8L320.0,-417.9L315.5,-441.7L307.5,-448.6ZM376.2,-413.2L391.2,-395.7L389.4,-383.6L356.2,-372.6L366.9,-411.7L371.8,-415.3ZM588.5,-325.6L604.1,-324.5L625.4,-311.8L620.8,-294.6L599.1,-295.2L589.3,-290.0L577.6,-304.7L580.8,-321.0ZM643.9,-306.7L658.7,-300.6L651.9,-291.7L642.5,-293.7L631.5,-302.6L632.9,-310.2ZM594.6,-263.4L600.2,-271.6L607.6,-273.6L616.0,-265.5L616.7,-260.1L607.8,-260.0L595.7,-262.3ZM34.1,-457.5L45.7,-464.1L54.6,-464.6L55.8,-454.7L59.2,-463.4L64.8,-469.5L73.5,-461.5L71.2,-455.9L63.3,-451.2L58.0,-448.5L57.2,-442.8L50.3,-437.1L43.9,-445.3L47.3,-456.4ZM-96.2,3.2L-107.1,3.4L-114.3,2.2L-113.0,-2.1L-104.9,-5.5L-98.7,-3.7L-96.1,-2.0L-96.7,0.7ZM85.2,-271.3L99.4,-290.3L97.8,-300.5L111.0,-312.9L130.4,-328.5L150.1,-333.1L160.2,-342.6L171.6,-346L175.7,-335.8L171.8,-328.0L150.9,-315.9L132.9,-304.7L114.5,-283.3L105.8,-262.6L96.5,-243.4L97.7,-227.5L109.0,-212.6L105.5,-211.0L86.2,-213.3L84.7,-221.4L74.0,-226.3L73.1,-236.5L79.2,-240.6L79.0,-251.3L90.7,-268.7ZM612.6,9.5L614.7,19.0L614.5,28.5L617.0,38.0L622.9,54.2L614.2,51.2L610.5,64.1L616.3,73.0L616.1,79.0L611.6,73.9L607.8,80.5L606.7,73.3L607.4,64.8L606.7,55.3L608.0,48.4L608.3,36.1L604.9,26.8L605.4,13.5L610.8,8.9L608.5,4.3L611.1,2.9ZM-1292.1,-182.5L-1292.1,-182.5L-1277.7,-170.2L-1262.2,-154.7L-1262.7,-145.4L-1258.7,-141.7L-1260.1,-152.5L-1244.1,-150.3L-1232.5,-136.4L-1238.4,-130.2L-1248.1,-128.7L-1248.2,-115.1L-1250.6,-112.3L-1256.1,-112.7L-1260.6,-117.4L-1268.4,-121.5L-1269.7,-127.6L-1275.7,-129.9L-1282.4,-128.1L-1285.6,-133.0L-1284.4,-138.4L-1291.4,-135.0L-1288.8,-128.2L-1292.1,-122.3L-1292.1,-122.3L-1292.1,-182.5ZM831.4,-122.3L831.4,-122.2L823.8,-116.1L816.1,-117.1L821.4,-109.9L825.0,-98.9L827.7,-95.4L828.4,-90.1L826.9,-86.7L815.9,-89.5L799.4,-80.0L794.1,-78.5L785.1,-69.9L776.5,-62.5L774.4,-57.1L765.9,-65.3L750.6,-56.0L747.9,-60.4L742.2,-55.3L734.3,-57.0L732.4,-49.3L725.3,-38.3L725.5,-33.8L732.2,-31.3L731.5,-15.6L726.0,-15.2L723.5,-6.5L725.9,-2.0L715.6,3.1L713.6,14.5L704.7,16.9L703.0,26.7L694.5,35.5L692.3,29.0L689.8,14.9L686.5,-7.4L689.3,-22.1L694.3,-28.6L694.6,-33.7L703.8,-36.2L714.3,-50.5L724.5,-62.6L735.1,-72.2L739.8,-89.8L732.7,-88.8L729.1,-78.4L714.1,-65.0L709.3,-80.0L694.1,-75.8L679.3,-55.7L684.2,-48.6L671.0,-45.6L661.9,-44.4L662.3,-52.7L653.2,-54.5L645.9,-48.8L627.8,-50.8L608.4,-47.3L589.3,-25.6L566.7,-0.7L576.0,0.4L578.9,6.8L584.6,9.0L588.4,4.0L594.9,4.6L603.4,15.6L603.6,23.9L599.0,33.4L598.5,44.5L595.8,58.9L586.9,71.6L584.9,77.6L576.9,87.4L569.0,97.0L565.2,101.8L557.3,106.5L553.6,106.6L549.9,102.7L542.0,108.6L541.1,111.3L541.1,111.3L540.2,109.9L540.2,105.8L543.2,105.6L544.1,96.0L542.5,88.9L547.6,85.9L554.7,87.4L558.7,79.2L560.7,69.8L563.0,66.6L566.1,58.7L556.3,61.3L551.2,64.8L542.3,64.7L539.9,56.4L532.9,50.0L522.6,47.1L520.5,38.1L518.4,32.3L516.2,28.2L512.5,18.5L507.4,14.9L498.5,12L490.7,12.2L483.4,14.0L478.5,18.9L481.7,21.2L481.8,26.5L478.5,29.6L473.2,39.5L473.3,43.6L464.9,49.4L457.9,45.9L450.8,46.7L447.7,43.6L444.2,42.6L435.6,49.1L427.8,50.6L422.4,52.8L415.0,51.4L409.5,51.4L405.9,46.8L400.1,42.4L394.2,41.2L386.8,42.4L381.2,44.1L372.8,40.2L371.7,33.2L364.7,30.8L359.4,29.7L352.8,25.7L346.7,35.5L349.1,41.0L343.3,47.4L334.8,45.1L328.9,44.8L325.0,40.5L318.8,40.3L313.7,37.5L304.7,41.8L293.4,49.7L287.2,51.3L284.9,52.1L281.8,46.5L274.2,47.7L271.7,43.8L267.6,42.0L264.7,36.7L261.5,35.0L253.0,37.4L244.9,32.0L241.7,36.9L228.5,12.5L221.0,4.8L223.2,1.6L208.4,11.1L202.7,11.6L203.2,6.2L195.6,2.7L189.5,5.2L187.6,-5.3L177.0,-7.5L171.7,-3.2L157.0,0.5L154.1,3.0L132.0,6.5L129.3,9.9L133.6,16.7L127.9,19.2L129.0,21.8L123.3,26.5L132.9,33.1L131.4,37.5L123.1,37.1L121.4,39.9L113.9,35.0L104.5,35.2L98.3,39.2L91.3,35.4L78.3,28.8L69.1,29.1L56.9,39.3L56.1,46.1L50.1,40.7L45.4,50.8L47.1,52.6L43.7,59.4L48.7,65.4L53.1,65.1L56.8,71.0L56.2,75.4L59.2,76.8L56.5,81.8L50.8,83.2L45.0,91.9L50.3,99.7L49.8,105.1L56.2,114.5L52.7,117.7L51.6,119.7L49.1,119.2L45.0,114.4L43.3,114.1L39.6,112.3L37.8,109.0L32.3,107.3L28.7,108.6L27.7,107.1L19.7,103.2L11.0,101.9L6.0,100.5L5.3,101.5L-2.1,94.6L-8.9,91.5L-14.0,86.6L-9.7,85.2L-4.8,78.1L-8.1,74.8L0.5,71.2L0.4,69.3L-4.8,70.7L-4.6,66.9L-1.6,64.4L4.0,63.8L4.9,60.8L3.6,55.9L6.0,51.2L6.0,48.6L-2.6,45.6L-6.1,45.7L-9.7,41.4L-14.3,42.8L-21.7,39.6L-21.6,37.7L-23.7,33.7L-28.4,33.2L-28.9,30.3L-27.4,28.4L-31.2,22.9L-37.3,23.9L-39.1,23.4L-40.6,25.6L-42.8,25.2L-44.2,19.0L-45.6,15.7L-44.5,14.8L-39.7,15.2L-37.5,13.0L-39.2,10.4L-43.1,8.6L-42.8,6.8L-45.2,5.0L-48.9,-1.6L-47.6,-4.3L-48.2,-9.2L-54.0,-11.7L-57.1,-10.5L-57.9,-13.1L-64.1,-15.7L-66.0,-22.0L-66.5,-27.3L-69.3,-29.8L-66.8,-33.3L-68.6,-43.7L-64.4,-50.3L-65.3,-52.4L-58.5,-58.8L-64.7,-64.5L-52.1,-80.1L-46.6,-87.4L-44.4,-93.9L-53.1,-102.9L-50.7,-111.6L-56.0,-121.8L-52.1,-134.0L-58.9,-150.7L-53.5,-162.3L-62.5,-172.8L-61.6,-184.2L-56.9,-185.7L-46.8,-192.4L-40.8,-198.3L-31.1,-188.1L-14.9,-184.1L7.3,-165.9L11.8,-158.6L12.2,-148.5L5.6,-140.7L-3.9,-136.8L-30.2,-148.0L-34.6,-146.1L-24.9,-135.3L-24.6,-128.7L-24.2,-114.5L-16.6,-110.3L-12.0,-106.8L-11.2,-113.4L-14.8,-119.3L-11.0,-124.6L3.2,-115.9L8.1,-119.3L4.2,-129.6L17.9,-143.7L23.3,-142.9L28.9,-137.8L32.3,-147.9L27.4,-156.9L30.3,-166.2L25.9,-176.1L42.4,-170.9L45.8,-162.1L38.3,-160.2L38.3,-151.7L43.0,-146.6L52.1,-149.8L53.6,-159.5L65.9,-167.0L86.5,-180.8L90.9,-179.9L85.1,-170.2L92.4,-168.5L96.6,-174.0L107.7,-174.4L116.5,-181.1L123.2,-171.4L129.9,-182.1L123.7,-191.8L126.8,-197.4L144.2,-192.2L152.4,-187.0L173.7,-168.4L177.7,-176.8L171.7,-185.5L171.5,-189.0L164.4,-190.7L166.4,-198.7L163.2,-212.4L163.0,-218.1L173.9,-235.0L177.8,-252.7L182.2,-256.6L197.8,-251.3L199.0,-240.4L193.4,-225.1L197.1,-219.2L199.0,-206.7L197.6,-183.4L204.2,-173.5L201.6,-162.9L190.1,-141.5L196.8,-139.3L199.1,-144.6L205.6,-148.4L207.2,-155.9L212.3,-163.2L208.9,-172.2L211.6,-182.9L205.2,-184.3L203.8,-193.6L208.5,-211.0L200.8,-225.8L211.4,-238.5L210.0,-252.5L213.0,-252.9L216.0,-242.0L213.7,-223.7L220.0,-220.4L217.3,-233.8L227.2,-241.4L239.5,-242.4L250.4,-231.5L245.1,-247.5L244.5,-269.2L254.8,-273.4L269.0,-272.5L281.8,-275.3L277.0,-286.6L283.8,-301.4L290.6,-302.0L302.0,-313.6L317.6,-316.8L319.6,-323.4L335.1,-325.7L339.9,-320.2L353.1,-333.3L364.0,-332.9L365.6,-343.9L371.2,-355.2L385.2,-366.3L395.3,-357.5L387.2,-350.9L400.6,-346.9L402.2,-334.2L407.6,-340.3L424.8,-340.0L438.1,-327.7L442.9,-318.6L441.4,-306.2L434.9,-299.4L419.4,-287.0L414.9,-280.5L422.3,-277.5L431.0,-272.1L436.3,-276.1L439.3,-262.7L441.9,-268.0L451.3,-271.3L470.3,-267.9L471.7,-258.3L496.4,-255.3L496.7,-271.0L509.2,-267.3L518.6,-267.4L528.1,-256.6L530.9,-243.9L527.4,-235.8L534.8,-221.1L544.1,-213.8L549.7,-233.1L559.2,-224.7L569.3,-229.7L580.7,-224.0L585.0,-229.2L594.7,-226.6L590.4,-244.3L598.2,-252.8L625.3,-247.4L651.5,-240.1L656.5,-228.8L671.9,-214.8L695.8,-218.2L707.5,-215.2L712.4,-207.8L711.7,-195.2L719.0,-190.4L726.9,-193.8L737.3,-194.3L748.5,-190.9L759.6,-192.8L769.9,-178.1L777.2,-183.3L772.5,-194.0L775.1,-201.6L793.9,-196.8L806.2,-197.8L823.1,-189.7L831.4,-182.5L831.4,-122.3ZM831.4,-214.6L824.9,-213.7L823.9,-219.4L831.4,-227.1L831.4,-214.6ZM-1292.1,-227.1L-1292.1,-227.1L-1292.1,-227.1L-1291.4,-227.9L-1286.4,-227.8L-1277.8,-222.5L-1278.3,-220.0L-1284.4,-215.7L-1292.1,-214.6L-1292.1,-214.6L-1292.1,-227.1ZM-33.1,80.4L-31.5,78.3L-27.3,80.2L-25.4,80.5L-24.7,82.2L-23.8,82.4L-23.7,83.2L-20.8,85.2L-14.8,84.7L-16.0,87.7L-22.4,89.1L-30.4,93.9L-33.7,92.2L-32.4,88.3L-38.9,85.9L-37.8,84.3L-32.2,81.5Z" data-country="Russia"/><path d="M506.8,439.2L507.5,437.8L512.5,436.4L516.7,436.2L518.5,435.5L520.7,436.2L518.6,437.8L512.4,440.4L507.5,442.2L507.4,440.4Z" data-country="Timor-Leste"/><path d="M374.7,314.1L373.3,306.8L377.1,301.7L384.7,300.6L390.3,301.4L395.1,303.8L397.8,299.6L403.0,301.9L404.4,305.9L403.7,313.2L393.8,317.8L396.4,321.4L390.1,321.9L385.1,324.3L380.1,323.4L377.7,320.3Z" data-country="Cambodia"/><path d="M390.3,301.4L384.7,300.6L377.1,301.7L373.3,306.8L374.7,314.1L369.4,311.3L364.4,311.4L365.3,306.7L360.1,306.7L359.6,313.3L356.4,322.1L354.5,327.4L354.9,331.8L358.7,332L361.1,337.4L362.2,342.6L365.5,346.0L369.1,346.7L372.1,349.7L370.2,352.2L366.3,352.9L365.8,349.8L361.0,347.2L360.0,348.3L357.7,346.0L356.7,343.1L353.5,339.7L350.7,336.9L349.7,340.4L348.6,337.1L349.2,333.3L350.9,327.6L353.8,321.5L357.0,315.8L354.7,310.3L354.8,307.5L354.2,304.1L350.2,299.3L348.8,296.2L350.9,295.1L353.0,289.8L350.6,285.7L346.8,281.2L344.0,275.8L346.5,274.6L349.2,267.9L353.3,267.6L356.8,264.9L360.2,263.4L362.7,265.4L363.1,269.1L367.0,269.4L365.6,276.0L365.7,281.6L372,277.9L373.7,278.9L377.2,278.8L378.4,276.6L382.8,277.0L387.3,282.1L387.7,288.2L392.4,293.5L392.2,298.7Z" data-country="Thailand"/><path d="M403.0,301.9L397.8,299.6L395.1,303.8L390.3,301.4L392.2,298.7L392.4,293.5L387.7,288.2L387.3,282.1L382.8,277.0L378.4,276.6L377.2,278.8L373.7,278.9L372,277.9L365.7,281.6L365.6,276.0L367.0,269.4L363.1,269.1L362.7,265.4L360.2,263.4L361.4,261.1L366.5,257.0L367.0,258.5L370.1,258.7L369.2,251.4L372.3,250.5L375.7,255.5L378.4,261.2L385.6,261.3L387.9,266.8L384.2,268.4L382.5,270.7L389.5,274.4L394.4,281.7L398.2,287.2L402.6,291.4L404.1,295.8Z" data-country="Laos"/><path d="M360.2,263.4L356.8,264.9L353.3,267.6L349.2,267.9L346.5,274.6L344.0,275.8L346.8,281.2L350.6,285.7L353.0,289.8L350.9,295.1L348.8,296.2L350.2,299.3L354.2,304.1L354.8,307.5L354.7,310.3L357.0,315.8L353.8,321.5L350.9,327.6L350.4,323.2L352.2,318.6L350.2,315.0L350.7,308.4L348.3,305.3L346.4,298.0L345.3,290.3L342.8,285.2L338.9,288.2L332.2,292.6L328.9,292.1L325.2,290.6L327.2,283.0L326.0,277.2L321.4,270.0L322.1,267.8L318.6,267.0L314.5,261.8L314.1,256.7L316.1,257.7L316.3,253.2L319.2,251.6L318.5,248.9L319.9,246.8L320.1,240.1L324.7,241.6L327.4,236.2L327.7,233.1L330.9,227.6L330.7,223.8L338.4,219.2L342.6,220.4L342.1,216.3L344.2,215.1L343.7,212.6L347.2,212.1L349.1,216.0L351.7,217.6L351.9,222.7L351.6,228.1L346.1,233.6L345.4,241.3L351.6,240.2L353.0,246.1L356.7,247.4L355.0,252.7L359.4,255.0L361.9,256.2L366.3,254.4L366.5,257.0L361.4,261.1Z" data-country="Myanmar"/><path d="M385.1,324.3L390.1,321.9L396.4,321.4L393.8,317.8L403.7,313.2L404.4,305.9L403.0,301.9L404.1,295.8L402.6,291.4L398.2,287.2L394.4,281.7L389.5,274.4L382.5,270.7L384.2,268.4L387.9,266.8L385.6,261.3L378.4,261.2L375.7,255.5L372.3,250.5L375.5,248.9L380.1,248.9L385.9,248.2L390.9,244.8L393.8,247.2L399.2,248.3L398.2,252.0L401.0,254.6L407.0,256.3L399.1,261.7L394.2,267.6L392.9,271.9L397.4,278.5L402.9,286.6L408.3,290.4L411.9,295.3L414.6,306.6L413.8,317.2L408.8,321.2L402.1,325.0L397.3,330.0L389.9,335.6L387.8,331.8L389.4,327.7Z" data-country="Vietnam"/><path d="M541.1,111.3L541.1,111.3L541.1,111.3ZM540.2,109.9L541.1,111.3L538.8,110.8L536.3,113.5L534.5,116.2L534.7,121.8L531.7,123.5L530.6,124.9L528.4,127.2L524.5,128.5L521.9,130.5L521.7,133.8L521.0,134.7L523.4,135.9L526.7,139.2L525.9,141.1L523.4,141.5L519.2,141.9L516.9,145.3L514.3,145.0L513.9,145.7L511.0,144.3L510.3,145.7L508.6,146.3L508.4,144.9L506.8,144.2L505.3,143.0L506.9,139.7L508.3,138.8L507.7,137.4L509.2,133.3L508.9,132.1L505.4,131.3L502.6,129.2L507.4,124.2L513.9,120.1L518.0,114.5L520.8,116.9L525.9,117.2L525.0,113.1L534.1,109.6L536.4,105.1Z" data-country="North Korea"/><path d="M513.9,145.7L514.3,145.0L516.9,145.3L519.2,141.9L523.4,141.5L525.9,141.1L526.7,139.2L531.8,148.1L533.3,152.9L533.3,161.3L531.1,165.3L525.7,166.6L521.0,169.6L515.7,170.2L515.1,166.3L516.1,160.9L513.6,153.3L517.9,152.1Z" data-country="South Korea"/><path d="M287.2,51.3L293.4,49.7L304.7,41.8L313.7,37.5L318.8,40.3L325.0,40.5L328.9,44.8L334.8,45.1L343.3,47.4L349.1,41.0L346.7,35.5L352.8,25.7L359.4,29.7L364.7,30.8L371.7,33.2L372.8,40.2L381.2,44.1L386.8,42.4L394.2,41.2L400.1,42.4L405.9,46.8L409.5,51.4L415.0,51.4L422.4,52.8L427.8,50.6L435.6,49.1L444.2,42.6L447.7,43.6L450.8,46.7L457.9,45.9L455.0,52.8L450.8,61.7L452.4,65.3L455.7,64.2L461.5,65.6L466.0,62.3L470.8,65.1L476.1,71.2L475.5,74.3L470.8,73.3L462.2,74.4L458.1,76.9L453.8,82.5L444.8,85.8L438.9,90.2L432.8,88.5L429.5,87.8L426.4,93.1L428.3,96.3L429.3,99.0L425.1,101.7L420.9,106.1L414.0,108.9L405.2,109.2L395.7,111.9L388.8,116.2L386.2,113.7L379.0,113.8L370.3,108.9L364.5,107.7L356.6,108.8L344.4,107.0L338,107.2L334.5,102.4L331.8,94.9L328.2,94.0L321.0,88.8L313.1,87.6L306.1,86.2L304.0,82.6L306.2,72.6L302.1,65.6L293.7,62.3L288.8,57.6Z" data-country="Mongolia"/><path d="M343.7,212.6L344.2,215.1L342.1,216.3L342.6,220.4L338.4,219.2L330.7,223.8L330.9,227.6L327.7,233.1L327.4,236.2L324.7,241.6L320.1,240.1L319.9,246.8L318.5,248.9L319.2,251.6L316.3,253.2L313.1,243.0L311.5,243.0L310.6,247.1L307.3,243.8L309.2,240.1L311.8,239.8L314.5,234.3L311.1,233.2L305.7,233.2L300.0,232.4L299.5,227.8L296.7,227.5L292.0,224.6L289.9,229.1L294.2,232.6L290.5,235.0L289.2,237.3L292.8,239.1L291.8,243.0L293.9,247.8L294.8,253.1L293.9,255.4L289.9,255.3L282.7,256.6L283.0,261.4L279.8,265.1L271.4,269.3L264.7,276.7L260.3,280.6L254.4,284.6L254.4,287.4L251.5,289.0L246.2,291.2L243.4,291.5L241.6,296.2L242.9,304.1L243.2,309.1L240.7,314.9L240.7,325.1L237.6,325.4L234.9,329.9L236.7,331.9L231.3,333.6L229.4,337.6L227.0,339.4L221.4,333.8L218.7,325.4L216.4,319.4L214.4,316.5L211.2,310.7L209.7,303.1L208.7,299.3L203.4,290.9L200.9,279.0L199.1,271.0L199.2,263.4L198.0,257.5L189.4,261.3L185.3,260.5L177.6,252.9L180.4,250.5L178.7,248.0L171.8,242.6L175.7,238.3L188.7,238.3L187.5,232.7L184.2,229.4L183.5,224.3L179.7,221.4L186.2,214.4L193.0,214.9L199.2,207.9L202.9,201.0L208.6,194.1L208.5,189.2L213.5,185.2L208.8,181.7L206.7,177.0L204.6,170.8L207.5,167.7L216.5,169.4L223.1,168.3L228.8,162.3L235.1,170.7L234.5,176.5L236.8,180.1L236.7,183.7L232.4,182.8L234.1,190.4L239.9,194.8L248.1,199.6L244.3,202.7L242.0,209.0L247.7,211.6L253.3,214.8L261.0,218.6L269.1,219.4L272.5,222.8L277.0,223.4L284.1,225.0L289.0,224.9L289.7,222.2L289.0,218.0L289.4,215.2L293.0,213.8L293.5,219.0L293.6,220.3L299.0,222.8L302.7,221.8L307.7,222.3L312.5,222.1L312.9,218.0L310.5,215.9L315.3,215.0L320.6,210.0L327.4,205.8L332.4,207.4L336.6,204.6L339.4,208.8L337.4,211.6Z" data-country="India"/><path d="M316.3,253.2L316.1,257.7L314.1,256.7L314.5,261.8L312.8,258.5L312.4,255.3L311.3,252.2L308.9,248.5L303.4,248.3L304.0,250.9L302.1,254.5L299.6,253.2L298.7,254.3L297.1,253.6L294.8,253.1L293.9,247.8L291.8,243.0L292.8,239.1L289.2,237.3L290.5,235.0L294.2,232.6L289.9,229.1L292.0,224.6L296.7,227.5L299.5,227.8L300.0,232.4L305.7,233.2L311.1,233.2L314.5,234.3L311.8,239.8L309.2,240.1L307.3,243.8L310.6,247.1L311.5,243.0L313.1,243.0Z" data-country="Bangladesh"/><path d="M310.5,215.9L312.9,218.0L312.5,222.1L307.7,222.3L302.7,221.8L299.0,222.8L293.6,220.3L293.5,219.0L297.4,214.1L300.6,212.4L304.8,213.9L307.9,214.1Z" data-country="Bhutan"/><path d="M289.4,215.2L289.0,218.0L289.7,222.2L289.0,224.9L284.1,225.0L277.0,223.4L272.5,222.8L269.1,219.4L261.0,218.6L253.3,214.8L247.7,211.6L242.0,209.0L244.3,202.7L248.1,199.6L250.5,198.0L255.2,200.1L261.2,204.5L264.5,205.5L266.5,208.7L271.1,210.0L275.9,213.0L282.5,214.5Z" data-country="Nepal"/><path d="M228.8,162.3L223.1,168.3L216.5,169.4L207.5,167.7L204.6,170.8L206.7,177.0L208.8,181.7L213.5,185.2L208.5,189.2L208.6,194.1L202.9,201.0L199.2,207.9L193.0,214.9L186.2,214.4L179.7,221.4L183.5,224.3L184.2,229.4L187.5,232.7L188.7,238.3L175.7,238.3L171.8,242.6L167.4,241.0L165.7,236.3L161.1,231.3L150.2,232.6L140.7,232.7L132.4,233.6L134.6,226.0L143.1,222.6L142.6,219.6L139.8,218.5L139.6,212.6L134.0,209.6L131.6,205.6L128.7,202.0L138.6,205.5L144.5,204.5L148.0,205.3L149.2,203.8L153.3,204.4L161.0,201.6L161.2,195.8L164.4,191.9L168.8,191.9L169.5,190.0L174.0,189.1L176.2,189.7L178.5,187.8L178.2,183.6L180.7,179.3L184.4,177.6L182.1,172.9L187.7,173.1L189.3,170.5L189.1,167.8L192.0,164.8L191.4,161.1L190.0,158.1L193.4,154.9L199.7,153.3L206.5,152.5L209.5,151.1L213.0,150.3L217.3,153.7L219.0,159.4Z" data-country="Pakistan"/><path d="M162.0,148.6L165.3,148.6L169.7,150.2L171.5,151.1L175.8,148.7L177.8,150.2L179.7,146.8L183.2,146.9L184.1,145.8L184.7,142.8L187.3,140.2L190.5,141.9L189.8,144.2L191.6,144.5L191.1,150.8L193.4,153.2L195.5,151.6L198.1,150.9L201.7,147.6L205.8,148.1L211.9,148.2L213.0,150.3L209.5,151.1L206.5,152.5L199.7,153.3L193.4,154.9L190.0,158.1L191.4,161.1L192.0,164.8L189.1,167.8L189.3,170.5L187.7,173.1L182.1,172.9L184.4,177.6L180.7,179.3L178.2,183.6L178.5,187.8L176.2,189.7L174.0,189.1L169.5,190.0L168.8,191.9L164.4,191.9L161.2,195.8L161.0,201.6L153.3,204.4L149.2,203.8L148.0,205.3L144.5,204.5L138.6,205.5L128.7,202.0L134.0,195.8L133.6,191.4L129.1,190.2L128.6,185.8L126.7,180.2L129.2,176.4L126.6,175.3L128.3,170.1L130.7,161.2L136.7,163.9L141.1,162.9L142.4,159.6L147.0,158.6L150.3,156.3L151.5,150.4L156.5,149.0L157.4,146.4L160.2,148.4Z" data-country="Afghanistan"/><path d="M79.3,114.7L81.9,112.1L88.6,110.4L92.6,112.7L96.7,118.9L99.7,118.5L106.4,118.4L105.4,114.4L110.5,111.7L115.4,107.0L123.4,111.2L124.0,117.6L126.3,119.2L132.7,118.8L134.6,120.2L137.5,128.2L144.3,133.5L148.1,137.1L154.3,140.8L162.1,144.0L162.0,148.6L160.2,148.4L157.4,146.4L156.5,149.0L151.5,150.4L150.3,156.3L147.0,158.6L142.4,159.6L141.1,162.9L136.7,163.9L130.7,161.2L130.2,155.0L125.8,154.7L119.0,148.2L114.3,147.4L107.8,143.6L103.6,142.9L101.0,144.3L97.0,144.1L92.9,148.4L87.7,149.8L86.6,144.5L87.4,136.7L82.8,134.1L84.3,128.8L80.4,128.4L81.7,121.9L87.3,123.8L92.5,121.3L88.2,116.6L86.5,112.0L81.7,114.1L81.1,119.8Z" data-country="Turkmenistan"/><path d="M252.0,342.0L251.2,348.2L248.7,349.9L243.6,351.2L240.8,346.5L239.7,338.0L242.4,328.3L246.5,331.6L249.2,335.8Z" data-country="Sri Lanka"/><path d="M415.4,277.3L410.5,275.4L410.4,270.0L413.3,267.2L419.7,265.4L423.1,265.6L424.4,268.0L421.8,270.7L420.5,274.3ZM243.0,110.2L242.6,105.7L246.6,103.6L241.3,89.3L253.0,86.0L256.0,84.1L260.3,68.8L272.0,71.6L275.3,67.7L275.5,58.9L280.4,58.0L284.9,52.1L287.2,51.3L288.8,57.6L293.7,62.3L302.1,65.6L306.2,72.6L304.0,82.6L306.1,86.2L313.1,87.6L321.0,88.8L328.2,94.0L331.8,94.9L334.5,102.4L338,107.2L344.4,107.0L356.6,108.8L364.5,107.7L370.3,108.9L379.0,113.8L386.2,113.7L388.8,116.2L395.7,111.9L405.2,109.2L414.0,108.9L420.9,106.1L425.1,101.7L429.3,99.0L428.3,96.3L426.4,93.1L429.5,87.8L432.8,88.5L438.9,90.2L444.8,85.8L453.8,82.5L458.1,76.9L462.2,74.4L470.8,73.3L475.5,74.3L476.1,71.2L470.8,65.1L466.0,62.3L461.5,65.6L455.7,64.2L452.4,65.3L450.8,61.7L455.0,52.8L457.9,45.9L464.9,49.4L473.3,43.6L473.2,39.5L478.5,29.6L481.8,26.5L481.7,21.2L478.5,18.9L483.4,14.0L490.7,12.2L498.5,12L507.4,14.9L512.5,18.5L516.2,28.2L518.4,32.3L520.5,38.1L522.6,47.1L532.9,50.0L539.9,56.4L542.3,64.7L551.2,64.8L556.3,61.3L566.1,58.7L563.0,66.6L560.7,69.8L558.7,79.2L554.7,87.4L547.6,85.9L542.5,88.9L544.1,96.0L543.2,105.6L540.2,105.8L540.2,109.9L536.4,105.1L534.1,109.6L525.0,113.1L525.9,117.2L520.8,116.9L518.0,114.5L513.9,120.1L507.4,124.2L502.6,129.2L494.4,131.4L490.0,135.0L483.7,137.1L486.8,133.6L485.6,130.6L490.3,125.4L487.1,121.3L482.0,124.1L475.3,129.4L471.7,134.4L465.9,134.7L462.9,138.3L466.0,143.4L470.8,144.6L471.0,147.9L475.7,150.1L482.3,144.8L487.6,147.7L491.4,147.9L492.3,151.8L484.0,153.8L481.2,157.8L475.5,161.4L472.5,166.5L478.8,170.4L481.1,177.4L484.7,183.9L488.7,189.2L488.6,194.4L484.9,196.2L486.3,199.9L489.8,202.0L488.9,207.5L487.4,212.8L484.1,213.4L479.8,220.6L475.0,229.3L469.5,237.1L461.4,243.0L453.2,248.4L446.6,249.2L443.0,252.0L440.9,249.9L437.6,253.1L429.4,256.3L423.1,257.2L421.1,263.9L417.8,264.3L416.3,259.7L417.7,257.3L409.8,255.2L407.0,256.3L401.0,254.6L398.2,252.0L399.2,248.3L393.8,247.2L390.9,244.8L385.9,248.2L380.1,248.9L375.5,248.9L372.3,250.5L369.2,251.4L370.1,258.7L367.0,258.5L366.5,257.0L366.3,254.4L361.9,256.2L359.4,255.0L355.0,252.7L356.7,247.4L353.0,246.1L351.6,240.2L345.4,241.3L346.1,233.6L351.6,228.1L351.9,222.7L351.7,217.6L349.1,216.0L347.2,212.1L343.7,212.6L337.4,211.6L339.4,208.8L336.6,204.6L332.4,207.4L327.4,205.8L320.6,210.0L315.3,215.0L310.5,215.9L307.9,214.1L304.8,213.9L300.6,212.4L297.4,214.1L293.5,219.0L293.0,213.8L289.4,215.2L282.5,214.5L275.9,213.0L271.1,210.0L266.5,208.7L264.5,205.5L261.2,204.5L255.2,200.1L250.5,198.0L248.1,199.6L239.9,194.8L234.1,190.4L232.4,182.8L236.7,183.7L236.8,180.1L234.5,176.5L235.1,170.7L228.8,162.3L219.0,159.4L217.3,153.7L213.0,150.3L211.9,148.2L211.0,143.9L211.2,141.0L207.6,139.3L205.7,140.0L204.2,133.0L205.9,131.3L205.1,129.5L210.7,125.8L214.8,124.3L221.0,125.4L223.3,120.4L230.8,119.4L232.9,116.3L242.2,112.0Z" data-country="China"/><path d="M487.9,238.1L484.4,248.4L481.9,253.6L478.8,248.2L478.1,243.5L481.6,237.1L486.3,232.2L489.0,234.1Z" data-country="Taiwan"/><path d="M482.4,310.9L479.4,306.3L484.4,306.5L486.5,308.7L484.9,314.0ZM492.7,327.3L494.2,325.6L494.8,321.9L498.1,321.6L497.2,325.6L501.5,319.8L501.0,325.5L498.8,327.5L497.0,331.3L495.1,333.1L491.5,328.9ZM515.1,336.7L515.7,340.6L516.0,344.0L514.0,349.4L511.9,343.4L509.1,346.4L511.0,350.8L509.3,353.5L502.4,350.1L500.7,345.8L502.5,343.0L498.8,340.1L496.9,342.6L494.1,342.4L489.8,345.7L488.8,344.0L491.1,338.9L494.8,337.3L498.0,335.0L500.1,337.7L504.6,336.1L505.6,333.4L509.7,333.3L509.4,328.7L514.2,331.5L514.7,334.5ZM468.6,331.3L460.8,337.0L463.7,332.8L467.9,329.1L471.5,325.0L474.6,319.0L475.6,323.9L471.7,327.2ZM491.3,277.1L490.3,279.7L492.3,284.1L490.7,289.3L487.3,291.3L486.4,296.2L487.7,301.1L490.8,301.8L493.4,301.0L500.8,304.4L500.2,307.7L502.1,309.2L501.5,311.9L496.9,309.0L494.7,305.8L493.2,308.0L489.5,304.4L484.1,305.3L481.2,304L481.5,301.4L483.3,299.9L481.6,298.5L480.8,300.7L477.9,297.2L477.0,294.5L476.8,288.6L479.2,290.7L479.8,281.0L481.7,275.4L485.3,275.4L488.9,277.2L490.7,275.6ZM489.5,318.7L488.6,315.8L492.1,317.7L495.9,317.7L495.8,320.2L493.0,322.8L489.3,324.6L489.1,321.8ZM509.9,314.2L511.6,320.9L507.0,319.3L507.1,321.4L508.6,325.1L505.8,326.4L505.5,322.2L503.8,321.9L502.9,318.2L506.3,318.7L506.2,316.4L502.6,311.8L508.3,312.0Z" data-country="Philippines"/><path d="M360.0,348.3L361.0,347.2L365.8,349.8L366.3,352.9L370.2,352.2L372.1,349.7L373.5,350.3L377.0,353.9L379.4,357.8L379.8,361.8L379.1,364.5L379.7,366.5L380.1,370.0L382.2,371.7L384.5,376.9L384.4,378.9L380.3,379.3L374.7,374.9L367.7,370.2L367.0,367.2L363.6,363.2L362.8,358.4L360.7,355.1L361.3,350.8ZM465.0,362.1L459.8,361.1L453.1,361.1L451.0,367.8L448.8,369.9L445.7,378.1L440.9,379.3L435.3,377.7L432.5,378.2L429.1,381.2L425.3,380.7L421.5,381.9L417.5,378.6L416.5,374.7L420.8,376.7L425.4,375.6L426.5,370.6L429.1,369.5L436.1,368.2L440.4,363.5L443.3,359.8L446.0,362.8L447.2,360.8L450.0,361.0L450.4,357.2L450.6,354.3L455.2,350.2L458.1,345.6L460.5,345.5L463.6,348.5L463.8,351.1L467.7,352.8L472.6,354.6L472.2,356.9L468.3,357.2L469.3,360.1Z" data-country="Malaysia"/><path d="M450.6,354.3L450.4,357.2L450.0,361.0L447.2,360.8L446.0,362.8L443.3,359.8L445.6,357.6Z" data-country="Brunei"/><path d="M606.5,134.9L601.1,142.5L601.2,150.2L599.0,156.1L600.0,159.8L596.9,164.9L589.4,168.2L579.0,168.7L570.6,176.8L566.7,174.1L566.4,168.8L556.2,170.3L549.2,173.7L542.3,173.8L548.3,179.0L544.3,190.9L540.5,193.8L537.6,191.1L539.1,184.9L535.4,182.8L533.0,178.0L538.5,175.8L541.6,171.4L547.6,167.6L551.9,162.7L563.6,160.6L569.9,162.0L576.1,149.0L580.0,152.5L588.7,145.1L592.1,142.2L595.8,133.0L594.8,124.3L597.2,119.4L603.5,117.9L606.7,128.7ZM622.6,97.2L626.8,93.7L628.1,102.9L619.4,105.1L614.2,113.1L605.0,107.6L601.7,116.3L595.2,116.4L594.4,108.5L597.3,102.3L603.6,101.9L605.3,90.5L607.1,84.0L614.0,92.7L618.5,95.4ZM550.4,176.8L553.7,172.6L557.1,173.4L559.5,170.4L563.8,171.9L564.6,174.4L561.3,178.7L558.8,176.4L555.8,178.0L554.2,182.2L550.4,180.2Z" data-country="Japan"/></g>
-              <g stroke="rgba(255,79,0,0.45)" stroke-width="1.2" stroke-dasharray="4 6" fill="none">
-                <path d="M225 259 L456 169 L519 147 L594 161"/>
-                <path d="M456 169 L487 234 L382 379"/>
-                <path d="M519 147 L487 234"/>
-              </g>
             </svg>
-            <button type="button" class="map-node" style="left:74.2%;top:35.0%;" data-map-region="japan"><span class="map-dot"></span><span class="map-tag">JAPAN <em id="cntJapan">LIVE</em></span></button>
-            <button type="button" class="map-node c" style="left:64.8%;top:32.0%;" data-map-region="korea"><span class="map-dot"></span><span class="map-tag">KOREA <em id="cntKorea">LIVE</em></span></button>
-            <button type="button" class="map-node" style="left:57.0%;top:36.8%;" data-map-region="china"><span class="map-dot"></span><span class="map-tag">GREATER CHINA <em id="cntChina">LIVE</em></span></button>
-            <button type="button" class="map-node c" style="left:47.8%;top:82.3%;" data-map-region="sea"><span class="map-dot"></span><span class="map-tag">SEA <em id="cntSea">LIVE</em></span></button>
-            <button type="button" class="map-node" style="left:28.1%;top:56.3%;" data-map-region="india"><span class="map-dot"></span><span class="map-tag">INDIA <em id="cntIndia">LIVE</em></span></button>
-            <button type="button" class="map-node c" style="left:60.8%;top:50.9%;" data-map-region="esports"><span class="map-dot"></span><span class="map-tag">ESPORTS <em id="cntEsports">LIVE</em></span></button>
+            <button type="button" class="map-node" style="left:78%;top:40%;" data-map-region="japan">Japan <em id="cntJapan"></em></button>
+            <button type="button" class="map-node" style="left:66%;top:20%;" data-map-region="korea">Korea <em id="cntKorea"></em></button>
+            <button type="button" class="map-node" style="left:46%;top:30%;" data-map-region="china">Greater China <em id="cntChina"></em></button>
+            <button type="button" class="map-node" style="left:50%;top:83%;" data-map-region="sea">Southeast Asia <em id="cntSea"></em></button>
+            <button type="button" class="map-node" style="left:27%;top:57%;" data-map-region="india">India <em id="cntIndia"></em></button>
+            <button type="button" class="map-node" style="left:64%;top:60%;" data-map-region="esports">Esports <em id="cntEsports"></em></button>
           </div>
+          <div class="map-pick" id="mapPick"></div>
         </div>
 
         <div class="hot-quests-col">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span class="or-hq-title" id="gpHotLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/></svg>HOT QUESTS</span>
-            <input type="search" id="gpSearch" aria-label="Filter radar targets" placeholder="Scan quests…" style="height:28px;min-height:28px;width:150px;padding:0 8px;font-family:var(--mono);font-size:11px;background:#08080D;border:1px solid var(--line-2);color:var(--bone);" />
-          </div>
+          <div class="list-head"><h2 class="card-title" id="gpHotLabel">Also open</h2><span id="gpFeedStatus">Live feed</span></div>
           <div class="gp-radar-grid" id="gpRadarGrid">
-            <div class="empty">Scanning live PredictAsiaX markets…</div>
+            <div class="empty">Loading live markets…</div>
           </div>
         </div>
       </section>
@@ -1720,72 +938,61 @@ export function renderAgentDashboardHtml(): string {
         <section class="tpanel" id="termMainPanel" aria-labelledby="termTitle">
           <div class="term-main-head">
             <div style="flex:1 1 280px;min-width:0;">
+              <ol class="steps gp-only" id="callSteps" aria-label="Steps of a call"><li data-step="scout">Scout</li><li data-step="check">Check</li><li data-step="call">Call</li><li data-step="seal">Seal</li></ol>
               <div class="or-kicker" id="orKicker"></div>
               <div class="trow-meta" id="termSub">—</div>
               <div class="term-title" id="termTitle">Pick a market</div>
             </div>
             <div class="term-stat"><div class="label t-dim">Price</div><div class="v term-price" id="termPrice">—</div></div>
             <div class="term-stat"><div class="label t-dim">24h</div><div class="v" id="termChg">—</div></div>
-            <div class="term-stat"><div class="label t-dim">Volume 24h</div><div class="v" id="termVol">—</div></div>
+            <div class="term-stat"><div class="label t-dim">Volume, 24h</div><div class="v" id="termVol">—</div></div>
             <div class="term-stat"><div class="label t-dim">Liquidity</div><div class="v" id="termLiq">—</div></div>
           </div>
           <div class="tug-bar lg" id="gpTugBar" style="display:none;"><div class="tug-yes-fill" id="gpTugYesFill" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-spark" id="gpTugSpark" style="left:50%"></div><div class="tug-labels"><span class="tug-yes-lbl" id="gpTugYes">YES 50¢</span><span class="tug-no-lbl" id="gpTugNo">NO 50¢</span></div></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px 0;position:relative;z-index:1;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" class="btn secondary sm gp-only" id="gpBackRadarBtn">← Hub</button>
-              <div class="seg" role="group" aria-label="Range" id="termRange">
-                <button type="button" class="subtab" data-range="1D">1D</button>
-                <button type="button" class="subtab active" data-range="1W">1W</button>
-                <button type="button" class="subtab" data-range="1M">1M</button>
-              </div>
+          <div class="call-tools">
+            <button type="button" class="btn accent lg gp-only" id="gpScanTerenoBtn">Ask the oracle</button>
+            <div class="buff-row gp-only" id="arenaBuffs"></div>
+            <button type="button" class="btn sm gp-only" id="gpToggleObBtn">Rules and order book</button>
+            <div class="seg" role="group" aria-label="Range" id="termRange">
+              <button type="button" class="subtab" data-range="1D">1 day</button>
+              <button type="button" class="subtab active" data-range="1W">1 week</button>
+              <button type="button" class="subtab" data-range="1M">1 month</button>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn secondary sm gp-only" id="gpScanTerenoBtn">⚡ Scan Tereno</button>
-              <button type="button" class="btn secondary sm gp-only" id="gpToggleObBtn">Rules &amp; Book</button>
-              <a id="termLink" class="docs-link" href="#" target="_blank" rel="noreferrer" style="font-size:12px;">Open on PAX ↗</a>
-            </div>
+            <a id="termLink" class="docs-link" href="#" target="_blank" rel="noreferrer">Open on PredictAsiaX</a>
           </div>
           <div class="chart-wrap">
             <canvas id="termChart" aria-label="Price chart" role="img"></canvas>
             <div class="chart-tip" id="chartTip"></div>
             <div class="chart-empty" id="chartEmpty">Pick a market to load its chart.</div>
             <div class="or-chart-meta" id="orChartMeta"></div>
-            <div class="chart-mark" aria-hidden="true"><svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg></div>
-          </div>
-          <div class="gp-stage-bar gp-only">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="mono" style="font-size:10.5px;color:var(--cyan);">TERENO ORACLE</span>
-              <div class="buff-row" id="arenaBuffs" style="margin:0;"></div>
-            </div>
-            <button type="button" class="btn secondary sm" id="gpGoLiveBtn">Live / Loot View →</button>
           </div>
           <div class="term-check">
             <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
               <span class="checked-by">Checked by <svg class="tmark" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="1" height="12" fill="currentColor"/><rect x="3" y="0" width="1" height="12" fill="currentColor"/><rect x="6" y="0" width="4" height="12" fill="#FF4F00"/><rect x="11" y="0" width="1" height="12" fill="currentColor"/></svg> tereno</span>
-              <span id="termCheck" style="font-size:14px;">Not checked yet. NAMI reuses a shared result if another agent already verified it.</span>
+              <span id="termCheck">Not checked yet. NAMI reuses a shared result if another agent already verified it.</span>
             </div>
             <button type="button" class="btn secondary sm" id="termWatchBtn" title="Toggle watchlist">☆ Watch</button>
             <button type="button" class="btn secondary sm" id="termCheckBtn">Check with tereno</button>
           </div>
           <div id="paxDetailPanel" style="display:none;">
             <div class="pax-ob-grid">
-              <div><div class="label t-dim" style="margin-bottom:4px;">Order Book · Bids (YES)</div><div id="paxBids">—</div></div>
-              <div><div class="label t-dim" style="margin-bottom:4px;">Order Book · Asks (YES)</div><div id="paxAsks">—</div></div>
+              <div><div class="label t-dim" style="margin-bottom:4px;">Buyers of yes</div><div id="paxBids">—</div></div>
+              <div><div class="label t-dim" style="margin-bottom:4px;">Sellers of yes</div><div id="paxAsks">—</div></div>
             </div>
-            <div style="padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);">
+            <div style="padding:10px 16px;border-top:1px solid var(--line);color:var(--muted);">
               <div><strong>Resolution rules:</strong> <span id="paxResText">—</span></div>
               <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="pax-attr">Market data via PredictAsiaX · Intelligence powered by Tereno</span>
-                <button type="button" class="btn secondary sm" id="paxSimQuoteBtn">Preview Tereno PAX Quote ($1 sim)</button>
+                <button type="button" class="btn secondary sm" id="paxSimQuoteBtn">Preview a $1 test quote</button>
               </div>
-              <pre id="paxSimOut" style="display:none;margin-top:8px;padding:8px;border-radius:0;background:#08080D;border:1px solid rgba(0,240,255,0.28);color:#E7E4DC;font-size:11px;overflow:auto;max-height:180px;"></pre>
+              <pre id="paxSimOut" style="display:none;margin-top:8px;padding:8px;border-radius:0;background:#08080D;border:1px solid rgba(0,240,255,0.28);color:#E7E4DC;overflow:auto;max-height:180px;"></pre>
             </div>
           </div>
         </section>
 
         <aside class="tpanel term-ticket" id="termTicketPanel" aria-label="Order ticket">
-          <div class="or-commit-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-1 10-10-4-4L5 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="2"/></svg>COMMIT YOUR MOVE</div>
-          <div class="tpanel-head"><span class="eyebrow" style="color:var(--action);">Commit Your Move</span><span class="pill ok" style="padding:4px 10px;">Practice · 18+</span></div>
+          <h2 class="or-commit-head">Make the call</h2>
+          <div class="tpanel-head"><h2 class="card-title">Make the call</h2><span class="pill ok">Practice</span></div>
           <div class="ticket">
             <div class="side-seg" role="group" aria-label="Side" id="sideSeg"></div>
             <label class="label" for="orderSize">Stake (USD)</label>
@@ -1796,17 +1003,17 @@ export function renderAgentDashboardHtml(): string {
             <div id="orderCalc"></div>
             <div class="buff-row" id="ticketBuffs"></div>
             <div class="checklist" id="ticketChecks"></div>
-            <button type="button" class="hold-seal-btn gp-only" id="holdSealBtn"><div class="hold-seal-fill" id="holdSealFill"></div><span id="holdSealLabel">HOLD TO SEAL · $1 YES</span></button>
+            <button type="button" class="hold-seal-btn gp-only" id="holdSealBtn"><div class="hold-seal-fill" id="holdSealFill"></div><span id="holdSealLabel">Hold to seal $1 on yes</span></button>
             <button type="button" class="btn accent lg glow pro-only" id="orderBtn">Place practice order</button>
             <div class="order-tl gp-only" id="gpOrderTimeline">
-              <div class="order-tl-step" data-tl="sealed">SEALED</div>
-              <div class="order-tl-step" data-tl="sent">SENT</div>
-              <div class="order-tl-step" data-tl="open">OPEN</div>
-              <div class="order-tl-step" data-tl="partial">PARTIAL</div>
-              <div class="order-tl-step" data-tl="filled">FILLED</div>
-              <div class="order-tl-step" data-tl="resolved">RESOLVED</div>
+              <div class="order-tl-step" data-tl="sealed">Sealed</div>
+              <div class="order-tl-step" data-tl="sent">Sent</div>
+              <div class="order-tl-step" data-tl="open">Open</div>
+              <div class="order-tl-step" data-tl="partial">Partial</div>
+              <div class="order-tl-step" data-tl="filled">Filled</div>
+              <div class="order-tl-step" data-tl="resolved">Resolved</div>
             </div>
-            <div class="card-sub" style="line-height:1.45;">Practice / sandbox only — not financial advice. Holding seals your explicit intent; NAMI still confirms in her window.</div>
+            <div class="card-sub" style="line-height:1.45;">Practice only. Holding seals your intent, then NAMI asks you once more.</div>
           </div>
           <div class="acct">
             <div><div class="label t-dim">Cash</div><div class="v" id="acctCash">—</div></div>
@@ -1819,98 +1026,96 @@ export function renderAgentDashboardHtml(): string {
         <section class="tpanel" id="gpReceiptPanel" style="padding:16px;flex-direction:column;gap:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div>
-              <div class="eyebrow">STAGE 04 // EXECUTION TIMELINE &amp; RECEIPT</div>
               <div style="font-size:17px;font-weight:800;margin-top:2px;" id="gpExecTargetTitle">—</div>
             </div>
-            <span class="pill info">SIMULATED / PRACTICE</span>
+            <span class="pill info">Practice</span>
           </div>
           <div>
-            <div class="mono" style="font-size:10px;color:var(--cyan);letter-spacing:0.1em;margin-bottom:4px;">HONEST ORDER STATE TIMELINE (PAX / PRACTICE)</div>
             <div class="order-tl" id="gpExecTimeline">
-              <div class="order-tl-step" data-tl="sealed">SEALED</div>
-              <div class="order-tl-step" data-tl="sent">SENT</div>
-              <div class="order-tl-step" data-tl="open">OPEN</div>
-              <div class="order-tl-step" data-tl="partial">PARTIAL</div>
-              <div class="order-tl-step" data-tl="filled">FILLED</div>
-              <div class="order-tl-step" data-tl="resolved">RESOLVED</div>
+              <div class="order-tl-step" data-tl="sealed">Sealed</div>
+              <div class="order-tl-step" data-tl="sent">Sent</div>
+              <div class="order-tl-step" data-tl="open">Open</div>
+              <div class="order-tl-step" data-tl="partial">Partial</div>
+              <div class="order-tl-step" data-tl="filled">Filled</div>
+              <div class="order-tl-step" data-tl="resolved">Resolved</div>
             </div>
           </div>
           <div class="card" style="padding:12px;border-left:3px solid var(--cyan);background:rgba(0,240,255,0.05);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-              <span class="mono" style="font-size:11px;color:var(--cyan);">YOUR LIMITS</span>
-              <span class="mono" style="font-size:11px;" id="gpExecGoalBadge">$10 · STOP 5%</span>
+              <span class="mono" style="color:var(--cyan);">Your limits</span>
+              <span class="mono" id="gpExecGoalBadge">$10, stop at 5%</span>
             </div>
-            <div class="mono" style="font-size:12px;color:var(--muted);" id="gpExecGoalAdvice">Max $1.00 per setup · daily stop −$0.50 · returns are never guaranteed.</div>
+            <div class="mono" style="color:var(--muted);" id="gpExecGoalAdvice">Max $1.00 per setup · daily stop −$0.50 · returns are never guaranteed.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn accent sm" id="gpRunPaxQuoteBtn">⚡ Preview $1 PAX Sandbox Quote</button>
-            <button type="button" class="btn secondary sm" id="gpShareClipBtn">⤴ Share X / Kick Card</button>
-            <button type="button" class="btn secondary sm" id="gpConnectPaxBtn">Connect PAX</button>
-            <button type="button" class="btn secondary sm" id="gpBackIntelBtn">← Intel</button>
-            <button type="button" class="btn secondary sm" id="gpNextMissionBtn">New Target ▸</button>
+            <button type="button" class="btn accent sm" id="gpRunPaxQuoteBtn">Preview a $1 test quote</button>
+            <button type="button" class="btn secondary sm" id="gpShareClipBtn">Share card</button>
+            <button type="button" class="btn secondary sm" id="gpConnectPaxBtn">Connect PredictAsiaX</button>
+            <button type="button" class="btn secondary sm" id="gpBackIntelBtn">Back</button>
+            <button type="button" class="btn secondary sm" id="gpNextMissionBtn">New market</button>
           </div>
-          <pre id="gpQuoteReceiptBox" style="margin:0;padding:12px;background:#07070B;border:1px solid rgba(0,240,255,0.3);color:#E7E4DC;font-family:var(--mono);font-size:11px;overflow:auto;max-height:210px;white-space:pre-wrap;">Hold "HOLD TO SEAL" on the left to seal your intent, or click "Preview $1 PAX Sandbox Quote" for a deterministic Tereno dry-run quote.</pre>
+          <pre id="gpQuoteReceiptBox" style="margin:0;padding:12px;background:#07070B;border:1px solid rgba(0,240,255,0.3);color:#E7E4DC;font-family:var(--mono);overflow:auto;max-height:210px;white-space:pre-wrap;">Hold the seal button to seal your intent, or click "Preview $1 PAX Sandbox Quote" for a deterministic Tereno dry-run quote.</pre>
         </section>
       </div>
 
       <!-- SCREEN 3: LIVE / LOOT STREAMER OVERLAY (1:1 with p3-live-loot.png & Mockup 03) -->
       <section class="gp-live-stage gp-only" id="gpLiveStage" aria-label="Live Stream Loot and Timeline">
-        <div class="or-live-head"><div class="or-live-kicker" id="orLiveKicker">QUEST LIVE // PRACTICE</div><div class="or-live-clock" id="orLiveClock">--:--:--</div></div>
-        <img class="or-live-nami" src="/assets/nami-bust.webp" alt="" aria-hidden="true" />
+        <div class="or-live-head"><div class="or-live-kicker" id="orLiveKicker">Practice</div><div class="or-live-clock" id="orLiveClock"></div></div>
         <aside class="vt-panel">
-          <div class="eyebrow" style="font-size:10.5px;">ORDER TIMELINE</div>
+          <h2 class="card-title">Your order</h2>
           <div id="gpLiveTimeline" style="display:contents;">
-            <div class="vt-step" data-vt="sealed"><b>1</b>SEALED</div>
-            <div class="vt-step" data-vt="sent"><b>2</b>SENT · AWAITING YOUR OK</div>
-            <div class="vt-step" data-vt="open"><b>3</b>OPEN</div>
-            <div class="vt-step" data-vt="partial"><b>4</b>PARTIAL FILL</div>
-            <div class="vt-step" data-vt="filled"><b>5</b>FILLED</div>
-            <div class="vt-step" data-vt="resolved"><b>★</b>RESOLVED</div>
+            <div class="vt-step" data-vt="sealed"><b>1</b>Sealed</div>
+            <div class="vt-step" data-vt="sent"><b>2</b>Sent, waiting for your ok</div>
+            <div class="vt-step" data-vt="open"><b>3</b>Open</div>
+            <div class="vt-step" data-vt="partial"><b>4</b>Partly filled</div>
+            <div class="vt-step" data-vt="filled"><b>5</b>Filled</div>
+            <div class="vt-step" data-vt="resolved"><b>★</b>Resolved</div>
           </div>
-          <div class="eyebrow" style="font-size:10px;margin-top:6px;">RECEIPT</div>
-          <div class="mono t-dim" style="font-size:10.5px;line-height:1.55;" id="gpLiveReceiptMeta">No sealed order yet · env: PRACTICE</div>
+          <div class="label">Receipt</div>
+          <div class="mono t-dim" style="line-height:1.55;" id="gpLiveReceiptMeta">No sealed order yet.</div>
         </aside>
 
         <div class="loot-panel">
           <div class="loot-rays" aria-hidden="true"></div>
-          <div class="eyebrow" style="position:relative;color:var(--action);" id="gpLootEyebrow">NO ORDER YET</div>
+          <div class="eyebrow" style="position:relative;color:var(--action);" id="gpLootEyebrow">No order yet</div>
           <div class="loot-big" id="gpLootHeadline">Ready</div>
-          <div style="position:relative;font-size:15px;font-weight:700;max-width:480px;line-height:1.35;" id="gpLootTitle">Pick a YES/NO quest on the Hub</div>
+          <div style="position:relative;font-size:15px;font-weight:700;max-width:480px;line-height:1.35;" id="gpLootTitle">Pick a yes or no market on the map</div>
           <div class="loot-badge" id="gpLootSide">—</div>
           <div class="loot-pnl" id="gpLootPnl"></div>
-          <div class="mono" style="position:relative;font-size:13px;color:var(--money);" id="gpLootXp"></div>
+          <div class="mono" style="position:relative;color:var(--money);" id="gpLootXp"></div>
           <div class="loot-rcpt" id="gpLootRcpt" style="display:none;"></div>
           <div style="position:relative;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-            <button type="button" class="btn accent sm" id="gpLiveQuoteBtn">⚡ $1 PAX Sandbox Quote</button>
-            <button type="button" class="btn secondary sm" id="gpLiveShareBtn">⤴ Share X / Kick</button>
-            <button type="button" class="btn secondary sm" id="gpLiveNextBtn">▶ Next Quest</button>
+            <button type="button" class="btn accent sm" id="gpLiveQuoteBtn">$1 test quote</button>
+            <button type="button" class="btn secondary sm" id="gpLiveShareBtn">Share</button>
+            <button type="button" class="btn secondary sm" id="gpLiveNextBtn">Next market</button>
           </div>
         </div>
 
         <aside class="crowd-panel">
-          <span class="live-pill" id="gpKickPill"><i></i>KICK · OFF</span>
-          <div class="eyebrow" style="font-size:10.5px;">CROWD vs NAMI</div>
-          <div class="tug-bar" id="gpCrowdTug" style="height:24px;opacity:0.45;"><div class="tug-yes-fill" id="gpCrowdYes" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-labels"><span class="tug-yes-lbl" id="gpCrowdYesLbl">CHAT YES —</span><span class="tug-no-lbl" id="gpCrowdNoLbl">— NO</span></div></div>
+          <span class="live-pill" id="gpKickPill"><i></i>Kick is off</span>
+          <h2 class="card-title">Crowd vs NAMI</h2>
+          <div class="tug-bar" id="gpCrowdTug" style="height:24px;opacity:0.45;"><div class="tug-yes-fill" id="gpCrowdYes" style="width:50%"></div><div class="tug-no-fill"></div><div class="tug-labels"><span class="tug-yes-lbl" id="gpCrowdYesLbl">Chat yes</span><span class="tug-no-lbl" id="gpCrowdNoLbl">— NO</span></div></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <span class="buff-chip info" id="gpLiveNamiPick">NAMI: —</span>
-            <span class="buff-chip warn" id="gpLiveOracleChip">○ UNSCANNED</span>
+            <span class="buff-chip warn" id="gpLiveOracleChip">Unchecked</span>
           </div>
           <div class="crowd-chat" id="gpCrowdChat">
             <p style="color:var(--muted);">Kick chat is not connected yet. Connect your channel below: chat votes with !yes or !no and the tally shows up here next to NAMI’s pick.</p>
           </div>
+          <button type="button" class="stream-row" id="streamerModeBtn"><span>Hide balances while streaming</span><i class="sw" aria-hidden="true"></i></button>
           <form id="kickForm" style="display:flex;gap:6px;" autocomplete="off">
             <input id="kickChannel" placeholder="kick.com/yourchannel" maxlength="60" style="flex:1;min-width:0;" aria-label="Kick channel">
             <button type="submit" class="btn secondary sm" id="kickConnectBtn">Connect</button>
           </form>
-          <div class="eyebrow" style="font-size:10px;margin-top:4px;">OVERLAY SCENE · SHIFT+1–4</div>
+          <div class="label">Overlay scene, Shift+1 to 4</div>
           <div class="live-scenes" id="liveScenes" role="group" aria-label="Overlay scene">
-            <button type="button" class="btn secondary sm" data-scene="starting">1 Starting</button>
-            <button type="button" class="btn secondary sm" data-scene="battle">2 Battle</button>
-            <button type="button" class="btn secondary sm" data-scene="loot">3 Loot</button>
-            <button type="button" class="btn secondary sm" data-scene="brb">4 BRB</button>
+            <button type="button" class="btn secondary sm" data-scene="starting">Starting</button>
+            <button type="button" class="btn secondary sm" data-scene="battle">Call</button>
+            <button type="button" class="btn secondary sm" data-scene="loot">Loot</button>
+            <button type="button" class="btn secondary sm" data-scene="brb">Break</button>
           </div>
           <div class="live-url"><code id="overlayUrl">—</code><button type="button" class="btn secondary sm" id="overlayCopyBtn">Copy</button><button type="button" class="btn secondary sm" id="overlayRotateBtn" title="New URL; the old one stops working">New URL</button></div>
-          <div class="card-sub" style="margin-top:auto;font-size:11px;line-height:1.45;">OBS: add the overlay URL as a Browser source (1920×1080). Add <code>?scene=battle</code> to pin a scene per OBS scene. Chat votes are a scoreboard only, they never place orders. The overlay shows no balance or wallet.</div>
+          <div class="card-sub" style="margin-top:auto;line-height:1.45;">OBS: add the overlay URL as a Browser source (1920×1080). Add <code>?scene=battle</code> to pin a scene per OBS scene. Chat votes are a scoreboard only, they never place orders. The overlay shows no balance or wallet.</div>
         </aside>
       </section>
 
@@ -2022,16 +1227,15 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-replay" aria-labelledby="replayTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow" style="color:var(--action);">Replay // PredictAsiaX · resolved markets</div>
           <h1 class="view-title" id="replayTitle">Call it blind</h1>
           <p class="view-sub">A market that already resolved, shown as it stood while open. Pick a side and how sure you are; the outcome is revealed after the seal. Replays earn XP and calibration, never practice cash.</p>
         </div>
-        <span class="pill info" id="replayLeft">REPLAY</span>
+        <span class="pill info" id="replayLeft"></span>
       </div>
       <div class="replay-grid">
         <section class="card" id="replayCard" aria-live="polite"></section>
         <aside class="card">
-          <div class="eyebrow">Calibration</div>
+          <h2 class="card-title">Calibration</h2>
           <p class="stat-sub" id="replayCalib">Calibration appears after 10 resolved calls.</p>
           <div class="stat-sub" style="display:flex;flex-direction:column;gap:6px;">
             <div>Your confidence is the forecast: 60% sure on YES means a 60% chance of YES.</div>
@@ -2045,17 +1249,16 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-party" aria-labelledby="partyTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow">Party // Practice positions</div>
-          <h1 class="view-title" id="partyTitle">Your party</h1>
-          <p class="view-sub">Every filled seal joins the party. The bar is the price of your side now against your entry. Loot comes only when the market resolves; closing early is a withdrawal.</p>
+          <h1 class="view-title" id="partyTitle">Open calls</h1>
+          <p class="view-sub">Each bar is the price of your side now against the price you paid. Loot comes only when the market resolves.</p>
         </div>
-        <span class="pill" id="partyCount">0 IN PARTY</span>
+        <span class="pill" id="partyCount">0 open</span>
       </div>
       <div class="card-sub" id="partyTilt" style="color:var(--money);"></div>
       <div class="party-grid" id="partyGrid"></div>
       <div class="row" style="margin-top:16px;">
         <section class="card grow-1"><div class="card-head"><h2 class="card-title">Loot</h2></div><div id="partyLoot"></div></section>
-        <section class="card grow-1"><div class="card-head"><h2 class="card-title">Withdrawals</h2></div><div id="partyOuts"></div></section>
+        <section class="card grow-1"><div class="card-head"><h2 class="card-title">Closed early</h2></div><div id="partyOuts"></div></section>
       </div>
     </section>
 
@@ -2066,7 +1269,6 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-economy" aria-labelledby="walletsTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow" style="color:var(--gain);">Wallet &amp; limits</div>
           <h1 class="view-title" id="walletsTitle">Where every cent went</h1>
           <p class="view-sub">A local ledger of every check, credit and LLM call. Paid checks carry a receipt you can verify on Base.</p>
         </div>
@@ -2112,15 +1314,14 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-profile" aria-labelledby="profileTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow">Profile</div>
-          <h1 class="view-title" id="profileTitle">Level and record</h1>
+          <h1 class="view-title" id="profileTitle">Her record</h1>
           <p class="view-sub">XP counts real work only. It never goes down and it cannot be bought.</p>
         </div>
       </div>
 
       <section class="card" aria-label="Level">
         <div class="prof-hero">
-          <div class="prof-level" id="profLevelRing"><div><div class="num" id="profLevel">1</div><div class="lbl">LEVEL</div></div></div>
+          <div class="prof-level" id="profLevelRing"><div><div class="num" id="profLevel">1</div><div class="lbl">level</div></div></div>
           <div>
             <div class="eyebrow" id="profMainClass">Sentinel</div>
             <div style="font-size:22px;font-weight:600;margin:4px 0 12px;" id="profHeadline">Getting started</div>
@@ -2151,7 +1352,7 @@ export function renderAgentDashboardHtml(): string {
       <section class="card" aria-labelledby="trustTitle">
         <div class="card-head"><h2 class="card-title" id="trustTitle">Trust</h2><span class="pill" id="trustPill">Onchain · ERC-8004</span></div>
         <div class="trust-card">
-          <div class="trust-dial" id="trustDial" role="img" aria-label="Trust score"><div><div class="num" id="trustScore">–</div><div class="lbl">OF 1000</div></div></div>
+          <div class="trust-dial" id="trustDial" role="img" aria-label="Trust score"><div><div class="num" id="trustScore">–</div><div class="lbl">of 1000</div></div></div>
           <div>
             <div class="stat-value" style="font-size:20px;" id="trustTier">Not rated yet</div>
             <div class="trust-meta" id="trustMeta"></div>
@@ -2170,11 +1371,10 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-wardrobe" aria-labelledby="wardrobeTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow">Wardrobe</div>
-          <h1 class="view-title" id="wardrobeTitle">Looks she earned</h1>
-          <p class="view-sub">Every look here is free and unlocked by her work. Looks never change verdicts, limits or approvals. Try one on and watch her window.</p>
+          <h1 class="view-title" id="wardrobeTitle">Dress for the job</h1>
+          <p class="view-sub">Looks come from her work and never change a check, a limit or your odds. Outfits, dyes and NAMI Zero looks are in the game.</p>
         </div>
-        <span class="pill" id="wardrobeCount">0 / 0 unlocked</span>
+        <span class="action-row"><a class="btn accent" href="/play">Outfits in the game</a></span><span class="pill" id="wardrobeCount">0 / 0 unlocked</span>
       </div>
       <div class="wd-grid" id="wardrobeGrid"></div>
       <section class="card" aria-labelledby="shopTitle">
@@ -2198,7 +1398,6 @@ export function renderAgentDashboardHtml(): string {
     <section class="view" id="view-settings" aria-labelledby="settingsTitle">
       <div class="view-head">
         <div>
-          <div class="eyebrow">Settings</div>
           <h1 class="view-title" id="settingsTitle">Brain, keys and safety</h1>
           <p class="view-sub">Keys stay on this computer in <code>~/.nami/.env</code> (0600). They are never shown again, never logged and never sent to the AI.</p>
         </div>
@@ -2294,8 +1493,9 @@ export function renderAgentDashboardHtml(): string {
       </div>
     </section>
     <footer class="legal-bar" role="contentinfo">
-      <span><strong>NAMI is software, not a financial adviser.</strong> Automated checks can be wrong or out of date. Practice mode only — no real orders. You decide and you are responsible for what you approve.</span>
-      <button type="button" class="legal-link" data-open-notice="1">Notice</button>
+      <p><strong>Practice mode. Not financial advice. 18+.</strong> Automated checks can be wrong or out of date. You decide what you approve. <button type="button" class="legal-link" data-open-notice="1">Read the notice</button></p>
+      <p><span class="tagline">Designed to work. Built for shared intelligence.</span> <a class="docs-link" href="https://www.tereno.xyz/docs/nami" target="_blank" rel="noreferrer">NAMI docs</a> <span id="railWhere">Keys stay on this machine.</span> <span>Market data via PredictAsiaX.</span> <span id="orFootVer"></span></p>
+      <a href="https://www.tereno.xyz" target="_blank" rel="noreferrer" aria-label="tereno"><img class="tlockup" src="/assets/brand/tereno-lockup-light.png" alt="tereno" /></a>
     </footer>
   </main>
 </div>
@@ -2304,7 +1504,6 @@ export function renderAgentDashboardHtml(): string {
 <!-- OWNER NOTICE (required before checks, trades, signing) -->
 <div class="notice-scrim" id="noticeModal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
   <form class="notice-card" id="noticeForm">
-    <div class="eyebrow" style="color:var(--action);">Before you start</div>
     <h2 class="notice-title" id="noticeTitle">NAMI is a tool, not an adviser</h2>
     <p class="notice-lead">NAMI is open-source software that runs on your computer. It checks tokens and markets with Tereno, does network work, and lets you rehearse trades in practice mode. Please confirm each point:</p>
     <label class="notice-item"><input type="checkbox" name="ack" value="not_advice" /><span><strong>No advice.</strong> Nothing NAMI shows is investment, financial, legal or tax advice, or a recommendation to buy, sell or bet.</span></label>
@@ -2336,35 +1535,6 @@ export function renderAgentDashboardHtml(): string {
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<!-- BOTTOM-CENTER RPG DIALOGUE BOX (2-column Visual Novel layout matching mockups) -->
-<section class="rpg-dock" id="rpgDialogueDock" aria-label="NAMI RPG Dialogue Box">
-  <div class="rpg-left">
-    <div class="rpg-head">
-      <div class="rpg-speaker">
-        <span class="rpg-nameplate">NAMI // ナミ</span>
-        <span class="stream-live-pill">STREAMER ON</span>
-        <span class="rpg-tag" id="rpgMoodTag">HUB · PREDICTASIAX</span>
-        <span class="rpg-context" id="rpgContextTag">No market selected</span>
-      </div>
-      <button type="button" class="btn secondary sm" id="rpgExpandBtn" style="min-height:24px;padding:0 7px;font-size:10px;">Expand</button>
-    </div>
-    <div class="rpg-text" id="rpgDialogueText" role="status" aria-live="polite">Ready on PredictAsiaX. Pick an Asia region on the map or tell me a goal — I will scout it on Tereno first.</div>
-    <form class="rpg-form" id="rpgForm" autocomplete="off">
-      <input id="rpgInput" type="text" maxlength="2000" placeholder='Talk to NAMI or type "$10 bankroll, 5% stop"…' />
-      <button type="submit" class="btn secondary sm" style="min-height:26px;font-size:10px;">Send</button>
-    </form>
-  </div>
-  <div class="rpg-actions">
-    <button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[1]</b>Scout Top Quest</button>
-    <button type="button" class="rpg-choice" data-gp-act="show-all"><b>[2]</b>Show All</button>
-    <button type="button" class="rpg-choice" data-gp-act="stage3"><b>[3]</b>Live / Loot View</button>
-  </div>
-</section>
-<div class="oracle-footer-bar" aria-hidden="true">
-  <span>Market data via PredictAsiaX · Intelligence by Tereno</span>
-  <span class="or-foot-right"><b>PRACTICE · NOT FINANCIAL ADVICE · 18+</b><span id="orFootVer">v0.2.1 // PRACTICE</span></span>
-</div>
 
 <div class="scrim" id="chatScrim"></div>
 <aside class="chat-drawer" id="chatDrawer" aria-label="Ask NAMI" aria-hidden="true">
@@ -2447,7 +1617,7 @@ function renderProgress(p) {
   lastProgressView = p;
   const cls = p.classes.find(c => c.id === p.mainClass) || p.classes[0];
   const clsName = p.xp > 0 ? cls.name : 'Rookie';
-  document.getElementById('namiLevel').textContent = 'L' + p.level;
+  document.getElementById('namiLevel').textContent = 'Lv ' + p.level;
   document.getElementById('namiLevel').title = 'Level ' + p.level + ' · ' + p.xp + ' XP';
   document.getElementById('namiXpClass').textContent = clsName + ' · L' + p.level;
   document.getElementById('namiXpBar').style.width = p.pct + '%';
@@ -2469,7 +1639,7 @@ function renderProgress(p) {
   document.getElementById('profClasses').innerHTML = p.classes.map(c => {
     const pct = c.nextLevelXp > 0 ? Math.round((c.levelXp / c.nextLevelXp) * 100) : 0;
     return '<section class="card class-card' + (c.id === p.mainClass && p.xp > 0 ? ' main' : '') + '">'
-      + '<div class="card-head" style="margin:0;"><h2 class="card-title">' + esc(c.name) + '</h2><span class="lv">L' + c.level + '</span></div>'
+      + '<div class="card-head" style="margin:0;"><h2 class="card-title">' + esc(c.name) + '</h2><span class="lv">Lv ' + c.level + '</span></div>'
       + '<p class="stat-sub">' + esc(CLASS_BLURB[c.id] || '') + '</p>'
       + '<div style="display:flex;align-items:center;gap:10px;"><span class="xp-bar"><div style="width:' + pct + '%"></div></span><span class="nw-xp-num">' + c.xp + ' XP</span></div>'
       + '</section>';
@@ -2683,6 +1853,37 @@ document.getElementById('shopGrid').addEventListener('click', onWearClick);
 
 document.getElementById('namiXp').addEventListener('click', (e) => { e.stopPropagation(); switchView('profile'); });
 
+/** The six menu entries and the views behind each. The first view of a group is where the menu entry lands. */
+const NAV_GROUPS = { markets: ['investigate', 'replay'], work: ['work', 'home'], record: ['profile', 'party', 'loot'], wallet: ['economy'], style: ['wardrobe'], settings: ['settings', 'goals'] };
+/** What she says when you walk into a room. Markets has its own, built from live data. */
+const VIEW_LINES = {
+  work: 'Honest work. I read the code, you approve the proof.',
+  home: 'If I need your ok, it waits here.',
+  profile: 'Every number here is something we did.',
+  party: 'Still open. The market has not answered yet.',
+  economy: 'If I spend a cent, you see it here first.',
+  wardrobe: 'Clothes do not change the odds. They change the entrance.',
+  settings: 'My brain, my keys, my rules. You hold all three.',
+  goals: 'Set the line. I will not cross it.',
+};
+function syncNavGroup(id) {
+  const group = Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(id)) || 'markets';
+  document.body.dataset.group = group;
+  document.body.dataset.view = id;
+  document.querySelectorAll('.top-btn').forEach(b => {
+    if (b.dataset.group !== group) { b.removeAttribute('aria-current'); return; }
+    b.setAttribute('aria-current', 'page');
+    const nav = b.parentElement;
+    nav.scrollLeft = b.offsetLeft - nav.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2;
+  });
+  document.querySelectorAll('#subNav > div').forEach(d => { d.hidden = d.dataset.group !== group; });
+  document.getElementById('playModeToggleBtn')?.classList.toggle('active', id === 'investigate' && gameplay.mode === 'pro');
+}
+document.querySelectorAll('.top-btn').forEach(b => b.addEventListener('click', () => {
+  const view = NAV_GROUPS[b.dataset.group][0];
+  switchView(view, true);
+  if (view === 'investigate' && gameplay.mode === 'gameplay') setGameplayStage(1);
+}));
 function switchView(viewId, isUser) {
   if (viewId === 'chat') { openChat(); return; }
   if (isUser) userPickedView = true;
@@ -2696,6 +1897,7 @@ function switchView(viewId, isUser) {
     b.classList.toggle('active', isAct);
   });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+  syncNavGroup(id);
   if (id === 'work') loadNetworkAndWork();
   if (id === 'investigate') onMarketsOpen();
   if (id === 'goals') { loadMarkets(); renderGoals(currentState && currentState.goal, currentState && currentState.goalProgress); }
@@ -2703,10 +1905,10 @@ function switchView(viewId, isUser) {
   if (id === 'wardrobe' && lastWardrobe) renderWardrobe(lastWardrobe);
   if (id === 'party') { renderParty(); loadPaper(); }
   if (id === 'profile') renderCalibrationCard();
+  if (isUser && VIEW_LINES[id]) updateRpgDialogue(VIEW_LINES[id]);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => {
-  document.getElementById('hudSysWrap')?.classList.remove('open');
   const gpNav = b.getAttribute('data-gp-nav');
   if (gpNav) {
     if (gameplay.mode !== 'gameplay') setPlayMode('gameplay');
@@ -2716,43 +1918,28 @@ document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener
   }
   switchView(b.dataset.view, true);
 }));
-document.getElementById('hudGoalBtn')?.addEventListener('click', () => switchView('goals', true));
-document.getElementById('hudSysBtn')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const wrap = document.getElementById('hudSysWrap');
-  if (!wrap) return;
-  const open = wrap.classList.toggle('open');
-  e.currentTarget.setAttribute('aria-expanded', String(open));
-});
-document.addEventListener('click', (e) => {
-  const wrap = document.getElementById('hudSysWrap');
-  if (wrap && !wrap.contains(e.target)) wrap.classList.remove('open');
-});
-
 // ---- 4-Stage Gameplay Campaign Controller ----
 const gameplay = { mode: 'gameplay', stage: 1, filter: 'pax' };
 
 const REGION_KEYWORDS = regionPatterns();
-const REGION_LABELS = { japan: 'Japan', korea: 'Korea', china: 'Greater China', sea: 'SEA', india: 'India', esports: 'Esports' };
+const REGION_LABELS = { japan: 'Japan', korea: 'Korea', china: 'Greater China', sea: 'Southeast Asia', india: 'India', esports: 'Esports' };
 
 function updateAsiaMapCounts() {
   // R-Q3: a node counts only eligible YES/NO quests; the busiest region gets the big ring.
   const counts = regionCounts(term.rows);
   const max = Math.max(0, ...Object.values(counts));
-  const word = term.snapshotAt ? ' SAVED' : ' LIVE';
   document.querySelectorAll('.map-node[data-map-region]').forEach(n => {
     const reg = n.getAttribute('data-map-region');
     const c = counts[reg] || 0;
     const em = n.querySelector('em');
-    if (em) em.textContent = c + word;
+    if (em) em.textContent = String(c);
     n.classList.toggle('empty', c === 0);
     n.classList.toggle('hot', c > 0 && c === max);
-    if (c > 0 && c === max) setTxt('orCoords', OR_REGION_COORDS[reg] || '');
   });
   const feed = document.getElementById('gpFeedStatus');
   if (feed) {
-    feed.textContent = term.snapshotAt ? 'SNAPSHOT · ' + String(term.snapshotAt).slice(11, 16) + ' UTC · LIVE FEED DOWN' : 'LIVE FEED';
-    feed.style.color = term.snapshotAt ? 'var(--money)' : 'var(--gain)';
+    feed.textContent = term.snapshotAt ? 'Saved at ' + String(term.snapshotAt).slice(11, 16) + ' UTC, live feed is down' : 'Live prices';
+    feed.style.color = term.snapshotAt ? 'var(--warn)' : '';
   }
 }
 
@@ -2763,22 +1950,22 @@ function renderMission() {
   const orders = p ? (p.positions || []).concat(p.history || []) : [];
   const m = dailyMission({ orders, nowIso: new Date().toISOString(), target: 3, stopTriggered: Boolean(gp && gp.stopTriggered) });
   const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setText('sideGoalTarget', m.done + ' / ' + m.target);
-  setText('sideGoalPace', m.complete ? 'MISSION DONE' : 'CHECKED SEALS');
+  setText('sideGoalTarget', m.done + ' of ' + m.target);
+  setText('sideGoalPace', m.complete ? 'Mission done' : 'Checked calls');
   const bar = document.getElementById('sideGoalBar');
   if (bar) bar.style.width = Math.round((m.done / m.target) * 100) + '%';
   const stopUsd = gp ? Number(gp.maxDailyLossUsd || 0) : 0;
   const capUsd = gp ? Number(gp.suggestedMaxPositionUsd || 1) : 1;
-  setText('sideGoalRisk', m.stopTriggered ? 'STOP HIT · SEALS PAUSED TILL 00:00 UTC' : 'STOP −$' + stopUsd.toFixed(2) + ' · MAX $' + capUsd.toFixed(2) + '/SETUP');
+  setText('sideGoalRisk', m.stopTriggered ? 'Daily stop hit. Calls reopen at 00:00 UTC' : '$' + capUsd.toFixed(2) + ' a call, stop at −$' + stopUsd.toFixed(2));
 }
 /** NAMI's opening line on the Hub, built only from the quests on screen. */
 function hubBriefLine() {
   const brief = dailyBrief(questRows(), Date.now());
   if (!brief) return null;
   const t = brief.top;
-  const where = brief.region ? REGION_LABELS[brief.region] + ' has ' + brief.count + ' quest' + (brief.count === 1 ? '' : 's') + ' up' : brief.count + ' quests are up';
+  const where = brief.region ? REGION_LABELS[brief.region] + ' has ' + brief.count + ' market' + (brief.count === 1 ? '' : 's') + ' open' : brief.count + ' markets are open';
   const snap = term.snapshotAt ? ' (saved at ' + String(term.snapshotAt).slice(11, 16) + ' UTC; the live feed is down, so we can scout but not seal)' : '';
-  return where + snap + '. Hottest: "' + t.title + '" at YES ' + fmtPrice(t) + ' / NO ' + fmtPrice(t, 1 - t.price) + '. Want me to scout it?';
+  return where + snap + (brief.region ? '. The busiest there: "' : '. The busiest: "') + t.title + '" Want me to look?';
 }
 function renderGpRadar() {
   updateAsiaMapCounts();
@@ -2800,58 +1987,65 @@ function renderGpRadar() {
   }
   // The Hub is an Asia map: Asia quests lead; global PredictAsiaX quests only fill an empty board.
   const asia = rows.filter(r => r.isAsiaFocused || Object.values(REGION_KEYWORDS).some(rx => rx.test(r.title + ' ' + (r.category || ''))));
-  const top = gameplay.filter === 'watch' ? rows.slice(0, 3) : hotQuests(asia.length ? asia : rows, Date.now(), 3);
+  const top = gameplay.filter === 'watch' ? rows.slice(0, 6) : hotQuests(asia.length ? asia : rows, Date.now(), 6);
+  const pick = document.getElementById('mapPick');
   if (!top.length) {
+    if (pick) pick.innerHTML = '';
     grid.innerHTML = questRows().length
-      ? '<div class="empty">No live quests match this filter yet. Try All Asia.</div>'
-      : '<div class="empty">The PredictAsiaX feed is quiet: no YES/NO quests to show right now.</div>';
+      ? '<div class="empty">Nothing matches. Try All Asia.</div>'
+      : '<div class="empty">No yes or no markets are open right now.</div>';
     return;
   }
+  const lead = top.shift();
+  if (pick) {
+    const yes = Math.round(lead.price * 100);
+    setHtml(pick, '<h2 class="term-title">' + esc(lead.title) + '</h2>'
+      + '<div class="tug-bar lg"><div class="tug-yes-fill" style="width:' + Math.max(4, Math.min(96, yes)) + '%"></div><div class="tug-no-fill"></div><div class="tug-labels"><span>Yes ' + fmtPrice(lead) + '</span><span>No ' + fmtPrice(lead, 1 - lead.price) + '</span></div></div>'
+      + '<div class="action-row"><button type="button" class="btn accent lg" data-gp-engage="' + esc(rowKey(lead)) + '">Scout this one</button><span class="card-sub">The busiest right now, ' + fmtUsdShort(lead.volume24hUsd) + ' traded today</span></div>');
+  }
+  if (!top.length) { grid.innerHTML = '<div class="empty">That is the only one open here.</div>'; return; }
   grid.innerHTML = top.map(r => {
     const k = rowKey(r);
     const active = term.sel && rowKey(term.sel) === k;
     const yes = r.kind === 'prediction' ? Math.round(r.price * 100) : null;
-    const bar = yes === null ? '' : '<div class="or-hq-bar"><i style="width:' + Math.max(3, Math.min(97, yes)) + '%"></i><b></b></div>'
-      + '<div class="or-hq-odds"><span class="y">YES ' + yes + '%</span><span class="n">NO ' + (100 - yes) + '%</span></div>';
     const exp = r.endDate ? new Date(r.endDate) : null;
-    const expTxt = exp && !isNaN(exp.getTime()) ? 'EXP ' + String(exp.getUTCDate()).padStart(2, '0') + ' ' + ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][exp.getUTCMonth()] : 'OPEN';
-    return '<div class="or-hq' + (active ? ' selected' : '') + (r.snapshot ? ' snap' : '') + '" data-gp-engage="' + esc(k) + '" role="button" tabindex="0">'
-      + '<div class="or-hq-q">' + esc(r.title) + '</div>'
-      + bar
-      + '<div class="or-hq-foot">VOL ' + fmtUsdShort(r.volume24hUsd) + ' · ' + expTxt + (r.snapshot ? ' · SAVED' : '') + '</div></div>';
+    const ends = exp && !isNaN(exp.getTime()) ? 'Ends ' + exp.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : 'Open';
+    return '<button type="button" class="mk' + (active ? ' selected' : '') + '" data-gp-engage="' + esc(k) + '">'
+      + '<span class="mk-q">' + esc(r.title) + '</span>'
+      + (yes === null ? '' : '<span class="mk-odds"><span class="y">Yes ' + yes + '%</span><span class="tug"><i style="width:' + Math.max(3, Math.min(97, yes)) + '%"></i></span><span class="n">No ' + (100 - yes) + '%</span></span>')
+      + '<span class="mk-foot">' + ends + ', ' + fmtUsdShort(r.volume24hUsd) + ' today' + (r.snapshot ? ', saved price' : '') + '</span></button>';
   }).join('');
 }
 
+/** At most two suggestions under her line; everything else has a button on the page. */
 function updateRpgChoicesForStage() {
   const actBox = document.querySelector('#rpgDialogueDock .rpg-actions');
   if (!actBox) return;
-  if (gameplay.mode !== 'gameplay') {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-rpg-act="audit"><b>[1]</b>Audit Market</button>'
-      + '<button type="button" class="rpg-choice pax-only" data-rpg-act="quote"><b>[2]</b>$1 PAX Quote</button>'
-      + '<button type="button" class="rpg-choice pax-only" data-rpg-act="asia"><b>[3]</b>Asia Filter</button>'
-      + '<button type="button" class="rpg-choice" data-rpg-act="goals"><b>[4]</b>Goals</button>';
-    return;
-  }
+  const row = (list) => list.map(([attr, act, label]) => '<button type="button" class="rpg-choice" data-' + attr + '-act="' + act + '">' + esc(label) + '</button>').join('');
+  if (gameplay.mode !== 'gameplay') { actBox.innerHTML = row([['rpg', 'audit', 'Ask about this market'], ['rpg', 'log', 'Chat history']]); return; }
   if (gameplay.stage === 1) {
     // Runs once at boot, before the market state exists.
     let brief = null;
     try { brief = dailyBrief(questRows(), Date.now()); } catch { brief = null; }
-    const regionName = REGION_KEYWORDS[gameplay.filter] ? REGION_LABELS[gameplay.filter] : (brief && brief.region ? REGION_LABELS[brief.region] : 'Top Quest');
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="engage-top"><b>[1]</b>Scout ' + esc(regionName) + '</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="replay"><b>[2]</b>Play Replay</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="limits"><b>[3]</b>Set Limits</button>'
-      + '<button type="button" class="rpg-choice" data-rpg-act="log"><b>[4]</b>Chat Log</button>';
-  } else if (gameplay.stage === 2) {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="scan-tereno"><b>[1]</b>Scan Tereno</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="why-move"><b>[2]</b>Why Odds Moved?</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="toggle-ob"><b>[3]</b>Rules &amp; Book</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage1"><b>[4]</b>Back to Map</button>';
-  } else {
-    actBox.innerHTML = '<button type="button" class="rpg-choice" data-gp-act="stage1"><b>[1]</b>Next Quest</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="pax-quote"><b>[2]</b>$1 PAX Quote</button>'
-      + '<button type="button" class="rpg-choice" data-gp-act="stage2"><b>[3]</b>Back to Battle</button>'
-      + '<button type="button" class="rpg-choice" data-rpg-act="goals"><b>[4]</b>Goal Stats</button>';
-  }
+    const region = REGION_KEYWORDS[gameplay.filter] ? REGION_LABELS[gameplay.filter] : (brief && brief.region ? REGION_LABELS[brief.region] : 'the busiest');
+    actBox.innerHTML = row([['gp', 'engage-top', 'Scout ' + region], ['rpg', 'log', 'Chat history']]);
+  } else if (gameplay.stage === 2) actBox.innerHTML = row([['gp', 'why-move', 'Why this price?'], ['gp', 'stage1', 'Back to the map']]);
+  else actBox.innerHTML = row([['gp', 'stage1', 'Next market'], ['gp', 'stage2', 'Back to the call']]);
+}
+/** Scout, Check, Call, Seal: lit only by what really happened to this market. */
+function renderCallSteps() {
+  const box = document.getElementById('callSteps');
+  if (!box || !term.sel) return;
+  const k = rowKey(term.sel);
+  const st = oracleState().state;
+  const paper = term.paper || { positions: [] };
+  const sealed = (term.order && term.order.key === k && !term.order.fail) || (paper.positions || []).some(p => p.venue + ':' + p.marketId === k);
+  const checked = st === 'allow' || st === 'review' || st === 'block';
+  const done = { scout: true, check: checked, call: sealed, seal: sealed };
+  const now = sealed ? '' : checked ? 'call' : 'check';
+  box.querySelectorAll('li').forEach(li => { li.className = done[li.dataset.step] ? 'done' : li.dataset.step === now ? 'now' : ''; });
+  const scan = document.getElementById('gpScanTerenoBtn');
+  if (scan) { scan.disabled = st === 'checking'; scan.textContent = st === 'checking' ? 'Reading the sources' : checked ? 'Check again' : 'Ask the oracle'; }
 }
 
 function syncLiveLootPanel() {
@@ -2865,10 +2059,10 @@ function syncLiveLootPanel() {
   const pos = r ? (paper.positions || []).find(p => p.venue === r.venue && p.marketId === r.id) : null;
   const closed = r ? (paper.history || []).find(p => p.venue === r.venue && p.marketId === r.id) : null;
   // R-L3: worst case first, then what a correct call pays. No "win" before the market resolves.
-  const summary = (size, unit) => 'MAX LOSS ' + usd(size, 2) + (unit > 0 ? ' · IF RIGHT ' + usd(size / unit, 2) : '');
+  const summary = (size, unit) => 'Most you lose ' + usd(size, 2) + (unit > 0 ? ', if right you get ' + usd(size / unit, 2) : '');
   set('gpLootXp', '');
   orLiveSince = pos ? Date.parse(pos.openedAt) : null;
-  set('orLiveKicker', closed && closed.resolution ? 'QUEST COMPLETED // MARKET RESOLUTION' : pos ? 'QUEST LIVE // PRACTICE' : 'NO QUEST SEALED // PRACTICE');
+  set('orLiveKicker', closed && closed.resolution ? 'Market resolved' : pos ? 'Your call is live' : 'Nothing sealed yet');
   document.getElementById('gpLiveStage')?.setAttribute('data-or-state', closed && closed.resolution ? 'resolved' : pos ? 'live' : 'idle');
   const pnlEl = get('gpLootPnl');
   if (pnlEl) { pnlEl.style.fontSize = ''; pnlEl.style.color = ''; }
@@ -2876,50 +2070,50 @@ function syncLiveLootPanel() {
   const rcpt = get('gpLootRcpt');
   if (rcpt) rcpt.style.display = 'none';
   if (!r) {
-    set('gpLootEyebrow', 'NO QUEST SELECTED'); set('gpLootHeadline', 'Ready'); set('gpLootTitle', 'Pick a YES/NO quest on the Hub');
-    set('gpLootSide', '—'); set('gpLootPnl', ''); set('gpLiveNamiPick', 'NAMI: —'); set('gpLiveReceiptMeta', 'No sealed order yet · env: PRACTICE');
+    set('gpLootEyebrow', 'No market selected'); set('gpLootHeadline', 'Ready'); set('gpLootTitle', 'Pick a yes or no market on the map');
+    set('gpLootSide', '—'); set('gpLootPnl', ''); set('gpLiveNamiPick', 'NAMI: —'); set('gpLiveReceiptMeta', 'No sealed order yet');
     return;
   }
   set('gpLootTitle', r.title);
   if (pos) {
-    set('gpLootEyebrow', 'POSITION OPEN // PRACTICE'); set('gpLootHeadline', 'Quest Live');
-    set('gpLootSide', pos.side.toUpperCase() + ' @ ' + fmtPrice(r, pos.entryPrice));
+    set('gpLootEyebrow', 'Practice position open'); set('gpLootHeadline', 'Live');
+    set('gpLootSide', (pos.side === 'no' ? 'No' : 'Yes') + ' at ' + fmtPrice(r, pos.entryPrice));
     set('gpLootPnl', summary(pos.sizeUsd, pos.entryPrice)); small();
     if (!order) paintTimelines('filled');
-    set('gpLiveNamiPick', 'NAMI: ' + pos.side.toUpperCase());
-    set('gpLiveReceiptMeta', 'Practice position · opened ' + String(pos.openedAt).slice(11, 16) + ' UTC · resolves ' + (r.endDate ? String(r.endDate).slice(0, 10) : 'when the market does') + ' · env: PRACTICE');
+    set('gpLiveNamiPick', 'NAMI says ' + pos.side.toUpperCase());
+    set('gpLiveReceiptMeta', 'Practice position · opened ' + String(pos.openedAt).slice(11, 16) + ' UTC · resolves ' + (r.endDate ? String(r.endDate).slice(0, 10) : 'when the market does') + '');
   } else if (order && !order.fail && (order.step === 'sealed' || order.step === 'sent')) {
-    set('gpLootEyebrow', 'SEALED // AWAITING YOUR OK'); set('gpLootHeadline', 'Sealed');
-    set('gpLootSide', order.side.toUpperCase() + ' @ ' + fmtPrice(r, order.price));
+    set('gpLootEyebrow', 'Sealed, waiting for your ok'); set('gpLootHeadline', 'Sealed');
+    set('gpLootSide', (order.side === 'no' ? 'No' : 'Yes') + ' at ' + fmtPrice(r, order.price));
     set('gpLootPnl', summary(order.sizeUsd, order.price)); small();
-    set('gpLiveNamiPick', 'NAMI: ' + order.side.toUpperCase());
-    set('gpLiveReceiptMeta', 'Intent sealed · confirm it in NAMI’s window · env: PRACTICE');
+    set('gpLiveNamiPick', 'NAMI says ' + order.side.toUpperCase());
+    set('gpLiveReceiptMeta', 'Intent sealed · confirm it in NAMI’s window');
   } else if (closed && closed.resolution) {
     // R-P3: only a resolution is loot; the check mark only when the side was right.
-    set('gpLootEyebrow', 'QUEST RESOLVED // MARKET RESOLUTION'); set('gpLootHeadline', 'Your call: ' + closed.side.toUpperCase() + (closed.resolution.won ? ' · right' : ' · missed'));
+    set('gpLootEyebrow', 'Market resolved'); set('gpLootHeadline', 'Your call: ' + closed.side.toUpperCase() + (closed.resolution.won ? ' · right' : ' · missed'));
     set('gpLootSide', closed.resolution.outcome + (closed.resolution.won ? ' ✓' : ''));
     get('gpLiveStage')?.setAttribute('data-or-won', closed.resolution.won ? 'yes' : 'no');
-    if (rcpt) { rcpt.style.display = ''; rcpt.textContent = 'TERENO RECEIPT · VERDICT AT SEAL ' + String(closed.checkVerdict || 'none').toUpperCase(); }
-    set('gpLootPnl', (closed.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(closed.realizedUsd), 2) + ' PRACTICE');
+    if (rcpt) { rcpt.style.display = ''; rcpt.textContent = 'Tereno verdict when you sealed: ' + String(closed.checkVerdict || 'none'); }
+    set('gpLootPnl', (closed.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(closed.realizedUsd), 2));
     paintTimelines('resolved');
-    set('gpLiveNamiPick', 'NAMI: ' + closed.side.toUpperCase());
+    set('gpLiveNamiPick', 'NAMI says ' + closed.side.toUpperCase());
     set('gpLiveReceiptMeta', 'PredictAsiaX settled ' + closed.resolution.outcome + ' · Tereno verdict at seal: ' + String(closed.checkVerdict || 'none').toUpperCase());
   } else if (closed) {
     // R-E2: closing before resolution is a withdrawal, not loot. No check mark.
-    set('gpLootEyebrow', 'POSITION CLOSED // PRACTICE'); set('gpLootHeadline', 'Position Closed');
+    set('gpLootEyebrow', 'Closed early'); set('gpLootHeadline', 'Position closed');
     set('gpLootSide', closed.side.toUpperCase() + ' · closed before resolution');
-    set('gpLootPnl', (closed.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(closed.realizedUsd), 2) + ' PRACTICE');
+    set('gpLootPnl', (closed.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(closed.realizedUsd), 2));
     set('gpLiveNamiPick', 'NAMI: —');
     set('gpLiveReceiptMeta', 'Closed at ' + fmtPrice(r, closed.exitPrice) + ' · loot only comes when a market resolves');
   } else {
     const size = Number(get('orderSize')?.value || 0);
     const unit = term.side === 'no' ? 1 - r.price : r.price;
-    set('gpLootEyebrow', 'NO ORDER YET'); set('gpLootHeadline', 'Ready');
-    set('gpLootSide', term.side.toUpperCase() + ' @ ' + fmtPrice(r, unit));
+    set('gpLootEyebrow', 'No order yet'); set('gpLootHeadline', 'Ready');
+    set('gpLootSide', (term.side === 'no' ? 'No' : 'Yes') + ' at ' + fmtPrice(r, unit));
     set('gpLootPnl', size > 0 ? summary(size, unit) : ''); small();
     if (!order) paintTimelines('');
     set('gpLiveNamiPick', 'NAMI: —');
-    set('gpLiveReceiptMeta', (order && order.fail ? 'Last order ' + order.fail.toLowerCase() + ' · nothing was spent' : 'No sealed order yet') + ' · env: PRACTICE');
+    set('gpLiveReceiptMeta', (order && order.fail ? 'Last order ' + order.fail.toLowerCase() + ' · nothing was spent' : 'No sealed order yet') + '');
   }
 }
 
@@ -2937,7 +2131,7 @@ function setGameplayStage(stageNum) {
   gameplay.stage = s;
   view.setAttribute('data-stage', String(s));
   document.body.classList.toggle('gp-center-dock', view.classList.contains('active') && gameplay.mode === 'gameplay' && (s === 1 || s === 2));
-  document.querySelectorAll('#mainNav [data-gp-nav]').forEach(btn => {
+  document.querySelectorAll('[data-gp-nav]').forEach(btn => {
     const match = view.classList.contains('active') && Number(btn.getAttribute('data-gp-nav')) === s;
     btn.classList.toggle('active', match);
   });
@@ -2951,7 +2145,7 @@ function setGameplayStage(stageNum) {
     }
     setTimeout(drawChart, 40);
     if (r) {
-      updateRpgDialogue('Battle locked: "' + r.title + '" (' + fmtPrice(r) + ' YES). Running Tereno Oracle check — choose YES or NO and hold SEAL to commit.', 'QUEST · COMMIT YOUR MOVE');
+      updateRpgDialogue('Yes trades at ' + fmtPrice(r) + '. I read the rules and the sources first, then you pick a side.');
       if (!currentCheck()) setTimeout(() => { if (gameplay.stage === 2 && term.sel === r) runTermCheck(); }, 180);
     }
   } else if (s === 3) {
@@ -2959,12 +2153,12 @@ function setGameplayStage(stageNum) {
     loadLive();
     updateRpgDialogue(liveState && liveState.chat && liveState.chat.status === 'connected'
       ? 'Live on kick.com/' + liveState.chat.channel + ': chat votes with !yes or !no. Votes are a scoreboard, they never place an order. Shift+1–4 switches the overlay scene.'
-      : 'Live view for Kick: the quest, its real order timeline and what you risk. Connect your Kick channel on the right for Crowd vs NAMI, and add the overlay URL to OBS.', 'LIVE · STREAMER OVERLAY');
+      : 'Your call, its real order and what you risk. Connect Kick to let chat vote against me.', 'LIVE · STREAMER OVERLAY');
   } else {
     renderGpRadar();
     updateRpgDialogue(noQuest
-      ? 'No YES/NO quest is live right now: the PredictAsiaX feed did not answer. Quests are only YES/NO markets, so tokens and pairs stay in the Pro Terminal.'
-      : (hubBriefLine() || 'World Map Hub: pick an Asia region node on the map or click any Hot Quest on the right — I will scout it on Tereno first.'), noQuest ? 'HUB · NO LIVE QUESTS' : 'HUB · PREDICTASIAX');
+      ? 'No yes or no market answered just now. Tokens and pairs are in the pro terminal.'
+      : (hubBriefLine() || 'Pick one you can explain in a sentence.'), noQuest ? 'HUB · NO LIVE QUESTS' : 'HUB · PREDICTASIAX');
   }
   updateRpgChoicesForStage();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2975,8 +2169,8 @@ function setPlayMode(mode) {
   if (!view) return;
   gameplay.mode = mode === 'pro' ? 'pro' : 'gameplay';
   view.setAttribute('data-play-mode', gameplay.mode);
-  const btn = document.getElementById('playModeToggleBtn');
-  if (btn) btn.textContent = gameplay.mode === 'pro' ? 'Gameplay Mode' : 'Pro Terminal';
+  syncNavGroup('investigate');
+  document.querySelectorAll('[data-gp-nav]').forEach(b => { if (gameplay.mode === 'pro') b.classList.remove('active'); });
   if (gameplay.mode === 'pro') {
     document.getElementById('paxDetailPanel')?.classList.add('gp-open');
     setTimeout(drawChart, 60);
@@ -2993,7 +2187,7 @@ async function runGameplayPaxQuote() {
   }
   const box = document.getElementById('gpQuoteReceiptBox');
   if (box) { box.style.display = 'block'; box.textContent = 'Running deterministic Tereno PAX Quote ($1 virtual cap, exact BigInt tick-grid + PAF fee preview)…'; }
-  updateRpgDialogue('Requesting deterministic $1 virtual quote via Tereno PredictAsiaX adapter…', 'QUOTE · TERENO');
+  updateRpgDialogue('Asking for a $1 test quote.');
   try {
     const p = Math.min(0.95, Math.max(0.05, Math.round(term.sel.price * 100) / 100));
     const sz = Math.max(1, Math.floor(1 / p));
@@ -3004,14 +2198,14 @@ async function runGameplayPaxQuote() {
     });
     const data = await res.json();
     if (box) box.textContent = JSON.stringify(data, null, 2);
-    updateRpgDialogue(data.ok ? 'Simulated $1 PAX quote verified via Tereno! Check the receipt readout on the right, or lock a practice position on the left.' : ('Quote returned: ' + (data.error || 'sandbox check')), data.ok ? 'QUOTE READY · SANDBOX' : 'QUOTE NOTICE');
+    updateRpgDialogue(data.ok ? 'Test quote came back fine. Nothing was spent.' : ('Quote returned: ' + (data.error || 'sandbox check')));
   } catch (err) {
     if (box) box.textContent = String(err);
   }
 }
 
-document.getElementById('playModeToggleBtn')?.addEventListener('click', () => setPlayMode(gameplay.mode === 'pro' ? 'gameplay' : 'pro'));
-document.getElementById('gpRadarGrid')?.addEventListener('click', (e) => {
+document.getElementById('playModeToggleBtn')?.addEventListener('click', () => { setPlayMode('pro'); switchView('investigate', true); updateRpgDialogue('Every venue, the order book and the deep checks. Still practice.'); });
+document.getElementById('gpBriefing')?.addEventListener('click', (e) => {
   const card = e.target instanceof Element ? e.target.closest('[data-gp-engage]') : null;
   if (!card) return;
   const row = (term.rows || []).find(r => rowKey(r) === card.getAttribute('data-gp-engage'));
@@ -3034,13 +2228,13 @@ function setGpFilter(f) {
   if (f === 'pax') document.getElementById('gpFilterAllPax')?.classList.add('active');
   if (f === 'watch') document.getElementById('gpFilterWatch')?.classList.add('active');
   const lbl = document.getElementById('gpHotLabel');
-  if (lbl) lbl.textContent = REGION_KEYWORDS[f] ? (f.toUpperCase() + ' · HOT QUESTS') : (f === 'watch' ? 'WATCHLIST ★' : 'HOT QUESTS · PREDICTASIAX');
+  if (lbl) lbl.textContent = REGION_KEYWORDS[f] ? REGION_LABELS[f] : (f === 'watch' ? 'Watchlist' : 'Also open');
   renderGpRadar();
   if (REGION_KEYWORDS[f]) {
     const count = regionCounts(term.rows)[f] || 0;
     updateRpgDialogue(count
-      ? REGION_LABELS[f] + ': ' + count + ' YES/NO quest' + (count === 1 ? '' : 's') + ' on PredictAsiaX. [1] scouts the hottest, or pick a card on the right.'
-      : REGION_LABELS[f] + ' has no YES/NO quest up right now. Try another region or Show All.', 'RADAR · ' + f.toUpperCase());
+      ? REGION_LABELS[f] + ': ' + count + ' open market' + (count === 1 ? '' : 's') + '. Pick one, or let me scout the busiest.'
+      : REGION_LABELS[f] + ' has nothing open right now. Try another region.', 'RADAR · ' + f.toUpperCase());
   }
   updateRpgChoicesForStage();
 }
@@ -3052,7 +2246,6 @@ document.getElementById('gpFilterAllPax')?.addEventListener('click', () => setGp
 document.getElementById('gpFilterWatch')?.addEventListener('click', () => setGpFilter('watch'));
 document.getElementById('gpReplayBtn')?.addEventListener('click', () => openReplay(false));
 document.getElementById('gpScanTerenoBtn')?.addEventListener('click', () => runTermCheck());
-document.getElementById('gpGoLiveBtn')?.addEventListener('click', () => setGameplayStage(3));
 
 // Streamer Mode (Kick & X Live)
 (function wireStreamerMode() {
@@ -3063,8 +2256,9 @@ document.getElementById('gpGoLiveBtn')?.addEventListener('click', () => setGamep
   } catch {}
   btn.addEventListener('click', () => {
     const on = document.body.classList.toggle('streamer-mode');
+    btn.setAttribute('aria-pressed', String(on));
     try { localStorage.setItem('nami.streamer.v1', on ? '1' : '0'); } catch {}
-    toast(on ? 'Streamer Mode ON (balances hidden, captions enlarged).' : 'Streamer Mode OFF.');
+    toast(on ? 'Balances hidden, captions bigger.' : 'Balances visible again.');
   });
 })();
 
@@ -3109,7 +2303,7 @@ function renderStakeChips() {
   const size = Number(document.getElementById('orderSize').value || 0);
   box.innerHTML = stakeChips(STAKE_CHIPS, cap, cash).map(c => '<button type="button" data-size="' + c.usd + '"'
     + (c.locked ? ' class="locked" data-locked-why="' + esc(c.why) + '" title="' + esc(c.why) + '"' : (size === c.usd ? ' class="on"' : ''))
-    + '>' + (c.locked ? '🔒 ' : '') + '$' + c.usd + '</button>').join('');
+    + '>' + (c.locked ? '' : '') + '$' + c.usd + '</button>').join('');
   const conf = document.getElementById('confSeg');
   if (conf) conf.innerHTML = '<span class="label t-dim">How sure are you?</span>' + CONF_CHIPS.map(c => '<button type="button" data-conf="' + c + '" class="' + (term.confidence === c ? 'on' : '') + '">' + pctLabel(c) + '</button>').join('');
 }
@@ -3152,44 +2346,44 @@ async function openReplay(next) {
   } catch (err) { replay.card = null; replay.error = String(err); }
   replay.loading = false;
   renderReplay();
-  if (replay.card) updateRpgDialogue('Replay: this market already resolved. I am showing it as it stood on ' + replay.card.snapshotDay + '. Pick a side and how sure you are, then hold to seal. The outcome comes after.', 'REPLAY · CALL IT BLIND');
+  if (replay.card) updateRpgDialogue('Replay: this market already resolved. I am showing it as it stood on ' + replay.card.snapshotDay + '. Pick a side and how sure you are, then hold to seal. The outcome comes after.');
 }
 function renderReplay() {
   const box = document.getElementById('replayCard');
   if (!box) return;
-  setTxt('replayLeft', replay.remaining === null ? 'REPLAY' : 'REPLAY · ' + replay.remaining + ' LEFT');
+  setTxt('replayLeft', replay.remaining === null ? '' : replay.remaining + ' left today');
   setTxt('replayCalib', calibrationText(replay.calibration || (term.paper && term.paper.calibration)));
   if (replay.loading) { box.innerHTML = '<div class="empty">Loading a resolved PredictAsiaX market…</div>'; return; }
   if (!replay.card) {
     box.innerHTML = '<div class="empty">' + esc(replay.error || 'You played every replay in today’s pool. New resolved markets arrive with the next PredictAsiaX export.') + '</div>'
-      + '<div style="margin-top:14px;"><button type="button" class="btn secondary" data-replay-act="hub">Back to the Hub</button></div>';
+      + '<div style="margin-top:14px;"><button type="button" class="btn secondary" data-replay-act="hub">Back to the map</button></div>';
     return;
   }
   const c = replay.card;
   const yes = c.yesPrice, no = 1 - c.yesPrice;
   const cents = (p) => (p * 100).toFixed(1) + '¢';
   const res = replay.result;
-  const sideBtn = (s, p) => '<button type="button" class="replay-side ' + s + (replay.side === s ? ' on' : '') + '" data-replay-side="' + s + '"' + (res ? ' disabled' : '') + '><b>' + s.toUpperCase() + '</b><span>' + cents(p) + '</span></button>';
-  let html = '<div class="eyebrow" style="color:var(--action);">REPLAY · ' + esc(c.category.toUpperCase()) + ' · AS OF ' + esc(c.snapshotDay) + '</div>'
+  const sideBtn = (s, p) => '<button type="button" class="replay-side ' + s + (replay.side === s ? ' on' : '') + '" data-replay-side="' + s + '"' + (res ? ' disabled' : '') + '><b>' + (s === 'no' ? 'No' : 'Yes') + '</b><span>' + cents(p) + '</span></button>';
+  let html = '<div class="label">' + esc(c.category) + ', as it stood on ' + esc(c.snapshotDay) + '</div>'
     + '<h2 class="replay-title">' + esc(c.title) + '</h2>'
     + (c.question && c.question !== c.title ? '<p class="t-dim" style="margin:0 0 10px;">' + esc(c.question) + '</p>' : '')
     + '<div class="replay-sides">' + sideBtn('yes', yes) + sideBtn('no', no) + '</div>'
     + '<div class="conf-seg">' + '<span class="label t-dim">How sure are you?</span>' + CONF_CHIPS.map(v => '<button type="button" data-replay-conf="' + v + '" class="' + (replay.conf === v ? 'on' : '') + '"' + (res ? ' disabled' : '') + '>' + pctLabel(v) + '</button>').join('') + '</div>';
   if (!res) {
-    html += '<button type="button" class="hold-seal-btn" id="replayHoldBtn"><div class="hold-seal-fill" id="replayHoldFill"></div><span>HOLD TO SEAL · ' + replay.side.toUpperCase() + ' · ' + pctLabel(replay.conf) + ' SURE</span></button>'
+    html += '<button type="button" class="hold-seal-btn" id="replayHoldBtn"><div class="hold-seal-fill" id="replayHoldFill"></div><span>Hold to seal ' + replay.side + ', ' + pctLabel(replay.conf) + ' sure</span></button>'
       + '<div class="card-sub" style="margin-top:8px;">Replay never moves practice cash. Market data via PredictAsiaX.</div>'
-      + '<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" class="btn secondary sm" data-replay-act="skip">Skip this one</button><button type="button" class="btn secondary sm" data-replay-act="hub">Back to the Hub</button></div>';
+      + '<div style="margin-top:10px;display:flex;gap:8px;"><button type="button" class="btn secondary sm" data-replay-act="skip">Skip this one</button><button type="button" class="btn secondary sm" data-replay-act="hub">Back to the map</button></div>';
   } else {
     const p = res.play;
     html += '<div class="replay-reveal ' + (p.won ? 'won' : 'lost') + '">'
-      + '<div class="eyebrow">RESOLVED ' + esc(String(res.settledAt || '').slice(0, 10)) + '</div>'
+      + '<div class="label">Resolved ' + esc(String(res.settledAt || '').slice(0, 10)) + '</div>'
       + '<div class="replay-outcome">' + esc(p.outcome) + (p.won ? ' ✓' : '') + '</div>'
       + '<div>Your call: <b>' + esc(p.side.toUpperCase()) + '</b> at ' + pctLabel(p.confidence) + ' sure · ' + (p.won ? 'right' : 'missed') + '</div>'
       + '<div class="mono" style="margin-top:6px;color:var(--cyan);">' + (res.xpGained > 0 ? '+' + res.xpGained + ' XP · replay played' : 'Replay XP for today is already counted (' + esc(res.xpRule) + ')') + '</div>'
       + '<div class="t-dim" style="margin-top:4px;">' + esc(calibrationText(res.calibration)) + '</div>'
       + '</div>'
       + '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn accent" data-replay-act="next">Next replay</button>'
-      + '<button type="button" class="btn secondary" data-replay-act="clip">Share clip</button><button type="button" class="btn secondary" data-replay-act="hub">Back to the Hub</button></div>';
+      + '<button type="button" class="btn secondary" data-replay-act="clip">Share clip</button><button type="button" class="btn secondary" data-replay-act="hub">Back to the map</button></div>';
   }
   box.innerHTML = html;
   const hb = document.getElementById('replayHoldBtn');
@@ -3250,26 +2444,26 @@ function renderParty() {
     const life = partyLife(x.entryPrice, x.markPrice);
     const tone = life.delta === null ? 'flat' : life.delta >= 0 ? 'up' : 'down';
     return '<article class="party-card">'
-      + '<div class="eyebrow">' + esc(x.venue.toUpperCase()) + ' · ' + esc(x.side.toUpperCase()) + ' @ ' + fmtPrice(fake, x.entryPrice) + '</div>'
+      + '<div class="side-tag ' + (x.side === 'no' ? 'n' : 'y') + '">' + (x.side === 'no' ? 'No' : 'Yes') + ' at ' + fmtPrice(fake, x.entryPrice) + '</div>'
       + '<h3>' + esc(x.title) + '</h3>'
       + '<div class="life ' + tone + '"><div style="width:' + life.pct + '%"></div></div>'
-      + '<div class="kvline"><span>NOW</span><span>' + (x.markPrice === null ? 'no live price' : fmtPrice(fake, x.markPrice) + ' (' + (life.delta >= 0 ? '+' : '−') + (Math.abs(life.delta) * 100).toFixed(1) + '¢)') + '</span></div>'
-      + '<div class="kvline"><span>MAX LOSS · IF RIGHT</span><span>' + usd(x.sizeUsd, 2) + ' · ' + usd(x.qty, 2) + '</span></div>'
-      + '<div class="kvline"><span>CHECK AT SEAL</span><span>' + (x.checkVerdict ? esc(String(x.checkVerdict).toUpperCase()) : 'none') + (typeof x.confidence === 'number' ? ' · ' + pctLabel(x.confidence) + ' sure' : '') + '</span></div>'
-      + '<div class="t-dim mono" style="font-size:11px;">' + esc(countdown(row && row.endDate)) + '</div>'
+      + '<div class="kvline"><span>Now</span><span>' + (x.markPrice === null ? 'no live price' : fmtPrice(fake, x.markPrice) + ' (' + (life.delta >= 0 ? '+' : '−') + (Math.abs(life.delta) * 100).toFixed(1) + '¢)') + '</span></div>'
+      + '<div class="kvline"><span>Most you lose, if right you get</span><span>' + usd(x.sizeUsd, 2) + ' · ' + usd(x.qty, 2) + '</span></div>'
+      + '<div class="kvline"><span>Check when sealed</span><span>' + (x.checkVerdict ? esc(String(x.checkVerdict)) : 'none') + (typeof x.confidence === 'number' ? ' · ' + pctLabel(x.confidence) + ' sure' : '') + '</span></div>'
+      + '<div class="t-dim mono">' + esc(countdown(row && row.endDate)) + '</div>'
       + '<div class="party-acts"><button type="button" class="btn secondary sm" data-party-watch="' + esc(x.id) + '">Watch</button>'
       + '<button type="button" class="btn secondary sm" data-party-recheck="' + esc(x.id) + '">Reassess</button>'
       + '<button type="button" class="btn secondary sm" data-close-pos="' + esc(x.id) + '">Close</button></div>'
       + '</article>';
-  }).join('') : '<div class="empty">No one in the party yet. A filled practice seal joins here and stays until the market resolves or you close it.</div>';
+  }).join('') : '<div class="empty">No open calls yet. Seal one in Markets and it stays here until the market resolves or you close it.</div>';
   const hist = p.history || [];
   const loot = hist.filter(h => h.resolution);
   const outs = hist.filter(h => !h.resolution && h.venue !== 'base');
-  setTxt('partyCount', open.length + ' IN PARTY');
+  setTxt('partyCount', open.length + ' open');
   const lootBox = document.getElementById('partyLoot');
-  if (lootBox) lootBox.innerHTML = loot.length ? loot.slice(0, 12).map(h => '<button type="button" class="party-row" data-open-loot="' + esc(h.id) + '"><span>' + esc(h.title) + '</span><span class="mono">' + esc(h.resolution.outcome) + (h.resolution.won ? ' ✓' : '') + (h.lootSeenAt ? '' : ' · NEW') + '</span></button>').join('') : '<div class="empty">Loot comes only when a market resolves with your position open.</div>';
+  if (lootBox) lootBox.innerHTML = loot.length ? loot.slice(0, 12).map(h => '<button type="button" class="party-row" data-open-loot="' + esc(h.id) + '"><span>' + esc(h.title) + '</span><span class="mono">' + esc(h.resolution.outcome) + (h.resolution.won ? ' ✓' : '') + (h.lootSeenAt ? '' : ' · new') + '</span></button>').join('') : '<div class="empty">Loot comes only when a market resolves with your position open.</div>';
   const outBox = document.getElementById('partyOuts');
-  if (outBox) outBox.innerHTML = outs.length ? outs.slice(0, 12).map(h => '<div class="party-row"><span>' + esc(h.title) + '</span><span class="mono ' + (h.realizedUsd >= 0 ? 'up' : 'down') + '">' + (h.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(h.realizedUsd), 2) + ' PRACTICE</span></div>').join('') : '<div class="empty">No withdrawals. Closing before resolution lands here, with no loot.</div>';
+  if (outBox) outBox.innerHTML = outs.length ? outs.slice(0, 12).map(h => '<div class="party-row"><span>' + esc(h.title) + '</span><span class="mono ' + (h.realizedUsd >= 0 ? 'up' : 'down') + '">' + (h.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(h.realizedUsd), 2) + '</span></div>').join('') : '<div class="empty">Nothing closed early.</div>';
   const tilt = p.tilt && p.tilt.active ? p.tilt : null;
   setTxt('partyTilt', tilt ? 'Cool-down: two losing exits in a row. Seals reopen at ' + new Date(tilt.untilMs).toISOString().slice(11, 16) + ' UTC.' : '');
 }
@@ -3313,17 +2507,17 @@ function openLoot(h) {
   if (checked && r && (!(cap > 0) || h.sizeUsd <= cap + 1e-9)) lines.push('Seal inside your limits · +' + r.sealInLimits + ' XP');
   if (!lines.length) lines.push('No discipline XP on this one: it was sealed without a valid Tereno check');
   const fake = { kind: 'prediction' };
-  box.innerHTML = '<div class="eyebrow" style="color:var(--action);">QUEST RESOLVED // PRACTICE</div>'
+  box.innerHTML = '<div class="label">Market resolved</div>'
     + '<h1 class="loot-title">' + esc(h.title) + '</h1>'
     + '<div class="loot-outcome ' + (won ? 'won' : 'lost') + '">' + esc(h.resolution.outcome) + (won ? ' ✓' : '') + '</div>'
     + '<div class="loot-side">Your side: <b>' + esc(h.side.toUpperCase()) + '</b> @ ' + fmtPrice(fake, h.entryPrice) + (typeof h.confidence === 'number' ? ' · ' + pctLabel(h.confidence) + ' sure' : '') + '</div>'
-    + '<div class="loot-pnl ' + (h.realizedUsd >= 0 ? 'up' : 'down') + '">' + (h.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(h.realizedUsd), 2) + ' PRACTICE</div>'
+    + '<div class="loot-pnl ' + (h.realizedUsd >= 0 ? 'up' : 'down') + '">' + (h.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(h.realizedUsd), 2) + ' practice</div>'
     + '<div class="loot-lines">' + lines.map(l => '<div>' + esc(l) + '</div>').join('') + '</div>'
     + '<div class="loot-rcpt mono">Tereno verdict at seal: ' + esc(String(h.checkVerdict || 'none').toUpperCase()) + ' · PredictAsiaX settled ' + esc(h.resolution.outcome) + (h.resolution.settledAt ? ' on ' + esc(String(h.resolution.settledAt).slice(0, 10)) : '') + '</div>'
     + '<div class="t-dim" style="margin-top:6px;">' + esc(calibrationText(term.paper && term.paper.calibration)) + '</div>'
-    + '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn accent" data-loot-act="next">Next quest</button><button type="button" class="btn secondary" data-loot-act="clip" data-trade="' + esc(h.id) + '">Share clip</button><button type="button" class="btn secondary" data-loot-act="party">Party</button></div>'
-    + '<div class="chip-compliance">PRACTICE · NOT FINANCIAL ADVICE · 18+ · Market data via PredictAsiaX · Intelligence by Tereno</div>';
-  updateRpgDialogue(won ? 'Resolved ' + h.resolution.outcome + '. Your side was right, and it was a checked call. That is the loot.' : 'Resolved ' + h.resolution.outcome + '. Your side missed, inside your limits, so the bankroll did its job. Next quest?', won ? 'LOOT · RIGHT' : 'LOOT · MISSED');
+    + '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn accent" data-loot-act="next">Next market</button><button type="button" class="btn secondary" data-loot-act="clip" data-trade="' + esc(h.id) + '">Share clip</button><button type="button" class="btn secondary" data-loot-act="party">Open calls</button></div>'
+    + '<div class="chip-compliance">Practice. Not financial advice. 18+. Market data via PredictAsiaX, checks by Tereno.</div>';
+  updateRpgDialogue(won ? 'Resolved ' + h.resolution.outcome + '. Your side was right, and it was a checked call. That is the loot.' : 'Resolved ' + h.resolution.outcome + '. Your side missed, inside your limits, so the bankroll did its job. Next one?');
   if (!h.lootSeenAt) fetch('/api/paper/loot-seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tradeId: h.id }) }).then(() => { h.lootSeenAt = new Date().toISOString(); renderParty(); }).catch(() => {});
 }
 document.getElementById('view-loot')?.addEventListener('click', (e) => {
@@ -3436,7 +2630,7 @@ function renderCalibrationCard() {
     const unit = term.side === 'no' ? 1 - r.price : r.price;
     term.order = { key: rowKey(r), side: term.side, sizeUsd: gate.size, price: unit, sealedAt: Date.now(), approvalId: null, step: 'sealed', fail: null };
     setOrderTimeline('sealed');
-    updateRpgDialogue('Sealed. Confirm it in my window: until you do, nothing is sent. A fill is never a win until the market resolves.', 'SEALED · AWAITING YOUR OK');
+    updateRpgDialogue('Sealed. Confirm it in my window: until you do, nothing is sent. A fill is never a win until the market resolves.');
     const data = await placeOrder();
     if (data && data.pending && data.approval) {
       term.order.approvalId = data.approval.id;
@@ -3445,7 +2639,7 @@ function renderCalibrationCard() {
       setOrderTimeline('sent');
     } else {
       setOrderTimeline('sealed', 'REJECTED');
-      updateRpgDialogue('The order was refused: ' + (data && data.error ? data.error : 'no answer') + '. Nothing was spent.', 'ORDER · REJECTED');
+      updateRpgDialogue('The order was refused: ' + (data && data.error ? data.error : 'no answer') + '. Nothing was spent.');
     }
     setTimeout(() => { btn.classList.remove('sealed'); fill.style.width = '0%'; renderTicket(); }, 1200);
   }
@@ -3480,7 +2674,7 @@ document.getElementById('ticketChecks')?.addEventListener('click', (e) => {
   if (o.state !== 'review') return;
   term.reviewAck[o.key] = true;
   renderTicket();
-  updateRpgDialogue('Noted: you read the caution (' + (o.reasons.length ? o.reasons.slice(0, 2).map(reasonText).join(', ') : 'review flags') + '). Size small if you go ahead.', 'ORACLE · CAUTION READ');
+  updateRpgDialogue('Noted: you read the caution (' + (o.reasons.length ? o.reasons.slice(0, 2).map(reasonText).join(', ') : 'review flags') + '). Size small if you go ahead.');
 });
 
 document.getElementById('gpShareClipBtn')?.addEventListener('click', async () => {
@@ -3490,16 +2684,15 @@ document.getElementById('gpShareClipBtn')?.addEventListener('click', async () =>
   const txt = 'NAMI // ORACLE RUN (' + side + ' @ ' + (r ? fmtPrice(r) : '—') + ')\\n"' + title + '"\\nMarket data via PredictAsiaX · Intelligence by Tereno (Practice/Sandbox · NFA)';
   try { await navigator.clipboard.writeText(txt); toast('Stream card copied for X / Kick!'); }
   catch { toast('Copy failed — summary printed in dialogue.'); }
-  updateRpgDialogue('Share card ready for X / Kick (no wallet or balances included): ' + txt.replace(/\\n/g, ' · '), 'SHARE · X / KICK');
+  updateRpgDialogue('Share card ready for X / Kick (no wallet or balances included): ' + txt.replace(/\\n/g, ' · '));
 });
 document.getElementById('gpSearch')?.addEventListener('input', () => renderGpRadar());
-document.getElementById('gpBackRadarBtn')?.addEventListener('click', () => setGameplayStage(1));
 document.getElementById('gpToggleObBtn')?.addEventListener('click', () => {
   const panel = document.getElementById('paxDetailPanel');
   if (!panel) return;
   const open = panel.classList.toggle('gp-open');
   panel.style.display = open ? 'block' : 'none';
-  document.getElementById('gpToggleObBtn').textContent = open ? '− Hide Order Book & Rules' : '+ Order Book & Rules';
+  document.getElementById('gpToggleObBtn').textContent = open ? 'Hide rules and order book' : 'Rules and order book';
 });
 document.getElementById('gpRunPaxQuoteBtn')?.addEventListener('click', runGameplayPaxQuote);
 document.getElementById('gpNextMissionBtn')?.addEventListener('click', () => setGameplayStage(1));
@@ -3552,10 +2745,8 @@ document.querySelector('#rpgDialogueDock .rpg-actions')?.addEventListener('click
 updateRpgChoicesForStage();
 
 let rpgTyper = 0;
-function updateRpgDialogue(text, tag) {
+function updateRpgDialogue(text) {
   const txtEl = document.getElementById('rpgDialogueText');
-  const tagEl = document.getElementById('rpgMoodTag');
-  if (tagEl && tag) tagEl.textContent = String(tag);
   if (!txtEl || !text) return;
   const full = String(text);
   if (rpgTyper) { clearInterval(rpgTyper); rpgTyper = 0; }
@@ -3571,15 +2762,6 @@ function updateRpgDialogue(text, tag) {
     }
   }, 16);
 }
-function syncRpgContext() {
-  const ctxEl = document.getElementById('rpgContextTag');
-  if (!ctxEl) return;
-  if (term && term.sel) {
-    ctxEl.textContent = String(term.sel.venue || '').toUpperCase() + ' · ' + String(term.sel.title || '').slice(0, 62) + ' (' + fmtPrice(term.sel) + ')';
-  } else {
-    ctxEl.textContent = 'PredictAsiaX Primary · Ready';
-  }
-}
 function renderGoals(goal, progress) {
   const g = goal || { active: false, bankrollUsd: 10, dailyTargetPct: 2, maxDailyLossPct: 5, venue: 'predictasiax' };
   const p = progress || {
@@ -3590,12 +2772,9 @@ function renderGoals(goal, progress) {
     progressPct: 0,
     stopTriggered: false,
   };
-  const pill = document.getElementById('hudGoalBtn');
-  if (pill) pill.textContent = (g.active ? 'LIMITS: ' : 'SET LIMITS: ') + '$' + g.bankrollUsd + ' · STOP ' + g.maxDailyLossPct + '%';
-  setTxt('orSysLimits', (g.active ? 'LIMITS $' : 'SET LIMITS $') + g.bankrollUsd + ' · STOP ' + g.maxDailyLossPct + '%');
   const statusPill = document.getElementById('goalStatusPill');
   if (statusPill) {
-    statusPill.textContent = p.stopTriggered ? 'STOP HIT · SEALS PAUSED' : (g.active ? 'ON · PRACTICE' : 'NOT SET');
+    statusPill.textContent = p.stopTriggered ? 'Stop hit, calls paused' : (g.active ? 'On' : 'Not set');
     statusPill.className = 'pill ' + (p.stopTriggered ? 'bad' : (g.active ? 'ok' : 'info'));
   }
   const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -3604,12 +2783,12 @@ function renderGoals(goal, progress) {
   setText('goalTargetUsd', (today >= 0 ? '+$' : '−$') + Math.abs(today).toFixed(2));
   setText('goalStopUsd', '-$' + Number(p.maxDailyLossUsd || 0).toFixed(2));
   setText('goalMaxPosUsd', '$' + Number(p.suggestedMaxPositionUsd || 1).toFixed(2));
-  setText('goalPctPill', 'STOP ' + stopUsed + '% USED');
+  setText('goalPctPill', stopUsed + '% of the stop used');
   setText('goalPnlVal', (p.currentPnlUsd >= 0 ? '+$' : '-$') + Math.abs(Number(p.currentPnlUsd || 0)).toFixed(2));
   const fill = document.getElementById('goalBarFill');
   if (fill) fill.style.width = stopUsed + '%';
   setText('goalMaxHint', '$' + Number(p.suggestedMaxPositionUsd || 1).toFixed(2) + ' (20% of bankroll' + (g.bankrollUsd <= 10 ? ', $1 cap up to $10)' : ', $25 cap)'));
-  setText('gpExecGoalBadge', '$' + g.bankrollUsd + ' · STOP ' + g.maxDailyLossPct + '%');
+  setText('gpExecGoalBadge', '$' + g.bankrollUsd + ', stop at ' + g.maxDailyLossPct + '%');
   setText('gpExecGoalAdvice', 'Max ' + usd(Number(p.suggestedMaxPositionUsd || 1), 2) + ' per setup · daily stop −' + usd(Number(p.maxDailyLossUsd || 0), 2) + ' · returns are never guaranteed.');
   renderMission();
   const candEl = document.getElementById('goalCandidates');
@@ -3619,8 +2798,8 @@ function renderGoals(goal, progress) {
     const pool = asiaRows.length ? asiaRows : paxRows;
     const top = pool.sort((a, b) => (b.volume24hUsd || 0) - (a.volume24hUsd || 0)).slice(0, 4);
     candEl.innerHTML = top.length
-      ? top.map(r => '<div class="goal-cand"><div style="min-width:0;"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;">' + esc(r.title) + '</div><div class="mono t-dim" style="font-size:11px;">YES ' + fmtPrice(r) + ' · VOL ' + fmtUsdShort(r.volume24hUsd) + ' · PREDICTASIAX</div></div><button type="button" class="btn secondary sm" data-goal-pick="' + esc(rowKey(r)) + '">Load</button></div>').join('')
-      : '<div class="empty">Open Markets tab to sync live PredictAsiaX Asia markets.</div>';
+      ? top.map(r => '<div class="goal-cand"><div><strong>' + esc(r.title) + '</strong><div class="t-dim">Yes ' + fmtPrice(r) + ', ' + fmtUsdShort(r.volume24hUsd) + ' today</div></div><button type="button" class="btn sm" data-goal-pick="' + esc(rowKey(r)) + '">Open</button></div>').join('')
+      : '<div class="empty">Open Markets to load them.</div>';
   }
 }
 async function saveGoalPayload(payload) {
@@ -3629,7 +2808,7 @@ async function saveGoalPayload(payload) {
   if (res.ok && data.ok) {
     renderGoals(data.goal, data.progress);
     const msg = 'Limits saved: $' + data.goal.bankrollUsd + ' practice bankroll, daily stop −$' + Number(data.progress.maxDailyLossUsd).toFixed(2) + ', max $' + Number(data.progress.suggestedMaxPositionUsd).toFixed(2) + ' per setup. I keep every seal inside them, and we check each quest on Tereno first.';
-    updateRpgDialogue(msg, 'LIMITS · PRACTICE');
+    updateRpgDialogue(msg);
     toast('Limits saved');
     refreshState();
   }
@@ -3660,13 +2839,6 @@ document.getElementById('goalCandidates')?.addEventListener('click', (e) => {
   switchView('investigate', true);
   if (row) setTimeout(() => { selectMarket(row); setGameplayStage(2); }, 80);
 });
-document.getElementById('rpgExpandBtn')?.addEventListener('click', () => {
-  const dock = document.getElementById('rpgDialogueDock');
-  const btn = document.getElementById('rpgExpandBtn');
-  if (!dock) return;
-  const exp = dock.classList.toggle('expanded');
-  if (btn) btn.textContent = exp ? 'Compact' : 'Expand';
-});
 document.getElementById('rpgForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   const inp = document.getElementById('rpgInput');
@@ -3683,7 +2855,7 @@ document.getElementById('rpgForm')?.addEventListener('submit', (e) => {
     saveGoalPayload({ active: true, bankrollUsd: bankroll, maxDailyLossPct: stopPct, venue: 'predictasiax', asiaFocus: true });
     return;
   }
-  updateRpgDialogue('Thinking about: "' + txt.slice(0, 90) + '"…', 'PROCESSING · TERENO');
+  updateRpgDialogue('Thinking about: "' + txt.slice(0, 90) + '"…');
   sendChat(txt);
 });
 
@@ -3705,57 +2877,33 @@ document.getElementById('chatScrim').addEventListener('click', closeChat);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
 
 /* Oracle Run shell (direction screens): top LV/streak, NAMI system block, clock, battle head. Real data only. */
-var orLatencyMs = null;
 var orLiveSince = null;
-const OR_REGION_COORDS = { korea: '37.5665° N, 126.9780° E', japan: '35.6762° N, 139.6503° E', china: '31.2304° N, 121.4737° E', sea: '1.3521° N, 103.8198° E', india: '19.0760° N, 72.8777° E', esports: '22.3193° N, 114.1694° E' };
-const OR_REGION_NAMES = { korea: 'KOREA', japan: 'JAPAN', china: 'GREATER CHINA', sea: 'SEA', india: 'INDIA', esports: 'ESPORTS' };
 function orRegionOf(r) {
   if (!r) return null;
   const text = r.title + ' ' + (r.category || '');
   for (const k of Object.keys(REGION_KEYWORDS)) if (REGION_KEYWORDS[k].test(text)) return k;
   return null;
 }
-function renderOrProgress(p, clsName) {
+function renderOrProgress(p) {
   setTxt('orLvNum', String(p.level));
   const bar = document.getElementById('orLvBar');
-  if (bar) {
-    const on = Math.round((p.pct || 0) / 10);
-    bar.innerHTML = Array.from({ length: 10 }, (_, i) => '<i' + (i < on ? ' class="on"' : '') + '></i>').join('');
-  }
-  setTxt('orStreakNum', p.streakDays + ' DAY' + (p.streakDays === 1 ? '' : 'S'));
-  setTxt('orSysClass', String(clsName || 'Rookie').toUpperCase() + ' · XP');
-  setTxt('orSysXp', p.levelXp + ' / ' + p.nextLevelXp);
-  const xb = document.getElementById('orSysXpBar');
-  if (xb) xb.style.width = (p.pct || 0) + '%';
-  renderOrCalib();
-}
-function renderOrCalib() {
-  const c = term && term.paper ? term.paper.calibration : null;
-  const cb = document.getElementById('orSysCalibBar');
-  if (!c) { setTxt('orSysCalib', '—'); if (cb) cb.style.width = '0%'; return; }
-  if (!c.shown) { setTxt('orSysCalib', c.n + ' / 10 CALLS'); if (cb) cb.style.width = Math.min(100, c.n * 10) + '%'; return; }
-  setTxt('orSysCalib', 'BRIER ' + c.brier.toFixed(3));
-  if (cb) cb.style.width = Math.max(4, Math.round((1 - Math.min(0.25, c.brier) / 0.25) * 100)) + '%';
+  if (bar) bar.style.width = (p.pct || 0) + '%';
+  setTxt('orStreakNum', p.streakDays + ' day' + (p.streakDays === 1 ? '' : 's'));
 }
 function renderOrBattleHead(r) {
   const reg = orRegionOf(r);
-  const venue = r.venue === 'predictasiax' ? 'PREDICTASIAX' : String(r.venue).toUpperCase();
-  setTxt('orKicker', '[ ' + (reg ? OR_REGION_NAMES[reg] + ' · ' : '') + venue + ' ]');
+  const venue = r.venue === 'predictasiax' ? 'PredictAsiaX' : String(r.venue);
   const exp = r.endDate ? String(r.endDate).slice(0, 10) : null;
-  setTxt('orChartMeta', 'VOL ' + fmtUsdShort(r.volume24hUsd) + (exp ? ' · EXP ' + exp : '') + ' · SOURCE: ' + venue);
+  setTxt('orKicker', (reg ? REGION_LABELS[reg] + ', ' : '') + venue + (exp ? ', ends ' + exp : ''));
+  setTxt('orChartMeta', fmtUsdShort(r.volume24hUsd) + ' traded today');
 }
 setInterval(() => {
-  const d = new Date();
-  setTxt('orClock', String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' UTC');
   if (orLiveSince && Number.isFinite(orLiveSince)) {
     const sec = Math.max(0, Math.floor((Date.now() - orLiveSince) / 1000));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
     setTxt('orLiveClock', (h > 99 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0')));
   } else setTxt('orLiveClock', '');
-  const reg = typeof gameplay !== 'undefined' && OR_REGION_NAMES[gameplay.filter] ? OR_REGION_NAMES[gameplay.filter] : 'ASIA';
-  setTxt('orRegion', reg);
 }, 1000);
-document.getElementById('orSysLimits')?.addEventListener('click', () => switchView('goals', true));
 document.getElementById('orLvBtn')?.addEventListener('click', () => switchView('profile', true));
 
 /* F5 · Live (Kick): overlay scene, Crowd vs NAMI tally, overlay URL. Votes never reach orders (R-C3). */
@@ -3768,7 +2916,7 @@ function renderLive(v) {
   const pill = document.getElementById('gpKickPill');
   if (pill) {
     pill.className = 'live-pill' + (chatOn ? ' on' : '');
-    pill.lastChild.textContent = chatOn ? 'KICK · ' + String(v.chat.channel).toUpperCase() : v.chat && v.chat.status === 'connecting' ? 'KICK · CONNECTING' : v.chat && v.chat.status === 'error' ? 'KICK · ERROR' : 'KICK · OFF';
+    pill.lastChild.textContent = chatOn ? 'Kick, ' + String(v.chat.channel) : v.chat && v.chat.status === 'connecting' ? 'Kick is connecting' : v.chat && v.chat.status === 'error' ? 'Kick did not answer' : 'Kick is off';
   }
   const ch = document.getElementById('kickChannel');
   if (ch && document.activeElement !== ch) ch.value = v.kickChannel ? 'kick.com/' + v.kickChannel : '';
@@ -3779,8 +2927,8 @@ function renderLive(v) {
   if (tug) tug.style.opacity = chatOn && c.total ? '1' : '0.45';
   const yes = document.getElementById('gpCrowdYes');
   if (yes) yes.style.width = (chatOn && c.yesPct != null ? Math.max(2, Math.min(98, c.yesPct)) : 50) + '%';
-  setTxt('gpCrowdYesLbl', chatOn && c.yesPct != null ? 'CHAT YES ' + c.yesPct + '%' : 'CHAT YES —');
-  setTxt('gpCrowdNoLbl', chatOn && c.yesPct != null ? (100 - c.yesPct) + '% NO · ' + c.total : '— NO');
+  setTxt('gpCrowdYesLbl', chatOn && c.yesPct != null ? 'Chat yes ' + c.yesPct + '%' : 'Chat yes');
+  setTxt('gpCrowdNoLbl', chatOn && c.yesPct != null ? (100 - c.yesPct) + '% no, ' + c.total + ' votes' : 'no');
   const box = document.getElementById('gpCrowdChat');
   if (box) {
     box.textContent = '';
@@ -3802,7 +2950,7 @@ function loadLive() {
 }
 function postLive(patch) {
   return fetch('/api/live', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) })
-    .then(r => r.json()).then(v => { if (v && v.ok) renderLive(v); else if (v && v.error) updateRpgDialogue(v.error, 'LIVE · KICK'); }).catch(() => {});
+    .then(r => r.json()).then(v => { if (v && v.ok) renderLive(v); else if (v && v.error) updateRpgDialogue(v.error); }).catch(() => {});
 }
 function pushLiveFocus() {
   if (gameplay.stage !== 2 && gameplay.stage !== 3) return;
@@ -3826,10 +2974,10 @@ document.getElementById('kickForm').addEventListener('submit', (e) => {
 });
 document.querySelectorAll('#liveScenes [data-scene]').forEach(b => b.addEventListener('click', () => postLive({ scene: b.getAttribute('data-scene') })));
 document.getElementById('overlayCopyBtn').addEventListener('click', () => {
-  if (liveState && liveState.overlayUrl && navigator.clipboard) navigator.clipboard.writeText(liveState.overlayUrl).then(() => updateRpgDialogue('Overlay URL copied. In OBS: Sources › + › Browser, paste it, 1920×1080.', 'LIVE · OVERLAY')).catch(() => {});
+  if (liveState && liveState.overlayUrl && navigator.clipboard) navigator.clipboard.writeText(liveState.overlayUrl).then(() => updateRpgDialogue('Overlay URL copied. In OBS: Sources › + › Browser, paste it, 1920×1080.')).catch(() => {});
 });
 document.getElementById('overlayRotateBtn').addEventListener('click', () => {
-  fetch('/api/live/rotate', { method: 'POST' }).then(r => r.json()).then(v => { renderLive(v); updateRpgDialogue('New overlay URL. The old one stopped working: update the Browser source in OBS.', 'LIVE · OVERLAY'); }).catch(() => {});
+  fetch('/api/live/rotate', { method: 'POST' }).then(r => r.json()).then(v => { renderLive(v); updateRpgDialogue('New overlay URL. The old one stopped working: update the Browser source in OBS.'); }).catch(() => {});
 });
 document.addEventListener('keydown', (e) => {
   if (gameplay.stage !== 3 || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -4063,7 +3211,7 @@ document.getElementById('invGraphBtn').addEventListener('click', async () => {
     const data = await res.json();
     if (data.ok && data.status === 200) {
       out.innerHTML = '<div class="graph-banner hit"><strong>Shared record found</strong> for ' + esc(short(target)) + '.</div>'
-        + '<div class="verdict-box allow"><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12px;">' + esc(JSON.stringify(data.data, null, 2).slice(0, 2400)) + '</pre></div>';
+        + '<div class="verdict-box allow"><pre style="white-space:pre-wrap;font-family:var(--mono);">' + esc(JSON.stringify(data.data, null, 2).slice(0, 2400)) + '</pre></div>';
     } else {
       out.innerHTML = '<div class="graph-banner seed"><strong>No shared record yet (' + esc(String(data.status || res.status)) + ').</strong> ' + esc((data.data && (data.data.message || data.data.error)) || 'Nobody has verified this yet, or reading needs credits. Solve one quest under Work to unlock free reads.') + '</div>';
     }
@@ -4262,7 +3410,7 @@ function renderNetworkWidgets(net) {
 
   document.getElementById('workSuggestedBox').innerHTML = job
     ? esc(job.title)
-      + '<div class="card-sub" style="margin-top:8px;font-size:14px;font-weight:400;">'
+      + '<div class="card-sub" style="margin-top:8px;font-weight:400;">'
       + '<span class="t-money mono">' + esc(job.rewardCopy) + '</span> · ' + esc(job.type) + ' · <span class="mono">' + esc(short(job.target)) + '</span></div>'
       + (job.reason ? '<div class="stat-sub" style="margin-top:6px;font-weight:400;">' + esc(job.reason) + '</div>' : '')
     : 'No open work right now. NAMI will tell you when something opens.';
@@ -4549,7 +3697,7 @@ function needsYouItems(s) {
     items.push({ title: job.title, desc: job.rewardCopy + (job.reason ? ' · ' + job.reason : ''), btn: 'Start', attrs: 'data-action="start-job"', primary: true, amount: '' });
   }
   if (!s.intelWalletAddress && !s.prepaidKeyConfigured && b.creditsEarnedTotalUsd <= 0) {
-    items.push({ title: 'Earn your first credit', desc: 'Solve one quest with no wallet and no USDC. Tereno pays you in check credits.', btn: 'Open Missions', attrs: 'data-jump="work"' });
+    items.push({ title: 'Earn your first credit', desc: 'Solve one quest with no wallet and no USDC. Tereno pays you in check credits.', btn: 'Open contracts', attrs: 'data-jump="work"' });
   }
   if (s.watcher && s.watcher.paused && !b.killSwitchActive) {
     items.push({ title: 'Watching is paused', desc: 'NAMI is not looking for new launches or quests.', btn: 'Resume', attrs: 'data-jump="work"' });
@@ -4597,16 +3745,16 @@ function renderToday() {
   const hitPct = b.totalCalls > 0 ? Math.round(((b.cacheHitsTotal + b.partialHitsTotal) / b.totalCalls) * 100) : 0;
   const arrow = '<div class="loop-arrow" aria-hidden="true">' + icon('arrow', 18) + '</div>';
   document.getElementById('homeLoop').innerHTML =
-    '<div class="card stat"><div class="stat-top"><span class="eyebrow">01 · Work</span><span class="t-money">' + (quests.length + bounties.length) + ' open</span></div>'
+    '<div class="card stat"><div class="stat-top"><span>Work</span><span class="t-money">' + (quests.length + bounties.length) + ' open</span></div>'
     + '<div class="stat-val">' + creditsRows.length + ' <small>jobs paid</small></div>'
     + '<div class="stat-sub">Solved on your own RPC. $0 gas. ' + quests.length + ' quests · ' + bounties.length + ' bounties waiting.</div></div>'
     + arrow
-    + '<div class="card stat"><div class="stat-top"><span class="eyebrow">02 · Earn</span><span class="t-dim">' + hitPct + '% reused</span></div>'
+    + '<div class="card stat"><div class="stat-top"><span>Earn</span><span class="t-dim">' + hitPct + '% reused</span></div>'
     + '<div class="stat-val">' + usd(b.creditsEarnedTotalUsd, 3) + ' <small>credits</small></div>'
     + '<div class="meter"><div class="meter-fill money" style="width:' + (b.creditsEarnedTotalUsd > 0 ? Math.min(100, (b.creditsRedeemedTotalUsd / Math.max(b.creditsEarnedTotalUsd, 0.0001)) * 100) : 0) + '%;"></div></div>'
     + '<div class="stat-sub">' + usd(b.creditsRedeemedTotalUsd, 3) + ' already spent on checks. Credits only pay for checks.</div></div>'
     + arrow
-    + '<div class="card stat"><div class="stat-top"><span class="eyebrow">03 · Deploy</span><span class="' + (s.safety.dryRun ? 't-gain' : 't-risk') + '">' + (s.safety.dryRun ? 'Practice' : 'Live') + '</span></div>'
+    + '<div class="card stat"><div class="stat-top"><span>Checks</span><span class="' + (s.safety.dryRun ? 't-gain' : 't-risk') + '">' + (s.safety.dryRun ? 'Practice' : 'Live') + '</span></div>'
     + '<div class="stat-val">' + b.totalCalls + ' <small>checks run</small></div>'
     + '<div class="stat-sub">' + (s.safety.executionEnabled ? 'Trade wallet can sign. ' : 'Trades are simulated. ') + 'The trade wallet is always separate from the work wallet.</div></div>';
 
@@ -4663,13 +3811,13 @@ function renderToday() {
 
 function renderMarketsStrip(s) {
   const launches = (s.discoveries && s.discoveries.launches) || [];
-  document.getElementById('navMarketsBadge').textContent = launches.length ? launches.length + ' new' : '';
+  document.getElementById('navMarketsBadge').textContent = '';
   const V = { allow: ['Safe', 'var(--gain)'], review: ['Review', 'var(--money)'], block: ['Trap', 'var(--risk)'] };
   document.getElementById('marketStrip').innerHTML = launches.length
     ? launches.slice(0, 12).map(l => {
         const v = V[l.verdict] || ['Unchecked', 'var(--dim)'];
         return '<button type="button" class="mchip" role="listitem" data-audit-address="' + esc(l.subject) + '">'
-          + '<span class="mchip-top"><span>BASE</span><span class="vdot" style="color:' + v[1] + ';">' + v[0] + '</span></span>'
+          + '<span class="mchip-top"><span>Base</span><span class="vdot" style="color:' + v[1] + ';">' + v[0] + '</span></span>'
           + '<span class="mchip-name">' + esc(l.title) + '</span>'
           + '<span class="mchip-top"><span>' + esc(short(l.subject)) + '</span><span>Check →</span></span></button>';
       }).join('')
@@ -4684,22 +3832,19 @@ function statTile(label, value, sub, pct, cls) {
 }
 
 async function refreshState() {
-  const t0 = performance.now();
   const res = await fetch('/api/state');
   const s = await res.json();
-  orLatencyMs = Math.round(performance.now() - t0);
   currentState = s;
-  setTxt('orSysVer', 'v' + s.version);
-  setTxt('orFootVer', 'v' + s.version + ' // PRACTICE');
-  setTxt('orLatency', orLatencyMs + 'ms');
+  setTxt('orFootVer', 'v' + s.version);
   const b = s.budget;
 
   document.getElementById('verTag').textContent = 'v' + s.version;
-  document.getElementById('navEconBadge').textContent = usd(b.intelSpentTodayUsd, 2);
+  setTxt('daySpend', usd(b.intelSpentTodayUsd, 2) + ' of ' + usd(b.intelDailyCapUsd, 2));
+  document.getElementById('daySpendBar').style.width = (b.intelDailyCapUsd > 0 ? Math.min(100, (b.intelSpentTodayUsd / b.intelDailyCapUsd) * 100) : 0) + '%';
 
   const killBtn = document.getElementById('killBtn');
-  document.getElementById('killBtnLabel').textContent = b.killSwitchActive ? 'Stopped — release' : 'Stop everything';
-  killBtn.className = 'nav-btn kill-btn' + (b.killSwitchActive ? ' active' : '');
+  document.getElementById('killBtnLabel').textContent = b.killSwitchActive ? 'Let her work' : 'Stop her';
+  killBtn.className = 'btn kill-btn' + (b.killSwitchActive ? ' active' : '');
   killBtn.onclick = async () => {
     await fetch('/api/kill-switch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ active: !b.killSwitchActive, reason: 'dashboard_toggle' }) });
     refreshState();
@@ -4721,7 +3866,7 @@ async function refreshState() {
   if (workAutoPill && workAutoBtn) {
     workAutoPill.textContent = aut.autoSolveQuests ? 'Auto-submit ON (session)' : 'Manual approval';
     workAutoPill.className = 'pill ' + (aut.autoSolveQuests ? 'ok' : '');
-    workAutoBtn.textContent = aut.autoSolveQuests ? 'Turn off $0 auto-work' : 'Enable $0 auto-work';
+    workAutoBtn.textContent = aut.autoSolveQuests ? 'Turn off $0 auto-work' : 'Let her take $0 work';
   }
   const autPill = document.getElementById('autonomyPill');
   if (autPill) {
@@ -5006,7 +4151,7 @@ function maybeStartOracle(s) {
   if (!o.firstRun || shown || userPickedView) return;
   try { localStorage.setItem('nami.firstReplay.v1', '1'); } catch {}
   openReplay(false);
-  setTimeout(() => updateRpgDialogue('Welcome. Your home board is ' + (REGION_LABELS[o.region] || 'Asia') + ' and your limits are set. First move: a Replay, a market that already resolved. Call it, hold to seal, and I reveal how it ended.', 'FIRST PLAY · REPLAY'), 1600);
+  setTimeout(() => updateRpgDialogue('Welcome. Your home board is ' + (REGION_LABELS[o.region] || 'Asia') + ' and your limits are set. First move: a Replay, a market that already resolved. Call it, hold to seal, and I reveal how it ended.'), 1600);
 }
 function maybeOpenWizard(s) {
   if (wiz.open || wizardDone()) return;
@@ -5038,7 +4183,7 @@ function renderWizard() {
       ['bodyguard', 'Check before I sign', 'Waits for you to paste a contract or token, then answers allow, review or block.'],
     ];
     body.innerHTML = '<div class="wiz-choice">' + opts.map(([id, t, d]) => '<button type="button" data-wiz-mission="' + id + '" aria-pressed="' + (wiz.mission === id) + '"><strong>' + esc(t) + '</strong><small>' + esc(d) + '</small></button>').join('') + '</div>'
-      + '<p class="card-sub" style="margin-top:10px;">You can run all three later from Missions.</p>';
+      + '<p class="card-sub" style="margin-top:10px;">You can run all three later from Work.</p>';
   } else if (wiz.step === 1) {
     title.textContent = 'Set the spending limits';
     const caps = s.caps || {};
@@ -5249,13 +4394,13 @@ function currentCheck() {
   return o.state === 'allow' || o.state === 'review' || o.state === 'block' ? o.state : null;
 }
 function oracleChipHtml(o) {
-  if (o.state === 'allow') return '<span class="buff-chip allow">✓ RULES CLEAR</span>';
-  if (o.state === 'review') return '<span class="buff-chip warn">⚠ ORACLE: REVIEW</span>';
-  if (o.state === 'block') return '<span class="buff-chip block">✕ BLOCKED: RISK</span>';
-  if (o.state === 'checking') return '<span class="buff-chip info">◌ CHECKING WITH TERENO</span>';
-  if (o.state === 'stale') return '<span class="buff-chip warn">○ CHECK EXPIRED</span>';
-  if (o.notRun) return '<span class="buff-chip warn">○ CHECK DID NOT RUN</span>';
-  return '<span class="buff-chip warn">○ UNSCANNED</span>';
+  if (o.state === 'allow') return '<span class="buff-chip allow">No red flags</span>';
+  if (o.state === 'review') return '<span class="buff-chip warn">Read the caution</span>';
+  if (o.state === 'block') return '<span class="buff-chip block">Risk flags</span>';
+  if (o.state === 'checking') return '<span class="buff-chip info">Checking</span>';
+  if (o.state === 'stale') return '<span class="buff-chip warn">Check expired</span>';
+  if (o.notRun) return '<span class="buff-chip warn">Check did not run</span>';
+  return '<span class="buff-chip warn">Unchecked</span>';
 }
 function reasonText(code) {
   return String(code || '').replace(/_/g, ' ').toLowerCase();
@@ -5348,9 +4493,8 @@ function selectMarket(r) {
   term.paxDetail = null;
   term.side = r.kind === 'token' ? 'long' : 'yes';
   term.candles = [];
-  syncRpgContext();
   if (r && r.venue === 'predictasiax' && (gameplay.mode === 'pro' || gameplay.stage >= 2)) {
-    updateRpgDialogue('Target locked: "' + r.title + '" (observed YES ' + fmtPrice(r) + ', vol ' + fmtUsdShort(r.volume24hUsd) + '). Inspect the cyberpunk curve, then run [1] Tereno Intel to audit rules & independent evidence.', 'STAGE 02 · TARGET LOCK');
+    updateRpgDialogue('Target locked: "' + r.title + '" (observed YES ' + fmtPrice(r) + ', vol ' + fmtUsdShort(r.volume24hUsd) + '). Inspect the cyberpunk curve, then run [1] Tereno Intel to audit rules & independent evidence.');
   }
   renderTermHead();
   renderTermList();
@@ -5484,8 +4628,8 @@ function renderTermHead() {
       const pct = Math.max(4, Math.min(96, Math.round(r.price * 100)));
       tugBar.style.display = 'flex';
       document.getElementById('gpTugYesFill').style.width = pct + '%';
-      document.getElementById('gpTugYes').textContent = 'YES ' + fmtPrice(r);
-      document.getElementById('gpTugNo').textContent = 'NO ' + fmtPrice(r, 1 - r.price);
+      document.getElementById('gpTugYes').textContent = 'Yes ' + fmtPrice(r);
+      document.getElementById('gpTugNo').textContent = 'No ' + fmtPrice(r, 1 - r.price);
       document.getElementById('gpTugSpark').style.left = pct + '%';
     } else {
       tugBar.style.display = 'none';
@@ -5500,9 +4644,9 @@ function renderTermHead() {
 function renderOracleBuffs() {
   const o = oracleState();
   const chips = [oracleChipHtml(o)];
-  if (o.subjective && (o.state === 'allow' || o.state === 'review')) chips.push('<span class="buff-chip warn">⚠ ORACLE: SUBJECTIVE</span>');
-  if (term.sel && (term.sel.liquidityUsd || 0) >= 5000) chips.push('<span class="buff-chip info">◆ LIQUIDITY OK</span>');
-  else if (term.sel) chips.push('<span class="buff-chip warn">◆ THIN LIQUIDITY</span>');
+  if (o.subjective && (o.state === 'allow' || o.state === 'review')) chips.push('<span class="buff-chip warn">Subjective rules</span>');
+  if (term.sel && (term.sel.liquidityUsd || 0) >= 5000) chips.push('<span class="buff-chip info">Easy to exit</span>');
+  else if (term.sel) chips.push('<span class="buff-chip warn">Thin market</span>');
   const html = chips.join('');
   const b1 = document.getElementById('arenaBuffs');
   const b2 = document.getElementById('ticketBuffs');
@@ -5517,7 +4661,7 @@ function renderOracleBuffs() {
   }
 }
 
-async function loadHistory() {
+async function loadHistory(retried) {
   const r = term.sel;
   if (!r) return;
   const empty = document.getElementById('chartEmpty');
@@ -5533,8 +4677,10 @@ async function loadHistory() {
     empty.style.display = term.candles.length ? 'none' : 'flex';
     if (!term.candles.length) empty.textContent = data.ok ? 'No trades in this range yet.' : ('Chart unavailable: ' + (data.error || 'unknown error'));
   } catch (err) {
+    if (term.sel !== r) return;
+    if (retried !== true) { setTimeout(() => { if (term.sel === r) loadHistory(true); }, 1500); return; }
     term.candles = [];
-    empty.textContent = 'Chart unavailable: ' + err;
+    empty.textContent = 'The chart did not load. Pick a range to try again.';
   }
   drawChart();
 }
@@ -5564,45 +4710,22 @@ function drawChart() {
   const step = (W - padL - padR) / n;
   const X = (i) => padL + step * (i + 0.5);
   const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * plotH;
-  const ORANGE = '#FF4F00';
-  const CYAN = '#00F0FF';
+  const ORANGE = '#ff5a4c';
+  const CYAN = '#22d3f0';
   const monoFont = getComputedStyle(document.body).getPropertyValue('--mono');
 
-  // Cyberpunk deep radial cyber-glow backdrop
-  const bgGlow = ctx.createRadialGradient(W * 0.62, padT + plotH * 0.35, 10, W * 0.55, padT + plotH * 0.5, W * 0.65);
-  bgGlow.addColorStop(0, 'rgba(0, 240, 255, 0.085)');
-  bgGlow.addColorStop(0.55, 'rgba(255, 79, 0, 0.045)');
-  bgGlow.addColorStop(1, 'rgba(7, 7, 12, 0)');
-  ctx.fillStyle = bgGlow;
-  ctx.fillRect(padL, padT, W - padL - padR, plotH);
-
-  // Corner holographic HUD targeting brackets
-  const bLen = 12;
-  ctx.strokeStyle = 'rgba(0, 240, 255, 0.55)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  // top-left
-  ctx.moveTo(padL, padT + bLen); ctx.lineTo(padL, padT); ctx.lineTo(padL + bLen, padT);
-  // top-right
-  ctx.moveTo(W - padR - bLen, padT); ctx.lineTo(W - padR, padT); ctx.lineTo(W - padR, padT + bLen);
-  // bottom-left
-  ctx.moveTo(padL, padT + plotH - bLen); ctx.lineTo(padL, padT + plotH); ctx.lineTo(padL + bLen, padT + plotH);
-  // bottom-right
-  ctx.moveTo(W - padR - bLen, padT + plotH); ctx.lineTo(W - padR, padT + plotH); ctx.lineTo(W - padR, padT + plotH - bLen);
-  ctx.stroke();
-
-  // Cyber radar grid (horizontal + vertical) & crisp y labels
-  ctx.font = '10.5px ' + monoFont;
+  // Grid and price labels
+  ctx.font = '600 13px ' + monoFont;
   ctx.textBaseline = 'middle';
   for (let g = 0; g <= 4; g++) {
     const v = lo + (hi - lo) * (g / 4);
     const y = Y(v);
-    ctx.strokeStyle = g === 2 ? 'rgba(0, 240, 255, 0.14)' : 'rgba(0, 240, 255, 0.065)';
+    ctx.strokeStyle = g === 2 ? 'rgba(201, 188, 174, 0.14)' : 'rgba(201, 188, 174, 0.065)';
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 6]);
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(0, 240, 255, 0.65)';
+    ctx.fillStyle = 'rgba(201, 188, 174, 0.65)';
     ctx.fillText(fmtPrice(r, v), W - padR + 8, y);
   }
   const ticks = 5;
@@ -5610,7 +4733,7 @@ function drawChart() {
   for (let t = 0; t < ticks; t++) {
     const i = Math.floor((n - 1) * (t / (ticks - 1)));
     const x = X(i);
-    ctx.strokeStyle = 'rgba(255, 79, 0, 0.065)';
+    ctx.strokeStyle = 'rgba(255, 90, 76, 0.065)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
     const d = new Date(c[i].t);
@@ -5620,53 +4743,39 @@ function drawChart() {
   }
 
   if (pred) {
-    // Holographic spectrum bars along bottom baseline (momentum / volume texture)
-    const barBase = padT + plotH;
-    const barW = Math.max(1.5, Math.min(6, step * 0.45));
-    for (let i = 0; i < n; i++) {
-      const k = c[i];
-      const prevC = i > 0 ? c[i - 1].c : k.o;
-      const delta = Math.abs(k.c - prevC);
-      const normV = vmax > 0 ? (k.v / vmax) : Math.min(1, delta * 18 + 0.12);
-      const bh = Math.max(4, normV * Math.min(34, plotH * 0.18));
-      ctx.fillStyle = k.c >= prevC ? 'rgba(0, 240, 255, 0.18)' : 'rgba(255, 79, 0, 0.22)';
-      ctx.fillRect(X(i) - barW / 2, barBase - bh, barW, bh);
-    }
-
     // Two lines, as in the direction screen: YES (cyan) and NO (pink = 1 − YES).
-    const PINK = '#FF2E88';
+    const PINK = '#ff4f9a';
     const yesGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    yesGrad.addColorStop(0, 'rgba(0, 229, 255, 0.16)');
-    yesGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+    yesGrad.addColorStop(0, 'rgba(34, 211, 240, 0.16)');
+    yesGrad.addColorStop(1, 'rgba(34, 211, 240, 0)');
     ctx.beginPath();
     c.forEach((k, i) => { i ? ctx.lineTo(X(i), Y(k.c)) : ctx.moveTo(X(i), Y(k.c)); });
     ctx.lineTo(X(n - 1), padT + plotH); ctx.lineTo(X(0), padT + plotH); ctx.closePath();
     ctx.fillStyle = yesGrad; ctx.fill();
-    const line = (val, color, glow) => {
+    const line = (val, color) => {
       ctx.save();
-      ctx.shadowColor = glow; ctx.shadowBlur = 12;
-      ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+      ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineJoin = 'round';
       ctx.beginPath();
       c.forEach((k, i) => { const v = val(k); i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); });
       ctx.stroke();
       ctx.restore();
     };
-    line(k => 1 - k.c, PINK, 'rgba(255, 46, 136, 0.8)');
-    line(k => k.c, '#00E5FF', 'rgba(0, 229, 255, 0.85)');
-    ctx.font = '700 11px ' + monoFont;
+    line(k => 1 - k.c, PINK);
+    line(k => k.c, '#3fd8f2');
+    ctx.font = '600 14px ' + monoFont;
     ctx.textBaseline = 'middle';
     const lastYes = c[n - 1].c;
     ctx.fillStyle = PINK; ctx.fillText('NO', Math.max(padL, X(n - 1) - 26), Y(1 - lastYes) + (lastYes > 0.5 ? 12 : -12));
-    ctx.fillStyle = '#00E5FF'; ctx.fillText('YES', Math.max(padL, X(n - 1) - 30), Y(lastYes) + (lastYes > 0.5 ? -12 : 12));
+    ctx.fillStyle = '#3fd8f2'; ctx.fillText('YES', Math.max(padL, X(n - 1) - 30), Y(lastYes) + (lastYes > 0.5 ? -12 : 12));
   } else {
     // volume
     const vy0 = H - padB;
     c.forEach((k, i) => {
       const h = vmax > 0 ? (k.v / vmax) * volH : 0;
-      ctx.fillStyle = k.c >= k.o ? 'rgba(0,240,255,0.32)' : 'rgba(255,79,0,0.28)';
+      ctx.fillStyle = k.c >= k.o ? 'rgba(34, 211, 240,0.32)' : 'rgba(255, 90, 76,0.28)';
       ctx.fillRect(X(i) - Math.max(1, step * 0.35), vy0 - h, Math.max(1, step * 0.7), h);
     });
-    // candles: up = electric cyan, down = neon orange
+    // candles
     const bw = Math.max(1, step * 0.62);
     c.forEach((k, i) => {
       const up = k.c >= k.o;
@@ -5677,20 +4786,18 @@ function drawChart() {
       const y1 = Y(Math.max(k.o, k.c)), y2 = Y(Math.min(k.o, k.c));
       const bh = Math.max(1, y2 - y1);
       if (up) { ctx.fillStyle = CYAN; ctx.fillRect(x - bw / 2, y1, bw, bh); }
-      else { ctx.fillStyle = '#0B0B10'; ctx.fillRect(x - bw / 2, y1, bw, bh); ctx.strokeRect(x - bw / 2 + 0.5, y1 + 0.5, Math.max(0, bw - 1), Math.max(0, bh - 1)); }
+      else { ctx.fillStyle = '#0d0a0a'; ctx.fillRect(x - bw / 2, y1, bw, bh); ctx.strokeRect(x - bw / 2 + 0.5, y1 + 0.5, Math.max(0, bw - 1), Math.max(0, bh - 1)); }
     });
   }
 
-  // Last price horizontal laser + glowing chamfered tag + holographic target reticle
+  // Last price: a dashed line and a tag on the axis
   const last = c[n - 1].c;
   const ly = Y(last);
   const lx = X(n - 1);
-  ctx.strokeStyle = 'rgba(0, 240, 255, 0.55)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = 'rgba(201, 188, 174, 0.55)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
   ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(W - padR, ly); ctx.stroke(); ctx.setLineDash([]);
 
-  // Glowing neon price badge on right axis
   ctx.save();
-  ctx.shadowColor = 'rgba(255, 79, 0, 0.75)'; ctx.shadowBlur = 10;
   ctx.fillStyle = ORANGE;
   ctx.beginPath();
   ctx.moveTo(W - padR + 2, ly - 10);
@@ -5701,17 +4808,12 @@ function drawChart() {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#07070A'; ctx.textBaseline = 'middle'; ctx.font = '700 11px ' + monoFont;
+  ctx.fillStyle = '#0d0a0a'; ctx.textBaseline = 'middle'; ctx.font = '600 14px ' + monoFont;
   ctx.fillText(fmtPrice(r, last), W - padR + 6, ly);
 
   if (pred) {
-    // Concentric holographic target rings at live point
     ctx.save();
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.55)'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(lx, ly, 12, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 79, 0, 0.85)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(lx, ly, 7, 0, Math.PI * 2); ctx.stroke();
-    ctx.shadowColor = CYAN; ctx.shadowBlur = 16; ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#f6ede0';
     ctx.beginPath(); ctx.arc(lx, ly, 3.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
@@ -5721,7 +4823,7 @@ function drawChart() {
   if (term.hover >= 0 && term.hover < n) {
     const k = c[term.hover];
     const x = X(term.hover), y = Y(k.c);
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.65)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(201, 188, 174, 0.65)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke(); ctx.setLineDash([]);
     // Glowing diamond reticle
     ctx.save();
@@ -5729,7 +4831,7 @@ function drawChart() {
     ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill();
     ctx.restore();
     const d = new Date(k.t);
-    tip.innerHTML = '<div class="mono" style="color:var(--cyan);font-size:10px;">' + d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>'
+    tip.innerHTML = '<div class="mono" style="color:var(--cyan);">' + d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>'
       + (pred ? '<div class="mono">YES <strong style="color:#FF4F00;">' + fmtPrice(r, k.c) + '</strong></div>'
               : '<div class="mono">O ' + fmtPrice(r, k.o) + ' · H ' + fmtPrice(r, k.h) + '</div><div class="mono">L ' + fmtPrice(r, k.l) + ' · C <strong style="color:#00F0FF;">' + fmtPrice(r, k.c) + '</strong></div><div class="t-dim">Vol ' + fmtUsdShort(k.v) + '</div>');
     tip.style.display = 'block';
@@ -5758,18 +4860,19 @@ function renderTicket() {
   if (!r) { seg.innerHTML = ''; btn.disabled = true; if (sealBtn) sealBtn.disabled = true; return; }
   seg.innerHTML = r.kind === 'token'
     ? '<button type="button" class="side-btn active" data-side="long">Buy ' + esc(r.symbol) + '</button><button type="button" class="side-btn" disabled title="Selling short is not available">Sell</button>'
-    : '<button type="button" class="side-btn' + (term.side === 'yes' ? ' active' : '') + '" data-side="yes">YES · ' + fmtPrice(r) + '</button><button type="button" class="side-btn no' + (term.side === 'no' ? ' active' : '') + '" data-side="no">NO · ' + fmtPrice(r, 1 - r.price) + '</button>';
+    : '<button type="button" class="side-btn' + (term.side === 'yes' ? ' active' : '') + '" data-side="yes">Yes ' + fmtPrice(r) + '</button><button type="button" class="side-btn no' + (term.side === 'no' ? ' active' : '') + '" data-side="no">No ' + fmtPrice(r, 1 - r.price) + '</button>';
   const size = Number(document.getElementById('orderSize').value || 0);
   const unit = term.side === 'no' ? 1 - r.price : r.price;
   const qty = unit > 0 ? size / unit : 0;
   const cash = term.paper ? term.paper.cashUsd : null;
   const cap = currentState && currentState.goalProgress ? Number(currentState.goalProgress.suggestedMaxPositionUsd || 0) : 0;
   document.getElementById('orderCalc').innerHTML =
-    '<div class="kvline"><span>MAX LOSS</span><span style="color:var(--risk);font-weight:700;">−' + usd(size, 2) + '</span></div>'
-    + (r.kind === 'prediction' ? '<div class="kvline"><span>IF RIGHT YOU GET</span><span style="color:var(--cyan);font-weight:700;">' + usd(qty, 2) + ' (+' + usd(qty - size, 2) + ')</span></div>' : '')
-    + '<div class="kvline"><span>SHARES / FILL</span><span>' + (qty >= 1000 ? qty.toLocaleString(undefined, { maximumFractionDigits: 0 }) : qty.toFixed(2)) + ' @ ' + fmtPrice(r, unit) + '</span></div>'
-    + (cap > 0 ? '<div class="kvline"><span>LIMIT / SETUP</span><span style="color:' + (size > cap ? 'var(--money)' : 'var(--gain)') + ';">$' + cap.toFixed(2) + (size > cap ? ' (above cap)' : ' (ok)') + '</span></div>' : '');
+    '<div class="kvline"><span>Most you lose</span><span style="color:var(--risk);font-weight:700;">−' + usd(size, 2) + '</span></div>'
+    + (r.kind === 'prediction' ? '<div class="kvline"><span>If right you get</span><span style="color:var(--cyan);font-weight:700;">' + usd(qty, 2) + ' (+' + usd(qty - size, 2) + ')</span></div>' : '')
+    + '<div class="kvline"><span>Shares</span><span>' + (qty >= 1000 ? qty.toLocaleString(undefined, { maximumFractionDigits: 0 }) : qty.toFixed(2)) + ' @ ' + fmtPrice(r, unit) + '</span></div>'
+    + (cap > 0 ? '<div class="kvline"><span>Your limit per call</span><span style="color:' + (size > cap ? 'var(--money)' : 'var(--gain)') + ';">$' + cap.toFixed(2) + (size > cap ? ' (above cap)' : ' (ok)') + '</span></div>' : '');
   renderOracleBuffs();
+  renderCallSteps();
   renderStakeChips();
   const gate = sealGate();
   const o = gate.o;
@@ -5792,7 +4895,7 @@ function renderTicket() {
     ? '<div class="ck">' + ok('var(--gain)') + '<span>Within your limit <span class="t-dim">· max ' + usd(gate.cap, 2) + ' per setup</span></span></div>'
     : '<div class="ck">' + warn('var(--risk)') + '<span>Above your limit of ' + usd(gate.cap, 2) + ' per setup</span></div>');
   checks.push('<div class="ck">' + ok('var(--gain)') + '<span>You approve in NAMI’s window first</span></div>');
-  document.getElementById('ticketChecks').innerHTML = '<div style="font-weight:600;font-size:13px;">Before NAMI seals</div>' + checks.join('');
+  document.getElementById('ticketChecks').innerHTML = '<div style="font-weight:600;">Before NAMI seals</div>' + checks.join('');
   const blocked = o.state === 'block';
   const disabled = blocked || !(size > 0) || (cash !== null && size > cash);
   btn.disabled = disabled;
@@ -5865,7 +4968,7 @@ async function loadPaper() {
     const p = await res.json();
     if (!p.ok) return;
     term.paper = p;
-    try { renderOrCalib(); } catch (_) {}
+    try {  } catch (_) {}
     renderMission();
     if (document.getElementById('view-party')?.classList.contains('active')) renderParty();
     renderCalibrationCard();
@@ -5963,7 +5066,7 @@ document.getElementById('quickSizes').addEventListener('click', (e) => {
   const lockBox = document.getElementById('stakeLockWhy');
   if (why) {
     if (lockBox) lockBox.textContent = '🔒 $' + v + ': ' + why + '.';
-    updateRpgDialogue('$' + v + ' stays locked: ' + why.toLowerCase() + '. Limits are what you accept to lose; change them in Your Limits, not here.', 'LIMITS · LOCKED');
+    updateRpgDialogue('$' + v + ' stays locked: ' + why.toLowerCase() + '. Limits are what you accept to lose; change them in Your Limits, not here.');
     return;
   }
   if (lockBox) lockBox.textContent = '';
@@ -6420,15 +5523,14 @@ document.addEventListener('visibilitychange', () => {
     taskPct.textContent = pct > 0 ? Math.round(pct) + '%' : '';
     taskBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
     const pend = rig.snapshot && rig.snapshot.approvals && rig.snapshot.approvals.pending && rig.snapshot.approvals.pending[0];
-    const actKey = mood === 'approval' && pend ? 'approval:' + pend.id : mood === 'found' ? 'found' : '';
+    const actKey = mood === 'approval' && pend ? 'approval:' + pend.id : '';
     bubbleActions.className = 'nw-actions' + (actKey ? ' visible' : '');
     if (bubbleActions.dataset.key !== actKey) {
       bubbleActions.dataset.key = actKey;
-      if (actKey === 'found') {
-        bubbleActions.innerHTML = '<button type="button" class="btn sm" style="flex:1;" data-jump="work">See work</button><button type="button" class="btn secondary sm" style="flex:1;" id="namiLaterBtn">Later</button>';
-        document.getElementById('namiLaterBtn').addEventListener('click', (e) => { e.stopPropagation(); rig.lastInteractMs = performance.now() + 600000; });
-      } else if (actKey) {
-        bubbleActions.innerHTML = '<button type="button" class="btn sm" style="flex:1;" data-approve="' + esc(pend.id) + '">Approve</button><button type="button" class="btn secondary sm" style="flex:1;" data-reject="' + esc(pend.id) + '">Not now</button>';
+      if (actKey) {
+        // The request stays next to its buttons: her line above changes with the page, this must not.
+        const cost = pend.amountUsd > 0 ? 'up to ' + usd(pend.amountUsd, 2) : pend.practiceUsd ? usd(pend.practiceUsd, 2) + ' practice' : '$0';
+        bubbleActions.innerHTML = '<p class="ask-what"><strong>' + esc(pend.title) + '</strong> ' + esc(cost) + '</p><button type="button" class="btn accent sm" style="flex:1;" data-approve="' + esc(pend.id) + '">Approve</button><button type="button" class="btn secondary sm" style="flex:1;" data-reject="' + esc(pend.id) + '">Not now</button>';
       } else {
         bubbleActions.innerHTML = '';
       }
@@ -6698,7 +5800,7 @@ document.addEventListener('visibilitychange', () => {
       const openH = 3.5 + phase * 14;
       const openW = 13 + (1 - phase * 0.3) * 7;
       ctx.fillStyle = '#cf6d72';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(-openW, -3);
       ctx.quadraticCurveTo(0, -5, openW, -3);

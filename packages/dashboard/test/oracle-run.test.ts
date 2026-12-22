@@ -94,15 +94,15 @@ describe("Oracle Run · oracle and seal (R-O1…R-O3, R-S3, R-L4)", () => {
 
   it("the seal opens only for a checked quest inside the limits", () => {
     const ok = { isQuest: true, oracle: { state: "allow" as const }, reviewRead: false, sizeUsd: 1, cashUsd: 100, capUsd: 1, stopTriggered: false, side: "yes" };
-    assert.deepEqual(sealDecision(ok), { ok: true, label: "HOLD TO SEAL · $1 YES" });
-    assert.equal(sealDecision({ ...ok, isQuest: false }).label, "NOT A YES/NO QUEST");
+    assert.deepEqual(sealDecision(ok), { ok: true, label: "Hold to seal $1 on yes" });
+    assert.equal(sealDecision({ ...ok, isQuest: false }).label, "Not a yes or no market");
     assert.equal(sealDecision({ ...ok, snapshot: true }).ok, false);
-    assert.equal(sealDecision({ ...ok, oracle: { state: "unchecked" } }).label, "CHECK WITH TERENO FIRST");
-    assert.equal(sealDecision({ ...ok, oracle: { state: "block", reasons: ["ORACLE_DISPUTE_RISK"] } }).label, "BLOCKED · ORACLE DISPUTE RISK");
-    assert.equal(sealDecision({ ...ok, oracle: { state: "review" } }).label, "READ THE CAUTION FIRST");
+    assert.equal(sealDecision({ ...ok, oracle: { state: "unchecked" } }).label, "Ask the oracle first");
+    assert.equal(sealDecision({ ...ok, oracle: { state: "block", reasons: ["ORACLE_DISPUTE_RISK"] } }).label, "Blocked: oracle dispute risk");
+    assert.equal(sealDecision({ ...ok, oracle: { state: "review" } }).label, "Read the caution first");
     assert.equal(sealDecision({ ...ok, oracle: { state: "review" }, reviewRead: true }).ok, true);
-    assert.equal(sealDecision({ ...ok, sizeUsd: 5 }).label, "ABOVE YOUR LIMIT · MAX $1.00");
-    assert.equal(sealDecision({ ...ok, stopTriggered: true }).label, "DAILY STOP HIT · BACK AT 00:00 UTC");
+    assert.equal(sealDecision({ ...ok, sizeUsd: 5 }).label, "Above your limit of $1.00");
+    assert.equal(sealDecision({ ...ok, stopTriggered: true }).label, "Daily stop hit, back at 00:00 UTC");
   });
 });
 

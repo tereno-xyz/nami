@@ -31,7 +31,7 @@ describe("Oracle Run F2 · limits at the seal (R-L2, R-L5)", () => {
     assert.equal(tiltPause([loss(3), { closedAt: new Date(NOW - 5 * 60_000).toISOString(), realizedUsd: 0.2 }], NOW).active, false);
     assert.equal(tiltPause([loss(3, { resolution: { outcome: "NO" } }), loss(5)], NOW).active, false);
     const gate = sealDecision({ isQuest: true, oracle: { state: "allow" }, reviewRead: false, sizeUsd: 1, cashUsd: 9, capUsd: 1, stopTriggered: false, side: "yes", tiltUntilMs: t.untilMs, nowMs: NOW });
-    assert.deepEqual(gate, { ok: false, label: "COOL-DOWN · SEALS BACK IN 7 MIN" });
+    assert.deepEqual(gate, { ok: false, label: "Cool-down, back in 7 min" });
   });
 });
 

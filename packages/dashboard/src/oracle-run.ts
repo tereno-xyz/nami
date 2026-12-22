@@ -178,25 +178,25 @@ export function sealDecision(input: {
 }): { ok: boolean; label: string } {
   const no = (label: string) => ({ ok: false, label });
   const o = input.oracle;
-  if (!input.isQuest) return no("NOT A YES/NO QUEST");
-  if (input.snapshot) return no("SNAPSHOT · LIVE PRICE NEEDED TO SEAL");
-  if (o.state === "checking") return no("CHECKING WITH TERENO…");
+  if (!input.isQuest) return no("Not a yes or no market");
+  if (input.snapshot) return no("Saved price, wait for the live one");
+  if (o.state === "checking") return no("Reading the sources");
   if (o.state === "block") {
-    const why = o.reasons && o.reasons[0] ? String(o.reasons[0]).replace(/_/g, " ").toUpperCase().slice(0, 34) : "TERENO RISK FLAGS";
-    return no("BLOCKED · " + why);
+    const why = o.reasons && o.reasons[0] ? String(o.reasons[0]).replace(/_/g, " ").toLowerCase().slice(0, 34) : "risk flags";
+    return no("Blocked: " + why);
   }
-  if (o.state === "stale") return no("CHECK EXPIRED · RECHECK");
-  if (o.state !== "allow" && o.state !== "review") return no("CHECK WITH TERENO FIRST");
-  if (o.state === "review" && !input.reviewRead) return no("READ THE CAUTION FIRST");
-  if (!(input.sizeUsd > 0)) return no("PICK A STAKE");
-  if (input.cashUsd !== null && input.sizeUsd > input.cashUsd) return no("MORE THAN YOUR PRACTICE CASH");
-  if (input.capUsd > 0 && input.sizeUsd > input.capUsd + 1e-9) return no("ABOVE YOUR LIMIT · MAX $" + input.capUsd.toFixed(2));
-  if (input.stopTriggered) return no("DAILY STOP HIT · BACK AT 00:00 UTC");
+  if (o.state === "stale") return no("Check expired, ask again");
+  if (o.state !== "allow" && o.state !== "review") return no("Ask the oracle first");
+  if (o.state === "review" && !input.reviewRead) return no("Read the caution first");
+  if (!(input.sizeUsd > 0)) return no("Pick a stake");
+  if (input.cashUsd !== null && input.sizeUsd > input.cashUsd) return no("More than your practice cash");
+  if (input.capUsd > 0 && input.sizeUsd > input.capUsd + 1e-9) return no("Above your limit of $" + input.capUsd.toFixed(2));
+  if (input.stopTriggered) return no("Daily stop hit, back at 00:00 UTC");
   const now = typeof input.nowMs === "number" ? input.nowMs : Date.now();
   if (input.tiltUntilMs && input.tiltUntilMs > now) {
-    return no("COOL-DOWN · SEALS BACK IN " + Math.max(1, Math.ceil((input.tiltUntilMs - now) / 60_000)) + " MIN");
+    return no("Cool-down, back in " + Math.max(1, Math.ceil((input.tiltUntilMs - now) / 60_000)) + " min");
   }
-  return { ok: true, label: "HOLD TO SEAL · $" + input.sizeUsd + " " + String(input.side || "yes").toUpperCase() };
+  return { ok: true, label: "Hold to seal $" + input.sizeUsd + " on " + String(input.side || "yes") };
 }
 
 /**

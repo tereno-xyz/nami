@@ -213,6 +213,8 @@ function defaultBrandDir(): string {
 }
 
 const BRAND_FILES = new Set(["tereno-lockup-light.png", "tereno-lockup-ink.png"]);
+/** Self-hosted type for the console (SIL Open Font License, see assets/fonts/OFL-*.txt). */
+const FONT_FILES = new Set(["BarlowCondensed-ExtraBoldItalic.ttf", "Barlow-Medium.ttf", "Barlow-SemiBold.ttf", "ChakraPetch-SemiBold.ttf"]);
 
 function defaultCompanionWebDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -2143,6 +2145,19 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       headers["content-length"] = String(statSync(body).size);
       res.writeHead(200, headers);
       res.end(req.method === "HEAD" ? undefined : readFileSync(body));
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname.startsWith("/assets/fonts/")) {
+      const name = url.pathname.slice("/assets/fonts/".length);
+      const file = join(brandRoot, "../fonts", name);
+      if (!FONT_FILES.has(name) || !existsSync(file)) {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": "font/ttf", "cache-control": "public, max-age=604800" });
+      res.end(readFileSync(file));
       return;
     }
 
