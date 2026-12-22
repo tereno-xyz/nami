@@ -139,7 +139,7 @@ function isValidCatalogTtl(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 86_400;
 }
 
-export const NAMI_CLIENT_VERSION = "0.2.1";
+export const NAMI_CLIENT_VERSION = "0.3.0";
 export const NAMI_USER_AGENT = `nami/${NAMI_CLIENT_VERSION} (tereno-native-agent)`;
 
 const AGENT_ACTION_TYPES = {

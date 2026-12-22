@@ -1,6 +1,6 @@
 {
   "name": "@tereno/nami-dashboard",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Local-only brutalist telemetry & kill-switch dashboard for NAMI (127.0.0.1)",
   "type": "module",
   "license": "MIT",
@@ -21,6 +21,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js",
+    "prepack": "node -e \"for (const f of ['index.html','index.pck','index.wasm']) if (!require('fs').existsSync('assets/companion-web/'+f)) { console.error('Missing assets/companion-web/'+f+': run apps/companion/export-web.sh first'); process.exit(1) }\"",
     "clean": "rm -rf dist dist-test tsconfig.tsbuildinfo"
   },
   "dependencies": {

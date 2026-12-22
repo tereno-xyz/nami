@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 (2026-12-22)
+
+### Console
+- **The full console now looks like the game.** Six menu entries (Markets, Work, Record, Wallet, Style, Settings), NAMI large on the side, and her speech box as the place to talk to her.
+- **Approvals sit in her speech box**, with what is being asked and what it costs next to Approve and Not now, on every screen.
+- **Markets**: a map of Asia, one featured market and a short list; Call, Live, Replay and Pro terminal are tabs of the same place.
+- The price chart retries once by itself when it fails to load.
+
+### Game
+- **Play** opens NAMI as a Godot RPG in the browser: Scout, Check, Call and Seal, contracts for Tereno, the wardrobe and NAMI Zero looks.
+
+### Unchanged guarantees
+- Practice mode by default, approvals for anything paid, hard caps, kill switch, keys never in prompts.
+
 ## 0.2.1 — 2026-12-04
 
 ### Security Hardening (Web3, x402, Local & Hosted Console)
