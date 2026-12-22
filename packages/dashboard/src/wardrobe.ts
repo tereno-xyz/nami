@@ -18,7 +18,7 @@ import type { ProgressClass, ProgressView } from "./progress.js";
  * the console's canvas rig), keyed by item id.
  */
 
-export type WardrobeSlot = "head" | "face" | "hair" | "chest" | "pet";
+export type WardrobeSlot = "outfit" | "dye" | "back" | "head" | "face" | "hair" | "chest" | "pet";
 export type WardrobeRarity = "common" | "rare" | "epic";
 
 export interface WardrobeItem {
@@ -27,7 +27,9 @@ export interface WardrobeItem {
   slot: WardrobeSlot;
   rarity: WardrobeRarity;
   blurb: string;
-  unlock: { level?: number; classLevel?: { cls: ProgressClass; level: number }; streakDays?: number; shop?: true };
+  unlock: { level?: number; classLevel?: { cls: ProgressClass; level: number }; streakDays?: number; shop?: true; zero?: true };
+  /** Drawn by the Godot game only (apps/companion nami_gear.gd); the console's canvas rig skips it. */
+  gameOnly?: true;
   /** Shop looks only. */
   listPriceUsd?: number;
 }
@@ -39,6 +41,29 @@ export const WARDROBE_CATALOG: readonly WardrobeItem[] = [
   { id: "ears-fox", name: "Fox ears", slot: "head", rarity: "rare", blurb: "Seven days on watch in a row.", unlock: { streakDays: 7 } },
   { id: "pet-byte", name: "Byte", slot: "pet", rarity: "epic", blurb: "A tiny drone that keeps her company.", unlock: { level: 4 } },
   { id: "visor-sentinel", name: "Sentinel visor", slot: "face", rarity: "epic", blurb: "For a Sentinel who has seen a few traps.", unlock: { classLevel: { cls: "sentinel", level: 3 } } },
+  // Game looks. Same ids as apps/companion scripts/nami_gear.gd and scripts/game/catalog.gd.
+  { id: "fit-signal", name: "Street Signal", slot: "outfit", rarity: "common", blurb: "The hoodie she woke up in.", unlock: { level: 1 }, gameOnly: true },
+  { id: "dye-ember", name: "Ember", slot: "dye", rarity: "common", blurb: "Her own red.", unlock: { level: 1 }, gameOnly: true },
+  { id: "dye-sakura", name: "Sakura", slot: "dye", rarity: "common", blurb: "Spring, on a night shift.", unlock: { level: 3 }, gameOnly: true },
+  { id: "fit-redsun", name: "Red Sun Haori", slot: "outfit", rarity: "rare", blurb: "Waves, gold trim, and a knot that holds.", unlock: { level: 3 }, gameOnly: true },
+  { id: "pet-miojo", name: "Miojo", slot: "pet", rarity: "rare", blurb: "Three minutes, tops.", unlock: { level: 3 }, gameOnly: true },
+  { id: "dye-glacier", name: "Glacier", slot: "dye", rarity: "common", blurb: "Cold read.", unlock: { level: 4 }, gameOnly: true },
+  { id: "dye-venom", name: "Venom", slot: "dye", rarity: "rare", blurb: "For those who read the small print.", unlock: { classLevel: { cls: "sentinel", level: 2 } }, gameOnly: true },
+  { id: "art-talismans", name: "Talismans", slot: "back", rarity: "rare", blurb: "Seven seals, one per rule.", unlock: { classLevel: { cls: "sentinel", level: 2 } }, gameOnly: true },
+  { id: "mask-kitsune", name: "Kitsune mask", slot: "head", rarity: "rare", blurb: "Worn sideways, for luck she does not need.", unlock: { classLevel: { cls: "worker", level: 2 } }, gameOnly: true },
+  { id: "pet-energy", name: "Energy", slot: "pet", rarity: "rare", blurb: "Fully charged.", unlock: { classLevel: { cls: "worker", level: 3 } }, gameOnly: true },
+  { id: "fit-ronin", name: "Night Ronin", slot: "outfit", rarity: "rare", blurb: "Armor for people who check first.", unlock: { classLevel: { cls: "bodyguard", level: 3 } }, gameOnly: true },
+  { id: "art-katana", name: "Twin katana", slot: "back", rarity: "epic", blurb: "One for the rules, one for the exit.", unlock: { classLevel: { cls: "bodyguard", level: 4 } }, gameOnly: true },
+  { id: "halo-signal", name: "Signal halo", slot: "head", rarity: "epic", blurb: "The network, listening back.", unlock: { classLevel: { cls: "sentinel", level: 4 } }, gameOnly: true },
+  { id: "horns-oni", name: "Oni horns", slot: "head", rarity: "epic", blurb: "Only the patient grow them.", unlock: { level: 5 }, gameOnly: true },
+  { id: "dye-ultra", name: "Ultraviolet", slot: "dye", rarity: "rare", blurb: "Fourteen days on watch.", unlock: { streakDays: 14 }, gameOnly: true },
+  { id: "fit-idol", name: "Midnight Idol", slot: "outfit", rarity: "epic", blurb: "Fourteen nights, no encore missed.", unlock: { streakDays: 14 }, gameOnly: true },
+  { id: "art-redsun", name: "Red sun", slot: "back", rarity: "epic", blurb: "It rises behind her.", unlock: { level: 6 }, gameOnly: true },
+  { id: "dye-gold", name: "Gold leaf", slot: "dye", rarity: "epic", blurb: "Earned, strand by strand.", unlock: { level: 7 }, gameOnly: true },
+  { id: "fit-oni", name: "Gilded Oni", slot: "outfit", rarity: "epic", blurb: "Fur, brocade and a mask that bites.", unlock: { level: 8 }, gameOnly: true },
+  { id: "art-wings", name: "Signal wings", slot: "back", rarity: "epic", blurb: "Twelve blades of light.", unlock: { level: 10 }, gameOnly: true },
+  { id: "fit-zero", name: "Protocol Zero", slot: "outfit", rarity: "epic", blurb: "For those who hold a NAMI Zero card.", unlock: { zero: true }, gameOnly: true },
+  { id: "crown-core", name: "Core crown", slot: "head", rarity: "epic", blurb: "Seven shards of THE CORE.", unlock: { zero: true }, gameOnly: true },
   // Shop looks (Season 1). Same ids as Tereno's catalog.
   { id: "clip-base", name: "Base charm", slot: "hair", rarity: "common", blurb: "A small blue charm for her hair.", unlock: { shop: true }, listPriceUsd: 0.5 },
   { id: "scarf-winter", name: "Winter scarf", slot: "chest", rarity: "common", blurb: "For long night watches.", unlock: { shop: true }, listPriceUsd: 0.99 },
@@ -50,7 +75,7 @@ export function isShopItem(item: WardrobeItem): boolean {
   return item.unlock.shop === true;
 }
 
-const SLOTS: readonly WardrobeSlot[] = ["head", "face", "hair", "chest", "pet"];
+const SLOTS: readonly WardrobeSlot[] = ["outfit", "dye", "back", "head", "face", "hair", "chest", "pet"];
 
 export interface WardrobeRecord {
   version: 1;
@@ -85,6 +110,7 @@ function requirementText(item: WardrobeItem): string {
   if (u.classLevel) return `${CLASS_NAMES[u.classLevel.cls]} level ${u.classLevel.level}`;
   if (u.streakDays) return `${u.streakDays}-day streak`;
   if (u.shop) return "Shop";
+  if (u.zero) return "Hold a NAMI Zero card";
   return "Special";
 }
 
@@ -100,7 +126,7 @@ function progressToward(item: WardrobeItem, p: ProgressView): number {
 export function meetsUnlock(item: WardrobeItem, p: ProgressView): boolean {
   const u = item.unlock;
   // Shop looks are never earned by progress.
-  if (u.shop) return false;
+  if (u.shop || u.zero) return false;
   if (u.level && p.level < u.level) return false;
   if (u.classLevel && (p.classes.find((c) => c.id === u.classLevel!.cls)?.level ?? 1) < u.classLevel.level) return false;
   if (u.streakDays && p.streakDays < u.streakDays) return false;
@@ -133,6 +159,22 @@ export class WardrobeStore {
     this.record.unlocked.push(...fresh.map((i) => i.id));
     this.save();
     return fresh;
+  }
+
+  /**
+   * NAMI Zero looks follow the cards: on while the owner holds one, off (and
+   * taken off) once they do not. Call it only with a successful chain read.
+   */
+  syncZero(holdsCard: boolean): boolean {
+    const ids = WARDROBE_CATALOG.filter((i) => i.unlock.zero).map((i) => i.id);
+    const has = ids.every((id) => this.record.unlocked.includes(id));
+    const any = ids.some((id) => this.record.unlocked.includes(id));
+    if (holdsCard ? has : !any) return false;
+    this.record.unlocked = this.record.unlocked.filter((id) => !ids.includes(id));
+    if (holdsCard) this.record.unlocked.push(...ids);
+    else for (const slot of SLOTS) if (ids.includes(this.record.equipped[slot] ?? "")) delete this.record.equipped[slot];
+    this.save();
+    return true;
   }
 
   /** Puts an unlocked item on, or clears a slot when itemId is null. */

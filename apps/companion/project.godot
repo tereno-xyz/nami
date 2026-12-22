@@ -5,9 +5,9 @@ config_version=5
 
 [application]
 
-config/name="NAMI Companion"
+config/name="NAMI"
 config/description="Living 2D rig for NAMI, driven by real agent events."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
 

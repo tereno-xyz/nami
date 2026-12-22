@@ -78,6 +78,7 @@ import {
   type KickChatLike,
   type WsLike,
 } from "./live.js";
+import { ZeroLink, type ZeroReader } from "./zero.js";
 import { isShopItem, WARDROBE_CATALOG, WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
 import { TrustStore, parseAddress, parseAgentId, terenoIdentityLookup, type SummaryReader, type TrustContext } from "./trust.js";
 
@@ -105,6 +106,8 @@ export interface DashboardOptions {
   approvals?: ApprovalQueue;
   /** The merged env the CLI built from the shell + ~/.nami/.env; keys saved in the UI are applied here. */
   runtimeEnv?: Record<string, string | undefined>;
+  /** Test seam for the NamiCards read. */
+  zeroReader?: ZeroReader;
   /** Used only to test keys against their own provider. */
   fetchImpl?: typeof fetch;
   /**
@@ -505,6 +508,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     return calibrationView(items, 10);
   }
   const wardrobeStore = new WardrobeStore(join(homeDir, "wardrobe.json"));
+  const zeroLink = new ZeroLink(options.config.baseRpcUrl, options.zeroReader);
   const trustStore = new TrustStore(join(homeDir, "trust.json"), options.trustReader, terenoIdentityLookup(options.fetchImpl ?? fetch));
   const envValue = (name: string): string | undefined => options.runtimeEnv?.[name] ?? process.env[name];
   const trustContext = (): TrustContext => ({
@@ -1128,6 +1132,17 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
+    // The game: same Godot build as the companion, played full screen.
+    if (req.method === "GET" && url.pathname === "/play") {
+      res.writeHead(302, {
+        location: "/companion-web/index.html?game=1",
+        "cache-control": "no-store",
+        ...(options.hosted ? {} : { "set-cookie": `${LOCAL_SESSION_COOKIE}=${localToken}; Path=/; HttpOnly; SameSite=Strict` }),
+      });
+      res.end();
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/assets/nami-bust.webp") {
       const bust = join(dirname(avatarFile), "nami-bust.webp");
       if (existsSync(bust)) {
@@ -1327,6 +1342,17 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
+      return;
+    }
+
+    // The owner's NAMI Zero cards. In hosted mode the wallet comes from the gateway (verified by SIWE).
+    if (req.method === "GET" && url.pathname === "/api/zero") {
+      const owner = isHostedProxyRequest(req, options.hosted)
+        ? parseAddress(req.headers["x-nami-owner-wallet"])
+        : (parseAddress(envValue("NAMI_OWNER_WALLET")) ?? parseAddress(options.config.intelWalletAddress));
+      const zero = await zeroLink.view(owner);
+      if (zero.status !== "unreadable" && wardrobeStore.syncZero(zero.owned.length > 0)) broadcastWardrobe();
+      sendJson(res, 200, { ok: true, zero });
       return;
     }
 

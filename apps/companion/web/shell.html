@@ -23,7 +23,12 @@ $GODOT_HEAD_INCLUDE
   };
   const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
   if (missing.length) { tell('nami-companion-failed', 'missing: ' + missing.join(', ')); return; }
-  const engine = new Engine($GODOT_CONFIG);
+  // ?game=1 plays the game, ?title=1 is the login backdrop; otherwise the embedded companion.
+  const q = new URLSearchParams(location.search);
+  const config = $GODOT_CONFIG;
+  config.args = q.has('game') || q.has('demo') ? ['--', '--game'] : q.has('title') ? ['--', '--game', '--title'] : [];
+  if (config.args.length) document.documentElement.style.background = q.has('title') ? 'transparent' : '#0d0a0a';
+  const engine = new Engine(config);
   engine.startGame({}).catch((err) => tell('nami-companion-failed', String(err && err.message || err)));
 }());
 </script>

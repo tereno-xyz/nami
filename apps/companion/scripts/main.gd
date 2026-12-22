@@ -16,6 +16,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	var args := OS.get_cmdline_user_args()
+	var w := args.find("--lookbook")
+	if w >= 0:
+		_lookbook(args[w + 1])
+		return
 	var i := args.find("--capture")
 	if i >= 0:
 		var dir := args[i + 1] if i + 1 < args.size() else "user://captures"
@@ -105,4 +109,35 @@ func _capture(dir: String) -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join("swing_%d.png" % k))
+	get_tree().quit()
+
+
+## Every outfit, dye, artifact, headpiece and pet, one PNG each.
+func _lookbook(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--shard")  # --shard i n: render every n-th look, so shards can run side by side
+	var shard := int(args[at + 1]) if at >= 0 else 0
+	var shards := int(args[at + 2]) if at >= 0 else 1
+	rig.scale = Vector2.ONE * 0.42
+	rig.position = Vector2(38, 200)
+	var looks := {
+		"1_signal": {}, "2_ronin": {"outfit": "fit-ronin", "dye": "dye-venom", "back": "art-katana"},
+		"3_redsun": {"outfit": "fit-redsun", "back": "art-redsun", "head": "mask-kitsune"},
+		"4_idol": {"outfit": "fit-idol", "dye": "dye-ultra", "head": "crown-core", "pet": "pet-energy"},
+		"5_oni": {"outfit": "fit-oni", "dye": "dye-gold", "head": "horns-oni", "back": "art-talismans"},
+		"6_zero": {"outfit": "fit-zero", "head": "halo-signal", "pet": "pet-miojo"},
+		"7_cat": {"dye": "dye-sakura", "head": "ears-cat", "back": "art-wings"},
+		"8_fox": {"outfit": "fit-redsun", "dye": "dye-glacier", "head": "ears-fox", "pet": "pet-kit"},
+	}
+	for i in looks.size():
+		if i % shards != shard:
+			continue
+		var k: String = looks.keys()[i]
+		rig.reset(false)
+		rig.set_wardrobe(looks[k])
+		for f in 14:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(k + ".png"))
 	get_tree().quit()

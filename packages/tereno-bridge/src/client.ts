@@ -461,7 +461,8 @@ export class TerenoBridge {
   async fetchQuests(): Promise<Record<string, unknown>> {
     const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/quests`), {
       headers: this.defaultHeaders(),
-      signal: AbortSignal.timeout(10_000),
+      // This list has taken over 10 s in production; giving up early left Work empty.
+      signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) throw new Error(`Tereno /api/v1/quests failed (${response.status})`);
     return (await response.json()) as Record<string, unknown>;

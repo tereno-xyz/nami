@@ -1274,7 +1274,9 @@ export function renderAgentDashboardHtml(): string {
   #gpLiveStage #gpLootSide { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: clamp(40px, 4.4vw, 74px) !important; font-weight: 800; border: 0 !important; background: none !important; color: var(--or-cyan) !important; text-shadow: 0 0 28px rgba(0,229,255,0.6); padding: 0 28px !important; position: relative; }
   #gpLiveStage #gpLootSide::before, #gpLiveStage #gpLootSide::after { content: ''; position: absolute; top: 8%; bottom: 8%; width: 14px; border: 3px solid var(--or-cyan); }
   #gpLiveStage #gpLootSide::before { left: 0; border-right: 0; } #gpLiveStage #gpLootSide::after { right: 0; border-left: 0; }
-  #gpLiveStage[data-or-state="resolved"] #gpLootSide { color: var(--gain) !important; }
+  #gpLiveStage[data-or-state="resolved"][data-or-won="no"] #gpLootSide { color: #9BA3AE !important; text-shadow: none; }
+  #gpLiveStage[data-or-state="resolved"] #gpLootHeadline { display: block !important; font-family: var(--mono); font-size: 13px !important; }
+  #gpLiveStage #gpLootRcpt { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--or-cyan); border: 1px solid rgba(0,229,255,0.5); padding: 5px 12px; }
   #gpLiveStage #gpLootPnl { font-family: 'Space Grotesk', var(--sans), sans-serif; }
   #gpLiveStage #gpLootXp:not(:empty) { border: 1.5px solid var(--money); background: rgba(242,184,75,0.1); padding: 6px 14px; font-size: 18px !important; font-weight: 700; }
   #gpLiveStage .loot-panel .btn { border-radius: 4px !important; }
@@ -1293,6 +1295,7 @@ export function renderAgentDashboardHtml(): string {
     <span class="hud-sub" id="hudVenueSub">PREDICTASIAX · TERENO</span>
   </div>
   <nav class="hud-nav" id="mainNav" aria-label="Main">
+    <a class="nav-btn" href="/play" style="text-decoration:none"><span class="nav-label">Play</span></a>
     <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="1"><span class="nav-label">Hub</span></button>
     <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="2"><span class="nav-label">Quests</span><span class="nav-badge" id="navMarketsBadge"></span></button>
     <button type="button" class="nav-btn or-nav-live" data-view="investigate" data-gp-nav="3"><span class="nav-label">Live</span></button>
@@ -2615,6 +2618,8 @@ document.getElementById('shopGrid').addEventListener('click', (e) => {
 let lastWardrobe = null;
 function renderWardrobe(w) {
   if (!w) return;
+  // Outfits, dyes and artifacts belong to the game (/play); this page lists what its own rig can draw.
+  w = { ...w, items: w.items.filter(i => !i.gameOnly) };
   lastWardrobe = w;
   const unlocked = w.items.filter(i => i.unlocked).length;
   document.getElementById('wardrobeCount').textContent = unlocked + ' / ' + w.items.length + ' unlocked';
@@ -2891,8 +2896,10 @@ function syncLiveLootPanel() {
     set('gpLiveReceiptMeta', 'Intent sealed · confirm it in NAMI’s window · env: PRACTICE');
   } else if (closed && closed.resolution) {
     // R-P3: only a resolution is loot; the check mark only when the side was right.
-    set('gpLootEyebrow', 'QUEST RESOLVED // PRACTICE'); set('gpLootHeadline', 'Resolved ' + closed.resolution.outcome + (closed.resolution.won ? ' ✓' : ''));
-    set('gpLootSide', closed.side.toUpperCase() + ' · ' + (closed.resolution.won ? 'your side was right' : 'your side missed'));
+    set('gpLootEyebrow', 'QUEST RESOLVED // MARKET RESOLUTION'); set('gpLootHeadline', 'Your call: ' + closed.side.toUpperCase() + (closed.resolution.won ? ' · right' : ' · missed'));
+    set('gpLootSide', closed.resolution.outcome + (closed.resolution.won ? ' ✓' : ''));
+    get('gpLiveStage')?.setAttribute('data-or-won', closed.resolution.won ? 'yes' : 'no');
+    if (rcpt) { rcpt.style.display = ''; rcpt.textContent = 'TERENO RECEIPT · VERDICT AT SEAL ' + String(closed.checkVerdict || 'none').toUpperCase(); }
     set('gpLootPnl', (closed.realizedUsd >= 0 ? '+' : '−') + usd(Math.abs(closed.realizedUsd), 2) + ' PRACTICE');
     paintTimelines('resolved');
     set('gpLiveNamiPick', 'NAMI: ' + closed.side.toUpperCase());
@@ -5549,7 +5556,7 @@ function drawChart() {
   const plotH = H - padT - padB - volH - (volH ? 8 : 0);
   let lo = Infinity, hi = -Infinity, vmax = 0;
   c.forEach(k => { lo = Math.min(lo, k.l); hi = Math.max(hi, k.h); vmax = Math.max(vmax, k.v); });
-  if (pred) { lo = Math.max(0, lo - 0.03); hi = Math.min(1, hi + 0.03); }
+  if (pred) { const lo0 = lo, hi0 = hi; lo = Math.min(lo0, 1 - hi0); hi = Math.max(hi0, 1 - lo0); lo = Math.max(0, lo - 0.03); hi = Math.min(1, hi + 0.03); }
   if (hi - lo < 1e-12) { hi = hi * 1.01 + 1e-9; lo = lo * 0.99; }
   const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
   if (pred) { lo = Math.max(0, lo); hi = Math.min(1, hi); }
@@ -5626,39 +5633,31 @@ function drawChart() {
       ctx.fillRect(X(i) - barW / 2, barBase - bh, barW, bh);
     }
 
-    // Dual-tone Cyber Neon Area Gradient (Cyan edge -> Neon Orange core -> Abyss)
-    const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    grad.addColorStop(0, 'rgba(0, 240, 255, 0.24)');
-    grad.addColorStop(0.35, 'rgba(255, 79, 0, 0.28)');
-    grad.addColorStop(1, 'rgba(255, 79, 0, 0.01)');
+    // Two lines, as in the direction screen: YES (cyan) and NO (pink = 1 − YES).
+    const PINK = '#FF2E88';
+    const yesGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+    yesGrad.addColorStop(0, 'rgba(0, 229, 255, 0.16)');
+    yesGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
     ctx.beginPath();
     c.forEach((k, i) => { i ? ctx.lineTo(X(i), Y(k.c)) : ctx.moveTo(X(i), Y(k.c)); });
     ctx.lineTo(X(n - 1), padT + plotH); ctx.lineTo(X(0), padT + plotH); ctx.closePath();
-    ctx.fillStyle = grad; ctx.fill();
-
-    // Pass 1: Wide outer electric cyan/orange bloom
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 240, 255, 0.65)'; ctx.shadowBlur = 18;
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.35)'; ctx.lineWidth = 5; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    c.forEach((k, i) => { i ? ctx.lineTo(X(i), Y(k.c)) : ctx.moveTo(X(i), Y(k.c)); });
-    ctx.stroke();
-    ctx.restore();
-
-    // Pass 2: Main Neon Orange Laser Line
-    ctx.save();
-    ctx.shadowColor = 'rgba(255, 79, 0, 0.95)'; ctx.shadowBlur = 12;
-    ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    c.forEach((k, i) => { i ? ctx.lineTo(X(i), Y(k.c)) : ctx.moveTo(X(i), Y(k.c)); });
-    ctx.stroke();
-    ctx.restore();
-
-    // Pass 3: Crisp white-hot core highlight
-    ctx.strokeStyle = 'rgba(255, 232, 214, 0.65)'; ctx.lineWidth = 0.85; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    c.forEach((k, i) => { i ? ctx.lineTo(X(i), Y(k.c)) : ctx.moveTo(X(i), Y(k.c)); });
-    ctx.stroke();
+    ctx.fillStyle = yesGrad; ctx.fill();
+    const line = (val, color, glow) => {
+      ctx.save();
+      ctx.shadowColor = glow; ctx.shadowBlur = 12;
+      ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      c.forEach((k, i) => { const v = val(k); i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); });
+      ctx.stroke();
+      ctx.restore();
+    };
+    line(k => 1 - k.c, PINK, 'rgba(255, 46, 136, 0.8)');
+    line(k => k.c, '#00E5FF', 'rgba(0, 229, 255, 0.85)');
+    ctx.font = '700 11px ' + monoFont;
+    ctx.textBaseline = 'middle';
+    const lastYes = c[n - 1].c;
+    ctx.fillStyle = PINK; ctx.fillText('NO', Math.max(padL, X(n - 1) - 26), Y(1 - lastYes) + (lastYes > 0.5 ? 12 : -12));
+    ctx.fillStyle = '#00E5FF'; ctx.fillText('YES', Math.max(padL, X(n - 1) - 30), Y(lastYes) + (lastYes > 0.5 ? -12 : 12));
   } else {
     // volume
     const vy0 = H - padB;
