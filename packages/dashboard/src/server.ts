@@ -1128,6 +1128,18 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/assets/nami-bust.webp") {
+      const bust = join(dirname(avatarFile), "nami-bust.webp");
+      if (existsSync(bust)) {
+        res.writeHead(200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" });
+        res.end(readFileSync(bust));
+      } else {
+        res.writeHead(404);
+        res.end();
+      }
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/assets/nami-avatar.png") {
       if (existsSync(avatarFile)) {
         res.writeHead(200, { "content-type": "image/png" });

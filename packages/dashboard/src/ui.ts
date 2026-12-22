@@ -1049,27 +1049,264 @@ export function renderAgentDashboardHtml(): string {
   .goal-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--action), var(--cyan)); box-shadow: 0 0 12px rgba(0, 240, 255, 0.45); transition: width .4s ease; }
   .goal-cand { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
   .toast { bottom: 188px !important; border-radius: 0 !important; border: 1px solid var(--cyan) !important; background: rgba(9, 9, 14, 0.96) !important; font-family: var(--mono); font-size: 12px; }
+
+  /* ═══════════ ORACLE RUN SHELL · direction screens (dir-hub / dir-battle / dir-live) ═══════════ */
+  :root { --or-cut: 16px; --or-line: rgba(120, 170, 195, 0.22); --or-line-hi: rgba(120, 170, 195, 0.45); --or-panel: rgba(9, 12, 17, 0.92); --or-cyan: #00E5FF; --or-pink: #FF2E88; --or-top: 64px; --or-left: 300px; --or-right: 330px; --or-gap: 22px; --or-dock: 132px; }
+  body { background: #07090D radial-gradient(ellipse at 50% 0%, rgba(0, 229, 255, 0.05), transparent 60%); }
+  body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; background-image: linear-gradient(rgba(120,170,195,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,170,195,0.05) 1px, transparent 1px); background-size: 48px 48px; }
+
+  /* top bar */
+  .or-top.hud-topbar { height: var(--or-top); padding: 0 28px; background: rgba(7, 9, 13, 0.94); border-bottom: 1px solid var(--or-line); box-shadow: none; }
+  .or-top .hud-brand { gap: 10px; }
+  .or-top .or-mark { width: 30px; height: 30px; color: var(--action); filter: drop-shadow(0 0 8px rgba(255,79,0,0.5)); }
+  .or-top .hud-logo { background: none; box-shadow: none; color: var(--action); font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 24px; font-weight: 800; letter-spacing: 0.02em; padding: 0; text-shadow: 0 0 18px rgba(255,79,0,0.35); }
+  .or-top .hud-sub { display: none; }
+  .or-top .hud-nav { gap: 0; margin-left: 26px; padding-left: 26px; border-left: 1px solid var(--or-line); height: 32px; flex: 1; }
+  .or-top .hud-nav .nav-btn { height: var(--or-top); min-height: var(--or-top); padding: 0 18px; border: 0 !important; background: transparent !important; box-shadow: none !important; color: #9BA3AE; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0.06em; position: relative; }
+  .or-top .hud-nav .nav-btn + .nav-btn::before { content: ''; position: absolute; left: 0; top: 50%; height: 18px; margin-top: -9px; width: 1px; background: var(--or-line-hi); }
+  .or-top .hud-nav .nav-btn:hover { color: var(--bone); }
+  .or-top .hud-nav .nav-btn.active { color: var(--action) !important; }
+  .or-top .hud-nav .nav-btn.active::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; background: var(--action); box-shadow: 0 0 12px var(--action); }
+  .or-top .hud-nav .nav-badge { background: rgba(255,79,0,0.15); color: var(--action); font-family: var(--mono); }
+  .or-top .or-nav-live { display: none !important; }
+  body.streamer-mode .or-top .or-nav-live { display: inline-flex !important; }
+  .or-top .hud-right { gap: 12px; }
+  .or-lv, .or-streak, .or-toggle.hud-stream-btn { height: 38px; display: inline-flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid var(--or-line-hi); background: rgba(12, 16, 22, 0.9); color: var(--bone); font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; border-radius: 4px; cursor: pointer; }
+  .or-lv b { color: var(--bone); }
+  .or-lv, .or-streak, .or-toggle.hud-stream-btn, .or-lv > span { white-space: nowrap; }
+  .or-top .hud-kill { color: var(--risk) !important; background: transparent !important; border: 1px solid rgba(255,90,90,0.4) !important; }
+  .or-lv-bar { display: inline-flex; gap: 2px; }
+  .or-lv-bar i { width: 7px; height: 14px; background: rgba(255,79,0,0.18); transform: skewX(-18deg); }
+  .or-lv-bar i.on { background: var(--action); box-shadow: 0 0 6px rgba(255,79,0,0.6); }
+  .or-streak { color: var(--action); cursor: default; }
+  .or-streak svg { width: 16px; height: 16px; }
+  .or-toggle.hud-stream-btn { border-color: var(--action) !important; color: var(--bone) !important; background: rgba(255,79,0,0.08) !important; box-shadow: 0 0 16px rgba(255,79,0,0.18) !important; }
+  .or-toggle i { width: 30px; height: 16px; border-radius: 9px; background: #2A2F38; position: relative; flex: none; }
+  .or-toggle i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9BA3AE; transition: left .15s, background .15s; }
+  body.streamer-mode .or-toggle i { background: var(--action); }
+  body.streamer-mode .or-toggle i::after { left: 16px; background: #fff; }
+  .or-toggle .or-on, .or-toggle .or-off { color: var(--action); }
+  .or-toggle .or-on { display: none; }
+  body.streamer-mode .or-toggle .or-on { display: inline; }
+  body.streamer-mode .or-toggle .or-off { display: none; }
+  .or-top .hud-sys-wrap #hudSysBtn { height: 38px; min-height: 38px; width: 38px; padding: 0; font-size: 16px; border-radius: 4px; }
+  .or-top .hud-sys-menu .hud-goal-pill { width: 100%; text-align: left; margin-bottom: 4px; }
+  .or-top .hud-kill { height: 38px; padding: 0 12px; border-radius: 4px; font-size: 11px; }
+  .or-status { position: fixed; top: var(--or-top); right: 28px; z-index: 59; display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: #9BA3AE; background: rgba(7,9,13,0.9); border: 1px solid var(--or-line); border-top: 0; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+  .or-status svg { width: 13px; height: 13px; }
+  .or-status .or-sig { width: 10px; height: 10px; background: linear-gradient(90deg, var(--gain) 0 2px, transparent 2px 4px, var(--gain) 4px 6px, transparent 6px 8px, var(--gain) 8px 10px); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+  .or-status #orLatency { color: var(--gain); }
+
+  /* frame: NAMI column, stage, side column */
+  .app { padding: 26px 28px 0 !important; gap: var(--or-gap) !important; max-width: none !important; position: relative; z-index: 1; }
+  .companion-col { flex: 0 0 var(--or-left) !important; top: calc(var(--or-top) + 26px) !important; height: calc(100vh - var(--or-top) - 26px - 40px); max-height: none !important; overflow: visible !important; }
+  .companion-col > :not(.nami-window) { display: none !important; }
+  .nami-window { height: 100%; display: flex; flex-direction: column; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; background: linear-gradient(180deg, rgba(12,18,24,0.9), rgba(7,9,13,0.96)) !important; box-shadow: none !important; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); position: relative; overflow: hidden; }
+  .nami-window::after { content: ''; position: absolute; top: 10px; right: -5px; width: 31px; height: 1px; background: var(--or-line-hi); transform: rotate(45deg); }
+  .nami-window .nw-bar, .nami-window .nw-foot, .nami-window .nw-ask, .nami-window .nw-quick { display: none !important; }
+  .nami-window .nw-stage { flex: 1; height: auto !important; min-height: 0; background: transparent !important; border: 0 !important; }
+  .nami-window .nw-stage > canvas, .nami-window .nw-stage > img.fallback, .nami-window .nw-stage iframe.nw-godot { display: none !important; }
+  .or-bust { position: absolute; left: 50%; bottom: 0; height: 96%; width: auto; max-width: none; transform: translateX(-46%); z-index: 1; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 30px rgba(0,0,0,0.6)); pointer-events: none; }
+  .nami-window[data-mood="earned"] .or-bust, .nami-window[data-mood="found"] .or-bust { filter: drop-shadow(0 0 24px rgba(255,79,0,0.35)); }
+  .nami-window .nw-kana { left: 0; top: auto; bottom: 0; height: 58%; z-index: 3; writing-mode: vertical-rl; transform: rotate(180deg); background: rgba(7,9,13,0.85); border-right: 1px solid var(--or-line); padding: 14px 8px; font-size: 22px; letter-spacing: 0.08em; color: var(--bone); }
+  .nami-window .nw-kana span + i, .nami-window .nw-kana span:last-child { display: none; }
+  .nami-window .nw-bubble { z-index: 4; }
+  .or-sys { position: relative; z-index: 3; margin: 0 0 0 48px; padding: 12px 14px 14px; border-top: 1px solid var(--or-line); border-left: 1px solid var(--or-line); background: rgba(7,9,13,0.9); font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: #9BA3AE; }
+  .or-sys-head { color: #C9CED6; margin-bottom: 8px; }
+  .or-sys-row { display: flex; justify-content: space-between; margin-top: 6px; }
+  .or-sys-row b { color: var(--bone); font-weight: 600; }
+  .or-sys-bar { height: 3px; background: #1C222B; margin-top: 4px; }
+  .or-sys-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8FA1B5, var(--bone)); }
+  .or-sys-limits { margin-top: 10px; width: 100%; height: 26px; border: 1px solid var(--or-line); background: transparent; color: var(--cyan); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; cursor: pointer; text-align: left; padding: 0 8px; }
+  .or-sys-limits:hover { border-color: var(--cyan); }
+  main { position: relative; }
+  main > .topbar { display: none !important; }
+  main > .legal-bar { display: none !important; }
+  .or-panel-cut { clip-path: polygon(0 0, calc(100% - var(--or-cut)) 0, 100% var(--or-cut), 100% 100%, 0 100%); }
+
+  /* dialogue box: inside the stage column, under the stage */
+  .rpg-dock { left: calc(28px + var(--or-left) + var(--or-gap)) !important; right: calc(28px + var(--or-right) + var(--or-gap)) !important; bottom: 40px !important; min-height: 0; padding: 22px 22px 20px !important; background: rgba(9, 9, 13, 0.97) !important; border: 1.5px solid var(--action) !important; border-top-width: 1.5px !important; box-shadow: 0 0 0 1px rgba(255,79,0,0.12), 0 0 26px rgba(255,79,0,0.12) !important; grid-template-columns: 1fr 210px !important; gap: 24px !important; }
+  body:has(.view.active:not(#view-investigate)) .rpg-dock { right: 28px !important; }
+  .rpg-dock { overflow: visible !important; clip-path: none !important; }
+  .rpg-dock .rpg-left { overflow: visible !important; position: static !important; }
+  .rpg-dock .rpg-head { position: absolute; top: -14px; left: 20px; z-index: 2; overflow: visible; }
+  .nami-window .fx-bang, .nami-window .fx-lines, .nami-window .fx-vignette, .nami-window .nw-badge { display: none !important; }
+  .rpg-dock .rpg-nameplate { background: var(--action); color: #0B0B0F; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 13px; font-weight: 700; padding: 4px 12px; letter-spacing: 0.04em; }
+  .rpg-dock .rpg-tag, .rpg-dock .rpg-context, .rpg-dock #rpgExpandBtn, .rpg-dock .stream-live-pill { display: none !important; }
+  .rpg-dock .rpg-text { font-family: var(--mono) !important; font-size: 15px !important; line-height: 1.55 !important; color: var(--bone) !important; max-height: 72px; margin-top: 4px; }
+  .rpg-dock .rpg-form { margin-top: 8px; }
+  .rpg-dock .rpg-form input { background: transparent; border: 0; border-bottom: 1px solid var(--or-line); font-family: var(--mono); font-size: 12px; }
+  .rpg-dock .rpg-actions { gap: 8px; }
+  .rpg-dock .rpg-choice { min-height: 32px; border: 1px solid #3A414C; background: transparent; font-size: 12px; letter-spacing: 0.08em; padding: 0 12px; }
+  .rpg-dock .rpg-choice b { color: inherit; margin-right: 6px; font-weight: 500; }
+  .rpg-dock .rpg-choice:first-child { background: var(--action); border-color: var(--action); color: #0B0B0F; }
+  .rpg-dock .rpg-choice:hover { border-color: var(--action); }
+
+  .oracle-footer-bar { left: 28px !important; right: 28px !important; bottom: 0 !important; height: 34px; border-top: 1px solid var(--or-line); background: rgba(7,9,13,0.96); font-size: 11px !important; pointer-events: auto; }
+  .or-foot-right { display: inline-flex; align-items: center; gap: 14px; }
+  .or-foot-right b { font-weight: 500; color: #C9CED6; border: 1px solid var(--or-line-hi); padding: 3px 10px; }
+
+  /* ── HUB ── */
+  #view-investigate[data-play-mode="gameplay"][data-stage="1"] .gp-hub { grid-template-columns: 1fr var(--or-right) !important; gap: var(--or-gap) !important; height: calc(100vh - var(--or-top) - 26px - 40px); min-height: 560px; }
+  #view-investigate[data-play-mode="gameplay"] .asia-map-panel { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; display: flex; flex-direction: column; margin-bottom: calc(var(--or-dock) + 14px); position: relative; }
+  #view-investigate[data-play-mode="gameplay"] .asia-map-panel > div:first-child { position: absolute !important; top: 6px; left: 0; right: 0; z-index: 6 !important; }
+  .or-map-label { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; color: #8E98A4; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--or-line); }
+  .or-map-label svg { width: 22px; height: 22px; color: #6F7B88; }
+  #view-investigate[data-play-mode="gameplay"] .asia-map-panel .chip, #view-investigate[data-play-mode="gameplay"] #playModeToggleBtn { height: 28px; min-height: 28px; border-radius: 3px; font-size: 10.5px; background: rgba(9,12,17,0.85); }
+  #view-investigate[data-play-mode="gameplay"] .asia-map-stage { flex: 1; min-height: 0; height: auto !important; margin: 0 !important; border: 0 !important; background: transparent !important; }
+  .asia-map-svg path[data-country] { fill: rgba(18, 62, 74, 0.55) !important; stroke: rgba(90, 190, 210, 0.55) !important; stroke-width: 0.7 !important; }
+  .or-crosshair { position: absolute; width: 34px; height: 34px; color: #6F7B88; z-index: 2; pointer-events: none; }
+  .or-crosshair.a { left: 9%; top: 18%; }
+  .or-crosshair.b { right: 7%; bottom: 22%; }
+  .or-coords { position: absolute; right: 8%; bottom: 9%; font-family: var(--mono); font-size: 11px; color: #8E98A4; z-index: 2; }
+  .or-scale { position: absolute; right: 3%; top: 54%; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+  .or-scale i { width: 10px; height: 1px; background: #6F7B88; }
+  .or-scale i:nth-child(3) { width: 3px; height: 26px; background: #9BA3AE; }
+  .map-node { background: none !important; border: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column; align-items: center; gap: 6px; transform: translate(-50%, -50%); cursor: pointer; }
+  .map-node .map-dot { width: 14px !important; height: 14px !important; border-radius: 50% !important; background: var(--or-cyan) !important; box-shadow: 0 0 0 3px rgba(0,229,255,0.25), 0 0 0 7px rgba(0,229,255,0.12), 0 0 18px var(--or-cyan) !important; animation: orPulse 2.4s ease-out infinite; }
+  .map-node .map-dot { position: relative; }
+  .map-node.hot .map-dot { width: 16px !important; height: 16px !important; box-shadow: 0 0 0 4px rgba(0,229,255,0.25), 0 0 26px var(--or-cyan) !important; }
+  .map-node.hot .map-dot::before, .map-node.hot .map-dot::after { content: ''; position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 1.5px solid rgba(0,229,255,0.55); transform: translate(-50%, -50%); pointer-events: none; }
+  .map-node.hot .map-dot::before { width: 38px; height: 38px; }
+  .map-node.hot .map-dot::after { width: 64px; height: 64px; border-color: rgba(0,229,255,0.3); box-shadow: 0 0 18px rgba(0,229,255,0.15), inset 0 0 18px rgba(0,229,255,0.1); }
+  @keyframes orPulse { 0% { outline: 0 solid rgba(0,229,255,0.5); outline-offset: 0; } 100% { outline: 1px solid rgba(0,229,255,0); outline-offset: 16px; } }
+  .map-node.empty { opacity: 0.55 !important; }
+  .map-node.empty .map-dot { background: #4B5560 !important; box-shadow: 0 0 0 3px rgba(120,130,140,0.18) !important; animation: none; }
+  .map-node .map-tag { background: none !important; border: 0 !important; padding: 0 !important; display: flex; flex-direction: column; align-items: center; font-family: var(--mono) !important; font-size: 13px !important; font-weight: 700; letter-spacing: 0.06em; color: var(--bone) !important; text-shadow: 0 1px 6px #000; white-space: nowrap; }
+  .map-node.hot .map-tag { font-size: 19px !important; }
+  .map-node .map-tag em { font-style: normal; font-size: 10.5px; font-weight: 500; color: var(--action) !important; letter-spacing: 0.06em; }
+  .map-node .map-tag em::before { content: '['; } .map-node .map-tag em::after { content: ']'; }
+  .map-node:hover .map-tag, .map-node.active .map-tag { color: var(--or-cyan) !important; }
+  #view-investigate[data-play-mode="gameplay"] .hot-quests-col { background: var(--or-panel) !important; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; padding: 20px 18px !important; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .or-hq-title { display: inline-flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; color: var(--bone); }
+  .or-hq-title svg { width: 22px; height: 22px; color: var(--action); }
+  .hot-quests-col #gpSearch { width: 110px !important; }
+  .gp-radar-grid { display: flex !important; flex-direction: column; gap: 14px; overflow-y: auto; }
+  .or-hq { border: 1px solid #262D37; background: rgba(15, 19, 26, 0.95); border-radius: 6px; padding: 16px 16px 12px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .or-hq:hover, .or-hq.selected { border-color: var(--or-cyan); box-shadow: 0 0 16px rgba(0,229,255,0.15); }
+  .or-hq-q { font-family: var(--mono); font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--bone); margin-bottom: 12px; }
+  .or-hq-bar { display: flex; height: 7px; gap: 3px; }
+  .or-hq-bar i { display: block; background: var(--or-cyan); border-radius: 2px; }
+  .or-hq-bar b { flex: 1; background: var(--or-pink); border-radius: 2px; }
+  .or-hq-odds { display: flex; justify-content: space-between; margin-top: 7px; font-family: var(--mono); font-size: 12px; }
+  .or-hq-odds .y { color: var(--or-cyan); } .or-hq-odds .n { color: var(--or-pink); }
+  .or-hq-foot { margin-top: 10px; padding-top: 9px; border-top: 1px solid #222832; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; color: #8E98A4; }
+  .or-hq.snap .or-hq-foot { color: var(--money); }
+
+  /* ── BATTLE ── */
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .terminal { grid-template-columns: 1fr var(--or-right) !important; gap: var(--or-gap) !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termMainPanel { background: transparent !important; border: 0 !important; box-shadow: none !important; margin-bottom: calc(var(--or-dock) + 14px) !important; padding: 0 !important; }
+  #view-investigate[data-play-mode="gameplay"] .term-main-head { padding: 0 !important; border: 0 !important; background: transparent !important; }
+  #view-investigate[data-play-mode="gameplay"] .term-main-head .term-stat, #view-investigate[data-play-mode="gameplay"] #termSub { display: none !important; }
+  .or-kicker { font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; color: var(--or-cyan); margin-bottom: 6px; }
+  .or-kicker:empty { display: none; }
+  #view-investigate[data-play-mode="gameplay"] #termTitle { font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: clamp(22px, 2.1vw, 30px) !important; font-weight: 700 !important; line-height: 1.2 !important; color: var(--bone); white-space: normal !important; }
+  #view-investigate[data-play-mode="gameplay"] #gpTugBar { height: 52px !important; margin: 22px 0 18px !important; border: 0 !important; border-radius: 0 !important; overflow: visible; background: var(--or-pink); }
+  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-yes-fill { background: var(--or-cyan) !important; box-shadow: 0 0 22px rgba(0,229,255,0.45); }
+  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-no-fill { background: var(--or-pink) !important; box-shadow: 0 0 22px rgba(255,46,136,0.35); }
+  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-labels { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 22px !important; font-weight: 700; padding: 0 16px !important; }
+  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-yes-lbl { color: #04161C !important; text-shadow: none !important; }
+  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-no-lbl { color: #fff !important; }
+  #view-investigate[data-play-mode="gameplay"] #gpTugBar .tug-spark { width: 70px !important; height: 70px !important; top: 50% !important; margin: -35px 0 0 -35px !important; border-radius: 50%; border: 1px solid rgba(255,255,255,0.5); background: radial-gradient(circle, #fff 0 3px, rgba(255,200,120,0.9) 4px, rgba(255,120,40,0.5) 12px, transparent 26px) !important; box-shadow: 0 0 0 14px rgba(255,255,255,0.05); }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termMainPanel > div:nth-of-type(3) { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"] #termTicketPanel .ticket > label, #view-investigate[data-play-mode="gameplay"] #termTicketPanel .ticket > .label { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .chart-wrap { height: 300px !important; border: 1px solid var(--or-line-hi); background: rgba(9,12,17,0.7); padding-bottom: 26px; position: relative; }
+  #view-investigate[data-play-mode="gameplay"] .chart-mark { display: none !important; }
+  .or-chart-meta { position: absolute; left: 14px; bottom: 7px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: #8E98A4; z-index: 2; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] .gp-stage-bar { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termTicketPanel { background: var(--or-panel) !important; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); padding: 20px 18px 18px !important; height: calc(100vh - var(--or-top) - 26px - 40px); overflow-y: auto; position: sticky; top: calc(var(--or-top) + 26px); }
+  #termTicketPanel > .tpanel-head { display: none !important; }
+  .or-commit-head { display: none; }
+  #view-investigate[data-play-mode="gameplay"] .or-commit-head { display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid var(--action); width: max-content; }
+  .or-commit-head svg { width: 20px; height: 20px; color: var(--action); }
+  #view-investigate[data-play-mode="gameplay"] #termTicketPanel .ticket { padding: 0 !important; gap: 14px !important; }
+  #view-investigate[data-play-mode="gameplay"] #sideSeg { background: transparent !important; border: 0 !important; padding: 0 !important; gap: 14px !important; }
+  #view-investigate[data-play-mode="gameplay"] #sideSeg button { height: 88px !important; border-radius: 6px !important; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 20px !important; font-weight: 700; border: 1.5px solid rgba(255,46,136,0.55) !important; background: rgba(255,46,136,0.12) !important; color: var(--or-pink) !important; }
+  #view-investigate[data-play-mode="gameplay"] #sideSeg button[data-side="yes"], #view-investigate[data-play-mode="gameplay"] #sideSeg button[data-side="long"] { border-color: rgba(0,229,255,0.5) !important; background: rgba(0,229,255,0.08) !important; color: var(--or-cyan) !important; }
+  #view-investigate[data-play-mode="gameplay"] #sideSeg button.active { box-shadow: 0 0 0 1px currentColor, 0 0 24px currentColor !important; border-color: currentColor !important; }
+  #view-investigate[data-play-mode="gameplay"] #sideSeg button:not(.active) { opacity: 0.6; }
+  #view-investigate[data-play-mode="gameplay"] #termTicketPanel .amount { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"] #quickSizes::before { content: 'STAKE CHIPS'; grid-column: 1 / -1; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: #8E98A4; }
+  #view-investigate[data-play-mode="gameplay"] #quickSizes { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #view-investigate[data-play-mode="gameplay"] #quickSizes button { height: 40px; border-radius: 5px !important; border: 1px solid #3A414C !important; background: transparent !important; font-family: var(--mono); font-size: 14px !important; color: var(--bone); }
+  #view-investigate[data-play-mode="gameplay"] #quickSizes button.active, #view-investigate[data-play-mode="gameplay"] #quickSizes button.on { border-color: var(--action) !important; background: rgba(255,79,0,0.14) !important; color: var(--bone) !important; box-shadow: 0 0 14px rgba(255,79,0,0.25); }
+  #view-investigate[data-play-mode="gameplay"] #orderCalc { font-family: var(--mono); font-size: 13px; }
+  #view-investigate[data-play-mode="gameplay"] #orderCalc > * { border-bottom: 1px solid #1E242D; padding: 8px 0; }
+  #view-investigate[data-play-mode="gameplay"] #ticketBuffs::before { content: 'BUFFS/DEBUFFS'; flex-basis: 100%; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: #8E98A4; }
+  #view-investigate[data-play-mode="gameplay"] #ticketBuffs { display: flex !important; flex-wrap: wrap; gap: 6px; }
+  #view-investigate[data-play-mode="gameplay"] #ticketBuffs .buff-chip { border-radius: 3px; font-size: 11px; }
+  #view-investigate[data-play-mode="gameplay"] #ticketChecks, #view-investigate[data-play-mode="gameplay"][data-stage="2"] #gpOrderTimeline, #view-investigate[data-play-mode="gameplay"][data-stage="2"] #termTicketPanel .card-sub:not(#stakeLockWhy) { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"] #stakeLockWhy:empty { display: none; }
+  #view-investigate[data-play-mode="gameplay"] #confSeg { font-family: var(--mono); }
+  #view-investigate[data-play-mode="gameplay"] #holdSealBtn { height: 60px !important; border-radius: 6px !important; background: var(--action) !important; border: 0 !important; color: #fff !important; font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: 19px !important; font-weight: 700 !important; letter-spacing: 0.02em !important; text-transform: uppercase; box-shadow: 0 0 26px rgba(255,79,0,0.45) !important; }
+  #view-investigate[data-play-mode="gameplay"] #holdSealBtn:disabled, #view-investigate[data-play-mode="gameplay"] #holdSealBtn.locked { background: #3A2418 !important; color: #C79A80 !important; box-shadow: none !important; }
+
+  /* ── LIVE / LOOT ── */
+  #view-investigate[data-play-mode="gameplay"][data-stage="3"] #gpLiveStage { grid-template-columns: 250px 1fr var(--or-right) !important; gap: var(--or-gap) !important; min-height: calc(100vh - var(--or-top) - 26px - 40px - var(--or-dock) - 20px); margin-bottom: calc(var(--or-dock) + 20px) !important; position: relative; padding-top: 56px; }
+  .or-live-head { display: none; }
+  #gpLiveStage .or-live-head { display: flex; position: absolute; top: 0; left: 0; right: 0; flex-direction: column; align-items: center; gap: 2px; }
+  .or-live-kicker { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 15px; letter-spacing: 0.06em; color: var(--or-cyan); }
+  .or-live-clock { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--bone); }
+  .or-live-clock:empty { display: none; }
+  .or-live-nami { display: none; }
+  body:has(#view-investigate.active[data-play-mode="gameplay"][data-stage="3"]) .companion-col { display: none !important; }
+  #view-investigate[data-play-mode="gameplay"][data-stage="3"] .or-live-nami { display: block; position: fixed; z-index: 56; left: calc(28px + 250px + var(--or-gap) - 40px); bottom: 34px; height: 250px; width: auto; pointer-events: none; filter: drop-shadow(0 0 18px rgba(0,0,0,0.7)); }
+  body:has(#view-investigate.active[data-play-mode="gameplay"][data-stage="3"]) .rpg-dock { left: calc(28px + 250px + var(--or-gap) + 150px) !important; }
+  #gpLiveStage .crowd-panel, #gpLiveStage .vt-panel { align-self: start; }
+  #gpLiveStage #gpLootHeadline { display: none !important; }
+  #gpLiveStage .vt-panel, #gpLiveStage .crowd-panel { background: var(--or-panel) !important; border: 1px solid var(--or-line-hi) !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%); padding: 18px !important; }
+  #gpLiveStage .vt-panel > .eyebrow:first-child, #gpLiveStage .crowd-panel > .eyebrow { font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: 15px !important; color: var(--bone) !important; letter-spacing: 0.04em !important; padding-bottom: 10px; border-bottom: 1px solid var(--or-line); }
+  #gpLiveStage .vt-step { border: 0 !important; background: transparent !important; font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: 15px; padding: 9px 0 !important; color: #8E98A4; }
+  #gpLiveStage .vt-step b { width: 20px !important; height: 20px !important; border-radius: 3px; border: 1.5px solid #3A414C !important; color: transparent !important; }
+  #gpLiveStage .vt-step.done { color: var(--bone) !important; }
+  #gpLiveStage .vt-step.done b { background: var(--or-cyan) !important; border-color: var(--or-cyan) !important; color: #04161C !important; }
+  #gpLiveStage .vt-step.done b::after { content: '✓'; font-size: 13px; font-weight: 900; }
+  #gpLiveStage .vt-step.now { color: var(--action) !important; background: transparent !important; }
+  #gpLiveStage .vt-step.now b { background: var(--action) !important; border-color: var(--action) !important; }
+  #gpLiveStage .loot-panel { background: rgba(6, 14, 20, 0.92) !important; border: 2px solid var(--or-cyan) !important; border-radius: 0 !important; box-shadow: 0 0 0 6px rgba(0,229,255,0.06), 0 0 40px rgba(0,229,255,0.25), inset 0 0 40px rgba(0,229,255,0.08) !important; clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px); padding: 34px 30px !important; gap: 14px !important; }
+  #gpLiveStage .loot-panel::before { content: ''; position: absolute; inset: 8px; border: 1.5px solid rgba(255,79,0,0.7); clip-path: polygon(0 0, 60px 0, 60px 2px, 2px 2px, 2px 60px, 0 60px, 0 calc(100% - 60px), 2px calc(100% - 60px), 2px calc(100% - 2px), 60px calc(100% - 2px), 60px 100%, 0 100%, 0 0, 100% 0, 100% 60px, calc(100% - 2px) 60px, calc(100% - 2px) 2px, calc(100% - 60px) 2px, calc(100% - 60px) 0, 100% 0, 100% 100%, calc(100% - 60px) 100%, calc(100% - 60px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 60px), 100% calc(100% - 60px), 100% 100%); pointer-events: none; }
+  #gpLiveStage .loot-rays { opacity: 0.35; }
+  #gpLiveStage #gpLootEyebrow { font-family: 'Space Grotesk', var(--sans), sans-serif !important; font-size: 13px !important; letter-spacing: 0.06em; color: var(--action) !important; border: 1px solid rgba(255,79,0,0.6); padding: 5px 14px; }
+  #gpLiveStage #gpLootEyebrow::before { content: '[ '; } #gpLiveStage #gpLootEyebrow::after { content: ' ]'; }
+  #gpLiveStage #gpLootHeadline { font-size: 16px !important; color: #8E98A4; text-shadow: none !important; letter-spacing: 0.1em; }
+  #gpLiveStage #gpLootTitle { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: clamp(19px, 1.7vw, 27px) !important; max-width: 620px !important; text-align: center; }
+  #gpLiveStage .loot-panel { align-self: start; justify-content: center; }
+  #gpLiveStage #gpLootSide { font-family: 'Space Grotesk', var(--sans), sans-serif; font-size: clamp(40px, 4.4vw, 74px) !important; font-weight: 800; border: 0 !important; background: none !important; color: var(--or-cyan) !important; text-shadow: 0 0 28px rgba(0,229,255,0.6); padding: 0 28px !important; position: relative; }
+  #gpLiveStage #gpLootSide::before, #gpLiveStage #gpLootSide::after { content: ''; position: absolute; top: 8%; bottom: 8%; width: 14px; border: 3px solid var(--or-cyan); }
+  #gpLiveStage #gpLootSide::before { left: 0; border-right: 0; } #gpLiveStage #gpLootSide::after { right: 0; border-left: 0; }
+  #gpLiveStage[data-or-state="resolved"] #gpLootSide { color: var(--gain) !important; }
+  #gpLiveStage #gpLootPnl { font-family: 'Space Grotesk', var(--sans), sans-serif; }
+  #gpLiveStage #gpLootXp:not(:empty) { border: 1.5px solid var(--money); background: rgba(242,184,75,0.1); padding: 6px 14px; font-size: 18px !important; font-weight: 700; }
+  #gpLiveStage .loot-panel .btn { border-radius: 4px !important; }
+  body:has(#view-investigate.active[data-stage="3"]) .rpg-dock .rpg-choice:first-child { background: transparent; color: var(--or-cyan); border-color: var(--or-cyan); }
+
+  /* other views keep the frame */
+  .view:not(#view-investigate).active { padding-bottom: calc(var(--or-dock) + 40px); }
+  @media (max-width: 1280px) { :root { --or-left: 240px; --or-right: 290px; } .or-top .hud-nav .nav-btn { padding: 0 10px; font-size: 14px; } .or-streak { display: none; } }
 </style>
 </head>
 <body data-pm="off" data-pax="off">
-<header class="hud-topbar" aria-label="NAMI Game HUD Navigation">
+<header class="hud-topbar or-top" aria-label="NAMI Game HUD Navigation">
   <div class="hud-brand">
+    <svg class="or-mark" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M16 3 L27 9.5 L27 22.5 L16 29 L5 22.5 L5 9.5 Z"/><path d="M16 10 L21.5 13.2 L21.5 18.8 L16 22 L10.5 18.8 L10.5 13.2 Z"/><path d="M16 3 L16 10 M27 22.5 L21.5 18.8 M5 22.5 L10.5 18.8"/></g></svg>
     <span class="hud-logo">NAMI // ZERO</span>
     <span class="hud-sub" id="hudVenueSub">PREDICTASIAX · TERENO</span>
   </div>
   <nav class="hud-nav" id="mainNav" aria-label="Main">
     <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="1"><span class="nav-label">Hub</span></button>
-    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="2"><span class="nav-label">Quest</span><span class="nav-badge" id="navMarketsBadge"></span></button>
-    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="3"><span class="nav-label">Live</span></button>
+    <button type="button" class="nav-btn" data-view="investigate" data-gp-nav="2"><span class="nav-label">Quests</span><span class="nav-badge" id="navMarketsBadge"></span></button>
+    <button type="button" class="nav-btn or-nav-live" data-view="investigate" data-gp-nav="3"><span class="nav-label">Live</span></button>
     <button type="button" class="nav-btn" data-view="party"><span class="nav-label">Party</span><span class="nav-badge" id="navGoalsBadge"></span></button>
     <button type="button" class="nav-btn" data-view="profile"><span class="nav-label">Season</span><span class="nav-badge" id="navProfileBadge"></span></button>
   </nav>
   <div class="hud-right">
-    <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open your limits">LIMITS: $10 · STOP 5%</button>
-    <button type="button" class="hud-stream-btn" id="streamerModeBtn" title="Hide balances & enlarge RPG captions for Kick/X streams">STREAMER MODE</button>
+    <button type="button" class="or-lv" id="orLvBtn" data-view-jump="profile" title="Season"><span>LV <b id="orLvNum">1</b></span><span class="or-lv-bar" id="orLvBar" aria-hidden="true"></span></button>
+    <span class="or-streak" id="orStreak" title="Days in a row with a checked seal or a day on watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.5-1.2 5.4-2.6 7.2C8 11 7 12.7 7 15a5 5 0 0 0 10 0c0-2.1-.9-3.6-1.9-4.8.2 1.7-.5 3-1.6 3.4.6-2.9-.3-5.6-1.5-11.6z"/></svg><span id="orStreakNum">0 DAYS</span></span>
+    <button type="button" class="hud-stream-btn or-toggle" id="streamerModeBtn" title="Hide balances and enlarge captions for a stream"><i aria-hidden="true"></i>STREAMER MODE <b class="or-on">[ON]</b><b class="or-off">[OFF]</b></button>
     <div class="hud-sys-wrap" id="hudSysWrap">
-      <button type="button" class="btn secondary sm" id="hudSysBtn" aria-expanded="false">System ▾</button>
+      <button type="button" class="btn secondary sm" id="hudSysBtn" aria-expanded="false" aria-label="Menu">☰</button>
       <div class="hud-sys-menu" id="hudSysMenu" role="menu">
+        <button type="button" class="hud-goal-pill" id="hudGoalBtn" title="Open your limits">LIMITS: $10 · STOP 5%</button>
         <button type="button" class="nav-btn" data-view="home"><span class="nav-label">Contracts</span><span class="nav-badge" id="navHomeBadge"></span></button>
         <button type="button" class="nav-btn" data-view="work"><span class="nav-label">Bounties</span><span class="nav-badge" id="navWorkBadge"></span></button>
         <button type="button" class="nav-btn" data-view="wardrobe"><span class="nav-label">Wardrobe</span><span class="nav-badge" id="navWardrobeBadge"></span></button>
@@ -1077,9 +1314,10 @@ export function renderAgentDashboardHtml(): string {
         <button type="button" class="nav-btn" data-view="settings"><span class="nav-label">Settings</span></button>
       </div>
     </div>
-    <button type="button" class="hud-kill kill-btn" id="killBtn"><span id="killBtnLabel">HALT</span></button>
+    <button type="button" class="hud-kill kill-btn" id="killBtn" title="Stop everything NAMI is doing"><span id="killBtnLabel">HALT</span></button>
   </div>
 </header>
+<div class="or-status" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="orClock">--:-- UTC</span><i class="or-sig"></i><span id="orLatency">— ms</span><span>// <b id="orRegion">ASIA</b></span></div>
 <div class="app">
   <aside class="companion-col" aria-label="NAMI companion">
     <section class="nami-window" id="namiWindow" data-mood="idle">
@@ -1100,6 +1338,7 @@ export function renderAgentDashboardHtml(): string {
         <div class="nw-kana" aria-hidden="true"><span>ナミ // ゼロ</span><i></i><span>PAX</span></div>
         <div class="fx fx-bang" aria-hidden="true">!</div>
         <svg class="fx fx-lines" aria-hidden="true" viewBox="0 0 120 120"><g stroke="#FF4F00" stroke-width="5" stroke-linecap="round"><path d="M10 30 L44 44"/><path d="M6 62 L42 62"/><path d="M14 94 L46 80"/></g></svg>
+        <img class="or-bust" id="orBust" src="/assets/nami-bust.webp" alt="" aria-hidden="true" />
         <canvas id="namiRigCanvas" width="344" height="420"></canvas>
         <img id="namiFallbackImg" class="fallback" src="/assets/nami-avatar.png" alt="NAMI" />
         <div class="fx fx-vignette" aria-hidden="true"></div>
@@ -1116,6 +1355,14 @@ export function renderAgentDashboardHtml(): string {
           <div class="nw-bubble-text" id="namiBubbleText">Hi! I am getting ready.</div>
           <div class="nw-actions" id="namiBubbleActions"></div>
         </div>
+      </div>
+      <div class="or-sys" id="orSys">
+        <div class="or-sys-head">AI COMPANION // SYS <span id="orSysVer">v0.2.1</span></div>
+        <div class="or-sys-row"><span id="orSysClass">ROOKIE · XP</span><b id="orSysXp">0 / 100</b></div>
+        <div class="or-sys-bar"><i id="orSysXpBar"></i></div>
+        <div class="or-sys-row"><span>CALIBRATION</span><b id="orSysCalib">—</b></div>
+        <div class="or-sys-bar"><i id="orSysCalibBar"></i></div>
+        <button type="button" class="or-sys-limits" id="orSysLimits">LIMITS $10 · STOP 5%</button>
       </div>
       <div class="nw-foot">
         <div class="nw-now"><span class="eyebrow">Now</span><span class="nw-task" id="namiTaskText">Starting up</span><span class="nw-pct" id="namiTaskPct"></span></div>
@@ -1418,9 +1665,7 @@ export function renderAgentDashboardHtml(): string {
         <div class="asia-map-panel">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;position:relative;z-index:5;">
             <div>
-              <div class="eyebrow" style="font-size:10.5px;">WORLD MAP // PREDICTASIAX · <span id="gpFeedStatus">LIVE FEED</span></div>
-              <h2 style="font-size:21px;font-weight:800;text-transform:uppercase;margin:2px 0;">Choose a Region</h2>
-              <div class="mono t-dim" style="font-size:11px;">Every node is a live quest board. Pick one or jump straight to a Hot Quest.</div>
+              <div class="or-map-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor"/></svg>TACTICAL MARKET OVERVIEW · <span id="gpFeedStatus">LIVE FEED</span></div>
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <button type="button" class="chip active" id="gpFilterAllPax">All Asia</button>
@@ -1430,6 +1675,10 @@ export function renderAgentDashboardHtml(): string {
             </div>
           </div>
           <div class="asia-map-stage">
+            <svg class="or-crosshair a" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor"/><path d="M20 2v10M20 28v10M2 20h10M28 20h10" stroke="currentColor"/></svg>
+            <svg class="or-crosshair b" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor"/><path d="M20 2v10M20 28v10M2 20h10M28 20h10" stroke="currentColor"/></svg>
+            <div class="or-coords" id="orCoords">37.5665° N, 126.9780° E</div>
+            <div class="or-scale" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <svg class="asia-map-svg" viewBox="0 0 800 460" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
               <g><path d="M284.9,52.1L280.4,58.0L275.5,58.9L275.3,67.7L272.0,71.6L260.3,68.8L256.0,84.1L253.0,86.0L241.3,89.3L246.6,103.6L242.6,105.7L243.0,110.2L239.4,109.1L236.4,106.2L227.7,105.3L217.9,105.1L215.8,106.0L207.4,102.6L204.0,104.3L203.1,109.0L193.4,106.3L189.5,107.4L188.2,110.9L184.8,112.4L177.0,117.9L174.5,123.5L172.2,123.5L170.6,119.8L163.1,119.6L161.9,113.1L159.1,113.1L159.5,105.0L152.4,99.1L142.3,99.7L135.4,100.9L129.8,93.5L124.9,90.4L115.8,84.4L114.7,83.7L99.5,88.7L99.7,118.5L96.7,118.9L92.6,112.7L88.6,110.4L81.9,112.1L79.3,114.7L79.0,112.8L80.4,109.5L79.3,106.7L72.5,103.9L69.8,96.6L66.5,94.5L66.3,91.9L72.1,92.6L72.3,86.6L77.3,85.2L82.5,86.4L83.5,78.2L82.5,72.9L76.6,73.3L71.6,71.2L64.7,75.0L59.2,76.8L56.2,75.4L56.8,71.0L53.1,65.1L48.7,65.4L43.7,59.4L47.1,52.6L45.4,50.8L50.1,40.7L56.1,46.1L56.9,39.3L69.1,29.1L78.3,28.8L91.3,35.4L98.3,39.2L104.5,35.2L113.9,35.0L121.4,39.9L123.1,37.1L131.4,37.5L132.9,33.1L123.3,26.5L129.0,21.8L127.9,19.2L133.6,16.7L129.3,9.9L132.0,6.5L154.1,3.0L157.0,0.5L171.7,-3.2L177.0,-7.5L187.6,-5.3L189.5,5.2L195.6,2.7L203.2,6.2L202.7,11.6L208.4,11.1L223.2,1.6L221.0,4.8L228.5,12.5L241.7,36.9L244.9,32.0L253.0,37.4L261.5,35.0L264.7,36.7L267.6,42.0L271.7,43.8L274.2,47.7L281.8,46.5Z" data-country="Kazakhstan"/><path d="M99.7,118.5L99.5,88.7L114.7,83.7L115.8,84.4L124.9,90.4L129.8,93.5L135.4,100.9L142.3,99.7L152.4,99.1L159.5,105.0L159.1,113.1L161.9,113.1L163.1,119.6L170.6,119.8L172.2,123.5L174.5,123.5L177.0,117.9L184.8,112.4L188.2,110.9L190.0,111.7L185.0,116.8L189.3,119.8L193.5,117.8L200.5,121.9L193.0,127.5L188.5,126.8L186.1,127.0L185.2,124.8L186.5,121.2L178.6,123.0L176.7,128.0L173.9,132.2L169.0,131.9L167.4,135.2L171.8,137.0L173.0,142.7L169.7,150.2L165.3,148.6L162.0,148.6L162.1,144.0L154.3,140.8L148.1,137.1L144.3,133.5L137.5,128.2L134.6,120.2L132.7,118.8L126.3,119.2L124.0,117.6L123.4,111.2L115.4,107.0L110.5,111.7L105.4,114.4L106.4,118.4Z" data-country="Uzbekistan"/><path d="M601.3,401.9L601.5,421.1L601.5,440.5L596.3,435.6L590.3,434.4L588.8,436.1L581.4,436.3L583.9,431.5L587.6,429.8L586.1,423.3L583.2,418.4L571.8,413.4L566.9,412.9L558.1,407.4L556.3,410.3L554.1,410.8L552.7,408.6L552.7,406.1L548.2,403.2L554.5,401.0L558.7,401.1L558.3,399.6L549.6,399.6L547.3,396.0L542.0,395.0L539.5,392.0L547.5,390.6L550.5,388.7L560.0,391.1L560.9,393.3L562.5,402.8L568.6,406.4L573.6,400.1L580.3,396.6L585.6,396.5L590.6,398.6L595.0,400.7ZM506.8,439.2L507.4,440.4L507.5,442.2L503.6,446.6L498.6,448L497.9,447.2L498.4,445.2L500.9,441.5ZM561.3,427.3L560.7,422.8L561.8,420.7L563.0,418.7L564.3,420.4L564.3,423.2ZM465.0,362.1L461.6,367.4L465.9,373.0L464.9,375.7L471.5,381.2L464.6,381.9L462.6,385.9L462.8,391.2L457.2,395.3L457.0,401.2L454.8,410.2L453.9,408.1L447.2,410.8L444.8,407.1L440.6,406.8L437.7,404.9L430.7,407.0L428.5,404.2L424.7,404.5L419.8,403.8L418.9,395.9L416.0,394.3L413.1,389.2L412.3,384.1L413.0,378.6L416.5,374.7L417.5,378.6L421.5,381.9L425.3,380.7L429.1,381.2L432.5,378.2L435.3,377.7L440.9,379.3L445.7,378.1L448.8,369.9L451.0,367.8L453.1,361.1L459.8,361.1ZM532.8,403.0L539.2,404.8L541.4,409.3L536.4,406.8L531.5,406.4L528.1,406.7L524.1,406.5L525.4,403.3ZM518.0,408.9L513.9,407.8L512.8,405.3L518.8,405.0L520.2,406.9ZM524.3,373.7L524.7,376.9L528.2,377.4L528.7,379.8L528.4,385.0L525.4,384.4L524.5,388.0L526.9,391.1L525.2,391.8L522.9,388.1L521.1,380.5L522.3,375.8ZM494.7,381.3L501.5,381.1L507.4,376.8L508.4,378.1L503.6,384.0L499.2,385.1L493.5,384.0L483.7,384.3L478.5,385.1L477.7,389.6L483.0,394.8L486.2,392.1L497.2,390.1L496.7,392.9L494.1,392.0L491.6,395.5L486.4,397.7L491.9,405.3L490.9,407.3L496.2,414.2L496.1,418.1L493.0,419.8L490.7,417.7L493.5,412.9L487.7,415.2L486.2,413.5L487.0,411.2L482.8,407.8L483.2,402.0L479.3,403.8L479.8,410.7L480.0,419.2L476.3,420.0L473.7,418.3L475.4,412.8L474.5,407.1L472.0,407.1L470.2,403.0L472.6,399.2L473.5,394.5L476.4,385.6L477.7,383.2L482.7,378.8L487.3,380.5ZM479.2,447.3L471.4,443.1L476.9,442.0L480.0,443.8L482.0,445.6L481.7,447.2ZM485.4,437.0L489.3,436.6L494.6,434.4L493.7,437.7L484.9,439.4L477.0,438.7L477.0,436.5L481.7,435.3ZM467.2,436.0L470.8,435.5L472.3,438.1L465.5,439.3L461.4,440.1L458.2,440.0L460.3,436.6L463.5,436.5L465.1,434.4ZM409.5,424.5L410.3,426.6L421.7,427.2L423.0,424.7L433.9,427.6L436.0,431.4L444.9,432.5L452.1,436.1L445.4,438.3L438.9,435.9L433.6,436.1L427.5,435.6L421.9,434.6L415.1,432.3L410.8,431.7L408.3,432.5L397.6,430.0L396.5,427.5L391.1,427.0L395.2,421.3L402.3,421.7L407.1,424.0ZM385.3,392.9L386.3,397.0L388.3,400.3L392.7,400.8L395.5,404.6L394.0,411.9L393.8,421.1L387.3,421.2L382.3,416.3L374.7,411.4L372.2,407.8L367.7,403.0L364.8,398.6L360.3,390.3L355.1,385.4L353.4,380.4L351.2,375.7L345.9,372.0L342.8,367.0L338.4,363.7L332.2,357.1L331.7,354.1L335.5,354.4L344.6,355.5L349.9,361.3L354.4,365.3L357.7,367.8L363.3,374.1L369.3,374.2L374.2,378.3L377.6,383.2L382.1,385.9L379.8,390.7L383.1,392.8Z" data-country="Indonesia"/><path d="M322.8,-473.5L335.5,-482.2L347.0,-463.2L360.6,-429.4L359.1,-400.7L346.3,-397.0L329.8,-405.8L320.0,-417.9L315.5,-441.7L307.5,-448.6ZM376.2,-413.2L391.2,-395.7L389.4,-383.6L356.2,-372.6L366.9,-411.7L371.8,-415.3ZM588.5,-325.6L604.1,-324.5L625.4,-311.8L620.8,-294.6L599.1,-295.2L589.3,-290.0L577.6,-304.7L580.8,-321.0ZM643.9,-306.7L658.7,-300.6L651.9,-291.7L642.5,-293.7L631.5,-302.6L632.9,-310.2ZM594.6,-263.4L600.2,-271.6L607.6,-273.6L616.0,-265.5L616.7,-260.1L607.8,-260.0L595.7,-262.3ZM34.1,-457.5L45.7,-464.1L54.6,-464.6L55.8,-454.7L59.2,-463.4L64.8,-469.5L73.5,-461.5L71.2,-455.9L63.3,-451.2L58.0,-448.5L57.2,-442.8L50.3,-437.1L43.9,-445.3L47.3,-456.4ZM-96.2,3.2L-107.1,3.4L-114.3,2.2L-113.0,-2.1L-104.9,-5.5L-98.7,-3.7L-96.1,-2.0L-96.7,0.7ZM85.2,-271.3L99.4,-290.3L97.8,-300.5L111.0,-312.9L130.4,-328.5L150.1,-333.1L160.2,-342.6L171.6,-346L175.7,-335.8L171.8,-328.0L150.9,-315.9L132.9,-304.7L114.5,-283.3L105.8,-262.6L96.5,-243.4L97.7,-227.5L109.0,-212.6L105.5,-211.0L86.2,-213.3L84.7,-221.4L74.0,-226.3L73.1,-236.5L79.2,-240.6L79.0,-251.3L90.7,-268.7ZM612.6,9.5L614.7,19.0L614.5,28.5L617.0,38.0L622.9,54.2L614.2,51.2L610.5,64.1L616.3,73.0L616.1,79.0L611.6,73.9L607.8,80.5L606.7,73.3L607.4,64.8L606.7,55.3L608.0,48.4L608.3,36.1L604.9,26.8L605.4,13.5L610.8,8.9L608.5,4.3L611.1,2.9ZM-1292.1,-182.5L-1292.1,-182.5L-1277.7,-170.2L-1262.2,-154.7L-1262.7,-145.4L-1258.7,-141.7L-1260.1,-152.5L-1244.1,-150.3L-1232.5,-136.4L-1238.4,-130.2L-1248.1,-128.7L-1248.2,-115.1L-1250.6,-112.3L-1256.1,-112.7L-1260.6,-117.4L-1268.4,-121.5L-1269.7,-127.6L-1275.7,-129.9L-1282.4,-128.1L-1285.6,-133.0L-1284.4,-138.4L-1291.4,-135.0L-1288.8,-128.2L-1292.1,-122.3L-1292.1,-122.3L-1292.1,-182.5ZM831.4,-122.3L831.4,-122.2L823.8,-116.1L816.1,-117.1L821.4,-109.9L825.0,-98.9L827.7,-95.4L828.4,-90.1L826.9,-86.7L815.9,-89.5L799.4,-80.0L794.1,-78.5L785.1,-69.9L776.5,-62.5L774.4,-57.1L765.9,-65.3L750.6,-56.0L747.9,-60.4L742.2,-55.3L734.3,-57.0L732.4,-49.3L725.3,-38.3L725.5,-33.8L732.2,-31.3L731.5,-15.6L726.0,-15.2L723.5,-6.5L725.9,-2.0L715.6,3.1L713.6,14.5L704.7,16.9L703.0,26.7L694.5,35.5L692.3,29.0L689.8,14.9L686.5,-7.4L689.3,-22.1L694.3,-28.6L694.6,-33.7L703.8,-36.2L714.3,-50.5L724.5,-62.6L735.1,-72.2L739.8,-89.8L732.7,-88.8L729.1,-78.4L714.1,-65.0L709.3,-80.0L694.1,-75.8L679.3,-55.7L684.2,-48.6L671.0,-45.6L661.9,-44.4L662.3,-52.7L653.2,-54.5L645.9,-48.8L627.8,-50.8L608.4,-47.3L589.3,-25.6L566.7,-0.7L576.0,0.4L578.9,6.8L584.6,9.0L588.4,4.0L594.9,4.6L603.4,15.6L603.6,23.9L599.0,33.4L598.5,44.5L595.8,58.9L586.9,71.6L584.9,77.6L576.9,87.4L569.0,97.0L565.2,101.8L557.3,106.5L553.6,106.6L549.9,102.7L542.0,108.6L541.1,111.3L541.1,111.3L540.2,109.9L540.2,105.8L543.2,105.6L544.1,96.0L542.5,88.9L547.6,85.9L554.7,87.4L558.7,79.2L560.7,69.8L563.0,66.6L566.1,58.7L556.3,61.3L551.2,64.8L542.3,64.7L539.9,56.4L532.9,50.0L522.6,47.1L520.5,38.1L518.4,32.3L516.2,28.2L512.5,18.5L507.4,14.9L498.5,12L490.7,12.2L483.4,14.0L478.5,18.9L481.7,21.2L481.8,26.5L478.5,29.6L473.2,39.5L473.3,43.6L464.9,49.4L457.9,45.9L450.8,46.7L447.7,43.6L444.2,42.6L435.6,49.1L427.8,50.6L422.4,52.8L415.0,51.4L409.5,51.4L405.9,46.8L400.1,42.4L394.2,41.2L386.8,42.4L381.2,44.1L372.8,40.2L371.7,33.2L364.7,30.8L359.4,29.7L352.8,25.7L346.7,35.5L349.1,41.0L343.3,47.4L334.8,45.1L328.9,44.8L325.0,40.5L318.8,40.3L313.7,37.5L304.7,41.8L293.4,49.7L287.2,51.3L284.9,52.1L281.8,46.5L274.2,47.7L271.7,43.8L267.6,42.0L264.7,36.7L261.5,35.0L253.0,37.4L244.9,32.0L241.7,36.9L228.5,12.5L221.0,4.8L223.2,1.6L208.4,11.1L202.7,11.6L203.2,6.2L195.6,2.7L189.5,5.2L187.6,-5.3L177.0,-7.5L171.7,-3.2L157.0,0.5L154.1,3.0L132.0,6.5L129.3,9.9L133.6,16.7L127.9,19.2L129.0,21.8L123.3,26.5L132.9,33.1L131.4,37.5L123.1,37.1L121.4,39.9L113.9,35.0L104.5,35.2L98.3,39.2L91.3,35.4L78.3,28.8L69.1,29.1L56.9,39.3L56.1,46.1L50.1,40.7L45.4,50.8L47.1,52.6L43.7,59.4L48.7,65.4L53.1,65.1L56.8,71.0L56.2,75.4L59.2,76.8L56.5,81.8L50.8,83.2L45.0,91.9L50.3,99.7L49.8,105.1L56.2,114.5L52.7,117.7L51.6,119.7L49.1,119.2L45.0,114.4L43.3,114.1L39.6,112.3L37.8,109.0L32.3,107.3L28.7,108.6L27.7,107.1L19.7,103.2L11.0,101.9L6.0,100.5L5.3,101.5L-2.1,94.6L-8.9,91.5L-14.0,86.6L-9.7,85.2L-4.8,78.1L-8.1,74.8L0.5,71.2L0.4,69.3L-4.8,70.7L-4.6,66.9L-1.6,64.4L4.0,63.8L4.9,60.8L3.6,55.9L6.0,51.2L6.0,48.6L-2.6,45.6L-6.1,45.7L-9.7,41.4L-14.3,42.8L-21.7,39.6L-21.6,37.7L-23.7,33.7L-28.4,33.2L-28.9,30.3L-27.4,28.4L-31.2,22.9L-37.3,23.9L-39.1,23.4L-40.6,25.6L-42.8,25.2L-44.2,19.0L-45.6,15.7L-44.5,14.8L-39.7,15.2L-37.5,13.0L-39.2,10.4L-43.1,8.6L-42.8,6.8L-45.2,5.0L-48.9,-1.6L-47.6,-4.3L-48.2,-9.2L-54.0,-11.7L-57.1,-10.5L-57.9,-13.1L-64.1,-15.7L-66.0,-22.0L-66.5,-27.3L-69.3,-29.8L-66.8,-33.3L-68.6,-43.7L-64.4,-50.3L-65.3,-52.4L-58.5,-58.8L-64.7,-64.5L-52.1,-80.1L-46.6,-87.4L-44.4,-93.9L-53.1,-102.9L-50.7,-111.6L-56.0,-121.8L-52.1,-134.0L-58.9,-150.7L-53.5,-162.3L-62.5,-172.8L-61.6,-184.2L-56.9,-185.7L-46.8,-192.4L-40.8,-198.3L-31.1,-188.1L-14.9,-184.1L7.3,-165.9L11.8,-158.6L12.2,-148.5L5.6,-140.7L-3.9,-136.8L-30.2,-148.0L-34.6,-146.1L-24.9,-135.3L-24.6,-128.7L-24.2,-114.5L-16.6,-110.3L-12.0,-106.8L-11.2,-113.4L-14.8,-119.3L-11.0,-124.6L3.2,-115.9L8.1,-119.3L4.2,-129.6L17.9,-143.7L23.3,-142.9L28.9,-137.8L32.3,-147.9L27.4,-156.9L30.3,-166.2L25.9,-176.1L42.4,-170.9L45.8,-162.1L38.3,-160.2L38.3,-151.7L43.0,-146.6L52.1,-149.8L53.6,-159.5L65.9,-167.0L86.5,-180.8L90.9,-179.9L85.1,-170.2L92.4,-168.5L96.6,-174.0L107.7,-174.4L116.5,-181.1L123.2,-171.4L129.9,-182.1L123.7,-191.8L126.8,-197.4L144.2,-192.2L152.4,-187.0L173.7,-168.4L177.7,-176.8L171.7,-185.5L171.5,-189.0L164.4,-190.7L166.4,-198.7L163.2,-212.4L163.0,-218.1L173.9,-235.0L177.8,-252.7L182.2,-256.6L197.8,-251.3L199.0,-240.4L193.4,-225.1L197.1,-219.2L199.0,-206.7L197.6,-183.4L204.2,-173.5L201.6,-162.9L190.1,-141.5L196.8,-139.3L199.1,-144.6L205.6,-148.4L207.2,-155.9L212.3,-163.2L208.9,-172.2L211.6,-182.9L205.2,-184.3L203.8,-193.6L208.5,-211.0L200.8,-225.8L211.4,-238.5L210.0,-252.5L213.0,-252.9L216.0,-242.0L213.7,-223.7L220.0,-220.4L217.3,-233.8L227.2,-241.4L239.5,-242.4L250.4,-231.5L245.1,-247.5L244.5,-269.2L254.8,-273.4L269.0,-272.5L281.8,-275.3L277.0,-286.6L283.8,-301.4L290.6,-302.0L302.0,-313.6L317.6,-316.8L319.6,-323.4L335.1,-325.7L339.9,-320.2L353.1,-333.3L364.0,-332.9L365.6,-343.9L371.2,-355.2L385.2,-366.3L395.3,-357.5L387.2,-350.9L400.6,-346.9L402.2,-334.2L407.6,-340.3L424.8,-340.0L438.1,-327.7L442.9,-318.6L441.4,-306.2L434.9,-299.4L419.4,-287.0L414.9,-280.5L422.3,-277.5L431.0,-272.1L436.3,-276.1L439.3,-262.7L441.9,-268.0L451.3,-271.3L470.3,-267.9L471.7,-258.3L496.4,-255.3L496.7,-271.0L509.2,-267.3L518.6,-267.4L528.1,-256.6L530.9,-243.9L527.4,-235.8L534.8,-221.1L544.1,-213.8L549.7,-233.1L559.2,-224.7L569.3,-229.7L580.7,-224.0L585.0,-229.2L594.7,-226.6L590.4,-244.3L598.2,-252.8L625.3,-247.4L651.5,-240.1L656.5,-228.8L671.9,-214.8L695.8,-218.2L707.5,-215.2L712.4,-207.8L711.7,-195.2L719.0,-190.4L726.9,-193.8L737.3,-194.3L748.5,-190.9L759.6,-192.8L769.9,-178.1L777.2,-183.3L772.5,-194.0L775.1,-201.6L793.9,-196.8L806.2,-197.8L823.1,-189.7L831.4,-182.5L831.4,-122.3ZM831.4,-214.6L824.9,-213.7L823.9,-219.4L831.4,-227.1L831.4,-214.6ZM-1292.1,-227.1L-1292.1,-227.1L-1292.1,-227.1L-1291.4,-227.9L-1286.4,-227.8L-1277.8,-222.5L-1278.3,-220.0L-1284.4,-215.7L-1292.1,-214.6L-1292.1,-214.6L-1292.1,-227.1ZM-33.1,80.4L-31.5,78.3L-27.3,80.2L-25.4,80.5L-24.7,82.2L-23.8,82.4L-23.7,83.2L-20.8,85.2L-14.8,84.7L-16.0,87.7L-22.4,89.1L-30.4,93.9L-33.7,92.2L-32.4,88.3L-38.9,85.9L-37.8,84.3L-32.2,81.5Z" data-country="Russia"/><path d="M506.8,439.2L507.5,437.8L512.5,436.4L516.7,436.2L518.5,435.5L520.7,436.2L518.6,437.8L512.4,440.4L507.5,442.2L507.4,440.4Z" data-country="Timor-Leste"/><path d="M374.7,314.1L373.3,306.8L377.1,301.7L384.7,300.6L390.3,301.4L395.1,303.8L397.8,299.6L403.0,301.9L404.4,305.9L403.7,313.2L393.8,317.8L396.4,321.4L390.1,321.9L385.1,324.3L380.1,323.4L377.7,320.3Z" data-country="Cambodia"/><path d="M390.3,301.4L384.7,300.6L377.1,301.7L373.3,306.8L374.7,314.1L369.4,311.3L364.4,311.4L365.3,306.7L360.1,306.7L359.6,313.3L356.4,322.1L354.5,327.4L354.9,331.8L358.7,332L361.1,337.4L362.2,342.6L365.5,346.0L369.1,346.7L372.1,349.7L370.2,352.2L366.3,352.9L365.8,349.8L361.0,347.2L360.0,348.3L357.7,346.0L356.7,343.1L353.5,339.7L350.7,336.9L349.7,340.4L348.6,337.1L349.2,333.3L350.9,327.6L353.8,321.5L357.0,315.8L354.7,310.3L354.8,307.5L354.2,304.1L350.2,299.3L348.8,296.2L350.9,295.1L353.0,289.8L350.6,285.7L346.8,281.2L344.0,275.8L346.5,274.6L349.2,267.9L353.3,267.6L356.8,264.9L360.2,263.4L362.7,265.4L363.1,269.1L367.0,269.4L365.6,276.0L365.7,281.6L372,277.9L373.7,278.9L377.2,278.8L378.4,276.6L382.8,277.0L387.3,282.1L387.7,288.2L392.4,293.5L392.2,298.7Z" data-country="Thailand"/><path d="M403.0,301.9L397.8,299.6L395.1,303.8L390.3,301.4L392.2,298.7L392.4,293.5L387.7,288.2L387.3,282.1L382.8,277.0L378.4,276.6L377.2,278.8L373.7,278.9L372,277.9L365.7,281.6L365.6,276.0L367.0,269.4L363.1,269.1L362.7,265.4L360.2,263.4L361.4,261.1L366.5,257.0L367.0,258.5L370.1,258.7L369.2,251.4L372.3,250.5L375.7,255.5L378.4,261.2L385.6,261.3L387.9,266.8L384.2,268.4L382.5,270.7L389.5,274.4L394.4,281.7L398.2,287.2L402.6,291.4L404.1,295.8Z" data-country="Laos"/><path d="M360.2,263.4L356.8,264.9L353.3,267.6L349.2,267.9L346.5,274.6L344.0,275.8L346.8,281.2L350.6,285.7L353.0,289.8L350.9,295.1L348.8,296.2L350.2,299.3L354.2,304.1L354.8,307.5L354.7,310.3L357.0,315.8L353.8,321.5L350.9,327.6L350.4,323.2L352.2,318.6L350.2,315.0L350.7,308.4L348.3,305.3L346.4,298.0L345.3,290.3L342.8,285.2L338.9,288.2L332.2,292.6L328.9,292.1L325.2,290.6L327.2,283.0L326.0,277.2L321.4,270.0L322.1,267.8L318.6,267.0L314.5,261.8L314.1,256.7L316.1,257.7L316.3,253.2L319.2,251.6L318.5,248.9L319.9,246.8L320.1,240.1L324.7,241.6L327.4,236.2L327.7,233.1L330.9,227.6L330.7,223.8L338.4,219.2L342.6,220.4L342.1,216.3L344.2,215.1L343.7,212.6L347.2,212.1L349.1,216.0L351.7,217.6L351.9,222.7L351.6,228.1L346.1,233.6L345.4,241.3L351.6,240.2L353.0,246.1L356.7,247.4L355.0,252.7L359.4,255.0L361.9,256.2L366.3,254.4L366.5,257.0L361.4,261.1Z" data-country="Myanmar"/><path d="M385.1,324.3L390.1,321.9L396.4,321.4L393.8,317.8L403.7,313.2L404.4,305.9L403.0,301.9L404.1,295.8L402.6,291.4L398.2,287.2L394.4,281.7L389.5,274.4L382.5,270.7L384.2,268.4L387.9,266.8L385.6,261.3L378.4,261.2L375.7,255.5L372.3,250.5L375.5,248.9L380.1,248.9L385.9,248.2L390.9,244.8L393.8,247.2L399.2,248.3L398.2,252.0L401.0,254.6L407.0,256.3L399.1,261.7L394.2,267.6L392.9,271.9L397.4,278.5L402.9,286.6L408.3,290.4L411.9,295.3L414.6,306.6L413.8,317.2L408.8,321.2L402.1,325.0L397.3,330.0L389.9,335.6L387.8,331.8L389.4,327.7Z" data-country="Vietnam"/><path d="M541.1,111.3L541.1,111.3L541.1,111.3ZM540.2,109.9L541.1,111.3L538.8,110.8L536.3,113.5L534.5,116.2L534.7,121.8L531.7,123.5L530.6,124.9L528.4,127.2L524.5,128.5L521.9,130.5L521.7,133.8L521.0,134.7L523.4,135.9L526.7,139.2L525.9,141.1L523.4,141.5L519.2,141.9L516.9,145.3L514.3,145.0L513.9,145.7L511.0,144.3L510.3,145.7L508.6,146.3L508.4,144.9L506.8,144.2L505.3,143.0L506.9,139.7L508.3,138.8L507.7,137.4L509.2,133.3L508.9,132.1L505.4,131.3L502.6,129.2L507.4,124.2L513.9,120.1L518.0,114.5L520.8,116.9L525.9,117.2L525.0,113.1L534.1,109.6L536.4,105.1Z" data-country="North Korea"/><path d="M513.9,145.7L514.3,145.0L516.9,145.3L519.2,141.9L523.4,141.5L525.9,141.1L526.7,139.2L531.8,148.1L533.3,152.9L533.3,161.3L531.1,165.3L525.7,166.6L521.0,169.6L515.7,170.2L515.1,166.3L516.1,160.9L513.6,153.3L517.9,152.1Z" data-country="South Korea"/><path d="M287.2,51.3L293.4,49.7L304.7,41.8L313.7,37.5L318.8,40.3L325.0,40.5L328.9,44.8L334.8,45.1L343.3,47.4L349.1,41.0L346.7,35.5L352.8,25.7L359.4,29.7L364.7,30.8L371.7,33.2L372.8,40.2L381.2,44.1L386.8,42.4L394.2,41.2L400.1,42.4L405.9,46.8L409.5,51.4L415.0,51.4L422.4,52.8L427.8,50.6L435.6,49.1L444.2,42.6L447.7,43.6L450.8,46.7L457.9,45.9L455.0,52.8L450.8,61.7L452.4,65.3L455.7,64.2L461.5,65.6L466.0,62.3L470.8,65.1L476.1,71.2L475.5,74.3L470.8,73.3L462.2,74.4L458.1,76.9L453.8,82.5L444.8,85.8L438.9,90.2L432.8,88.5L429.5,87.8L426.4,93.1L428.3,96.3L429.3,99.0L425.1,101.7L420.9,106.1L414.0,108.9L405.2,109.2L395.7,111.9L388.8,116.2L386.2,113.7L379.0,113.8L370.3,108.9L364.5,107.7L356.6,108.8L344.4,107.0L338,107.2L334.5,102.4L331.8,94.9L328.2,94.0L321.0,88.8L313.1,87.6L306.1,86.2L304.0,82.6L306.2,72.6L302.1,65.6L293.7,62.3L288.8,57.6Z" data-country="Mongolia"/><path d="M343.7,212.6L344.2,215.1L342.1,216.3L342.6,220.4L338.4,219.2L330.7,223.8L330.9,227.6L327.7,233.1L327.4,236.2L324.7,241.6L320.1,240.1L319.9,246.8L318.5,248.9L319.2,251.6L316.3,253.2L313.1,243.0L311.5,243.0L310.6,247.1L307.3,243.8L309.2,240.1L311.8,239.8L314.5,234.3L311.1,233.2L305.7,233.2L300.0,232.4L299.5,227.8L296.7,227.5L292.0,224.6L289.9,229.1L294.2,232.6L290.5,235.0L289.2,237.3L292.8,239.1L291.8,243.0L293.9,247.8L294.8,253.1L293.9,255.4L289.9,255.3L282.7,256.6L283.0,261.4L279.8,265.1L271.4,269.3L264.7,276.7L260.3,280.6L254.4,284.6L254.4,287.4L251.5,289.0L246.2,291.2L243.4,291.5L241.6,296.2L242.9,304.1L243.2,309.1L240.7,314.9L240.7,325.1L237.6,325.4L234.9,329.9L236.7,331.9L231.3,333.6L229.4,337.6L227.0,339.4L221.4,333.8L218.7,325.4L216.4,319.4L214.4,316.5L211.2,310.7L209.7,303.1L208.7,299.3L203.4,290.9L200.9,279.0L199.1,271.0L199.2,263.4L198.0,257.5L189.4,261.3L185.3,260.5L177.6,252.9L180.4,250.5L178.7,248.0L171.8,242.6L175.7,238.3L188.7,238.3L187.5,232.7L184.2,229.4L183.5,224.3L179.7,221.4L186.2,214.4L193.0,214.9L199.2,207.9L202.9,201.0L208.6,194.1L208.5,189.2L213.5,185.2L208.8,181.7L206.7,177.0L204.6,170.8L207.5,167.7L216.5,169.4L223.1,168.3L228.8,162.3L235.1,170.7L234.5,176.5L236.8,180.1L236.7,183.7L232.4,182.8L234.1,190.4L239.9,194.8L248.1,199.6L244.3,202.7L242.0,209.0L247.7,211.6L253.3,214.8L261.0,218.6L269.1,219.4L272.5,222.8L277.0,223.4L284.1,225.0L289.0,224.9L289.7,222.2L289.0,218.0L289.4,215.2L293.0,213.8L293.5,219.0L293.6,220.3L299.0,222.8L302.7,221.8L307.7,222.3L312.5,222.1L312.9,218.0L310.5,215.9L315.3,215.0L320.6,210.0L327.4,205.8L332.4,207.4L336.6,204.6L339.4,208.8L337.4,211.6Z" data-country="India"/><path d="M316.3,253.2L316.1,257.7L314.1,256.7L314.5,261.8L312.8,258.5L312.4,255.3L311.3,252.2L308.9,248.5L303.4,248.3L304.0,250.9L302.1,254.5L299.6,253.2L298.7,254.3L297.1,253.6L294.8,253.1L293.9,247.8L291.8,243.0L292.8,239.1L289.2,237.3L290.5,235.0L294.2,232.6L289.9,229.1L292.0,224.6L296.7,227.5L299.5,227.8L300.0,232.4L305.7,233.2L311.1,233.2L314.5,234.3L311.8,239.8L309.2,240.1L307.3,243.8L310.6,247.1L311.5,243.0L313.1,243.0Z" data-country="Bangladesh"/><path d="M310.5,215.9L312.9,218.0L312.5,222.1L307.7,222.3L302.7,221.8L299.0,222.8L293.6,220.3L293.5,219.0L297.4,214.1L300.6,212.4L304.8,213.9L307.9,214.1Z" data-country="Bhutan"/><path d="M289.4,215.2L289.0,218.0L289.7,222.2L289.0,224.9L284.1,225.0L277.0,223.4L272.5,222.8L269.1,219.4L261.0,218.6L253.3,214.8L247.7,211.6L242.0,209.0L244.3,202.7L248.1,199.6L250.5,198.0L255.2,200.1L261.2,204.5L264.5,205.5L266.5,208.7L271.1,210.0L275.9,213.0L282.5,214.5Z" data-country="Nepal"/><path d="M228.8,162.3L223.1,168.3L216.5,169.4L207.5,167.7L204.6,170.8L206.7,177.0L208.8,181.7L213.5,185.2L208.5,189.2L208.6,194.1L202.9,201.0L199.2,207.9L193.0,214.9L186.2,214.4L179.7,221.4L183.5,224.3L184.2,229.4L187.5,232.7L188.7,238.3L175.7,238.3L171.8,242.6L167.4,241.0L165.7,236.3L161.1,231.3L150.2,232.6L140.7,232.7L132.4,233.6L134.6,226.0L143.1,222.6L142.6,219.6L139.8,218.5L139.6,212.6L134.0,209.6L131.6,205.6L128.7,202.0L138.6,205.5L144.5,204.5L148.0,205.3L149.2,203.8L153.3,204.4L161.0,201.6L161.2,195.8L164.4,191.9L168.8,191.9L169.5,190.0L174.0,189.1L176.2,189.7L178.5,187.8L178.2,183.6L180.7,179.3L184.4,177.6L182.1,172.9L187.7,173.1L189.3,170.5L189.1,167.8L192.0,164.8L191.4,161.1L190.0,158.1L193.4,154.9L199.7,153.3L206.5,152.5L209.5,151.1L213.0,150.3L217.3,153.7L219.0,159.4Z" data-country="Pakistan"/><path d="M162.0,148.6L165.3,148.6L169.7,150.2L171.5,151.1L175.8,148.7L177.8,150.2L179.7,146.8L183.2,146.9L184.1,145.8L184.7,142.8L187.3,140.2L190.5,141.9L189.8,144.2L191.6,144.5L191.1,150.8L193.4,153.2L195.5,151.6L198.1,150.9L201.7,147.6L205.8,148.1L211.9,148.2L213.0,150.3L209.5,151.1L206.5,152.5L199.7,153.3L193.4,154.9L190.0,158.1L191.4,161.1L192.0,164.8L189.1,167.8L189.3,170.5L187.7,173.1L182.1,172.9L184.4,177.6L180.7,179.3L178.2,183.6L178.5,187.8L176.2,189.7L174.0,189.1L169.5,190.0L168.8,191.9L164.4,191.9L161.2,195.8L161.0,201.6L153.3,204.4L149.2,203.8L148.0,205.3L144.5,204.5L138.6,205.5L128.7,202.0L134.0,195.8L133.6,191.4L129.1,190.2L128.6,185.8L126.7,180.2L129.2,176.4L126.6,175.3L128.3,170.1L130.7,161.2L136.7,163.9L141.1,162.9L142.4,159.6L147.0,158.6L150.3,156.3L151.5,150.4L156.5,149.0L157.4,146.4L160.2,148.4Z" data-country="Afghanistan"/><path d="M79.3,114.7L81.9,112.1L88.6,110.4L92.6,112.7L96.7,118.9L99.7,118.5L106.4,118.4L105.4,114.4L110.5,111.7L115.4,107.0L123.4,111.2L124.0,117.6L126.3,119.2L132.7,118.8L134.6,120.2L137.5,128.2L144.3,133.5L148.1,137.1L154.3,140.8L162.1,144.0L162.0,148.6L160.2,148.4L157.4,146.4L156.5,149.0L151.5,150.4L150.3,156.3L147.0,158.6L142.4,159.6L141.1,162.9L136.7,163.9L130.7,161.2L130.2,155.0L125.8,154.7L119.0,148.2L114.3,147.4L107.8,143.6L103.6,142.9L101.0,144.3L97.0,144.1L92.9,148.4L87.7,149.8L86.6,144.5L87.4,136.7L82.8,134.1L84.3,128.8L80.4,128.4L81.7,121.9L87.3,123.8L92.5,121.3L88.2,116.6L86.5,112.0L81.7,114.1L81.1,119.8Z" data-country="Turkmenistan"/><path d="M252.0,342.0L251.2,348.2L248.7,349.9L243.6,351.2L240.8,346.5L239.7,338.0L242.4,328.3L246.5,331.6L249.2,335.8Z" data-country="Sri Lanka"/><path d="M415.4,277.3L410.5,275.4L410.4,270.0L413.3,267.2L419.7,265.4L423.1,265.6L424.4,268.0L421.8,270.7L420.5,274.3ZM243.0,110.2L242.6,105.7L246.6,103.6L241.3,89.3L253.0,86.0L256.0,84.1L260.3,68.8L272.0,71.6L275.3,67.7L275.5,58.9L280.4,58.0L284.9,52.1L287.2,51.3L288.8,57.6L293.7,62.3L302.1,65.6L306.2,72.6L304.0,82.6L306.1,86.2L313.1,87.6L321.0,88.8L328.2,94.0L331.8,94.9L334.5,102.4L338,107.2L344.4,107.0L356.6,108.8L364.5,107.7L370.3,108.9L379.0,113.8L386.2,113.7L388.8,116.2L395.7,111.9L405.2,109.2L414.0,108.9L420.9,106.1L425.1,101.7L429.3,99.0L428.3,96.3L426.4,93.1L429.5,87.8L432.8,88.5L438.9,90.2L444.8,85.8L453.8,82.5L458.1,76.9L462.2,74.4L470.8,73.3L475.5,74.3L476.1,71.2L470.8,65.1L466.0,62.3L461.5,65.6L455.7,64.2L452.4,65.3L450.8,61.7L455.0,52.8L457.9,45.9L464.9,49.4L473.3,43.6L473.2,39.5L478.5,29.6L481.8,26.5L481.7,21.2L478.5,18.9L483.4,14.0L490.7,12.2L498.5,12L507.4,14.9L512.5,18.5L516.2,28.2L518.4,32.3L520.5,38.1L522.6,47.1L532.9,50.0L539.9,56.4L542.3,64.7L551.2,64.8L556.3,61.3L566.1,58.7L563.0,66.6L560.7,69.8L558.7,79.2L554.7,87.4L547.6,85.9L542.5,88.9L544.1,96.0L543.2,105.6L540.2,105.8L540.2,109.9L536.4,105.1L534.1,109.6L525.0,113.1L525.9,117.2L520.8,116.9L518.0,114.5L513.9,120.1L507.4,124.2L502.6,129.2L494.4,131.4L490.0,135.0L483.7,137.1L486.8,133.6L485.6,130.6L490.3,125.4L487.1,121.3L482.0,124.1L475.3,129.4L471.7,134.4L465.9,134.7L462.9,138.3L466.0,143.4L470.8,144.6L471.0,147.9L475.7,150.1L482.3,144.8L487.6,147.7L491.4,147.9L492.3,151.8L484.0,153.8L481.2,157.8L475.5,161.4L472.5,166.5L478.8,170.4L481.1,177.4L484.7,183.9L488.7,189.2L488.6,194.4L484.9,196.2L486.3,199.9L489.8,202.0L488.9,207.5L487.4,212.8L484.1,213.4L479.8,220.6L475.0,229.3L469.5,237.1L461.4,243.0L453.2,248.4L446.6,249.2L443.0,252.0L440.9,249.9L437.6,253.1L429.4,256.3L423.1,257.2L421.1,263.9L417.8,264.3L416.3,259.7L417.7,257.3L409.8,255.2L407.0,256.3L401.0,254.6L398.2,252.0L399.2,248.3L393.8,247.2L390.9,244.8L385.9,248.2L380.1,248.9L375.5,248.9L372.3,250.5L369.2,251.4L370.1,258.7L367.0,258.5L366.5,257.0L366.3,254.4L361.9,256.2L359.4,255.0L355.0,252.7L356.7,247.4L353.0,246.1L351.6,240.2L345.4,241.3L346.1,233.6L351.6,228.1L351.9,222.7L351.7,217.6L349.1,216.0L347.2,212.1L343.7,212.6L337.4,211.6L339.4,208.8L336.6,204.6L332.4,207.4L327.4,205.8L320.6,210.0L315.3,215.0L310.5,215.9L307.9,214.1L304.8,213.9L300.6,212.4L297.4,214.1L293.5,219.0L293.0,213.8L289.4,215.2L282.5,214.5L275.9,213.0L271.1,210.0L266.5,208.7L264.5,205.5L261.2,204.5L255.2,200.1L250.5,198.0L248.1,199.6L239.9,194.8L234.1,190.4L232.4,182.8L236.7,183.7L236.8,180.1L234.5,176.5L235.1,170.7L228.8,162.3L219.0,159.4L217.3,153.7L213.0,150.3L211.9,148.2L211.0,143.9L211.2,141.0L207.6,139.3L205.7,140.0L204.2,133.0L205.9,131.3L205.1,129.5L210.7,125.8L214.8,124.3L221.0,125.4L223.3,120.4L230.8,119.4L232.9,116.3L242.2,112.0Z" data-country="China"/><path d="M487.9,238.1L484.4,248.4L481.9,253.6L478.8,248.2L478.1,243.5L481.6,237.1L486.3,232.2L489.0,234.1Z" data-country="Taiwan"/><path d="M482.4,310.9L479.4,306.3L484.4,306.5L486.5,308.7L484.9,314.0ZM492.7,327.3L494.2,325.6L494.8,321.9L498.1,321.6L497.2,325.6L501.5,319.8L501.0,325.5L498.8,327.5L497.0,331.3L495.1,333.1L491.5,328.9ZM515.1,336.7L515.7,340.6L516.0,344.0L514.0,349.4L511.9,343.4L509.1,346.4L511.0,350.8L509.3,353.5L502.4,350.1L500.7,345.8L502.5,343.0L498.8,340.1L496.9,342.6L494.1,342.4L489.8,345.7L488.8,344.0L491.1,338.9L494.8,337.3L498.0,335.0L500.1,337.7L504.6,336.1L505.6,333.4L509.7,333.3L509.4,328.7L514.2,331.5L514.7,334.5ZM468.6,331.3L460.8,337.0L463.7,332.8L467.9,329.1L471.5,325.0L474.6,319.0L475.6,323.9L471.7,327.2ZM491.3,277.1L490.3,279.7L492.3,284.1L490.7,289.3L487.3,291.3L486.4,296.2L487.7,301.1L490.8,301.8L493.4,301.0L500.8,304.4L500.2,307.7L502.1,309.2L501.5,311.9L496.9,309.0L494.7,305.8L493.2,308.0L489.5,304.4L484.1,305.3L481.2,304L481.5,301.4L483.3,299.9L481.6,298.5L480.8,300.7L477.9,297.2L477.0,294.5L476.8,288.6L479.2,290.7L479.8,281.0L481.7,275.4L485.3,275.4L488.9,277.2L490.7,275.6ZM489.5,318.7L488.6,315.8L492.1,317.7L495.9,317.7L495.8,320.2L493.0,322.8L489.3,324.6L489.1,321.8ZM509.9,314.2L511.6,320.9L507.0,319.3L507.1,321.4L508.6,325.1L505.8,326.4L505.5,322.2L503.8,321.9L502.9,318.2L506.3,318.7L506.2,316.4L502.6,311.8L508.3,312.0Z" data-country="Philippines"/><path d="M360.0,348.3L361.0,347.2L365.8,349.8L366.3,352.9L370.2,352.2L372.1,349.7L373.5,350.3L377.0,353.9L379.4,357.8L379.8,361.8L379.1,364.5L379.7,366.5L380.1,370.0L382.2,371.7L384.5,376.9L384.4,378.9L380.3,379.3L374.7,374.9L367.7,370.2L367.0,367.2L363.6,363.2L362.8,358.4L360.7,355.1L361.3,350.8ZM465.0,362.1L459.8,361.1L453.1,361.1L451.0,367.8L448.8,369.9L445.7,378.1L440.9,379.3L435.3,377.7L432.5,378.2L429.1,381.2L425.3,380.7L421.5,381.9L417.5,378.6L416.5,374.7L420.8,376.7L425.4,375.6L426.5,370.6L429.1,369.5L436.1,368.2L440.4,363.5L443.3,359.8L446.0,362.8L447.2,360.8L450.0,361.0L450.4,357.2L450.6,354.3L455.2,350.2L458.1,345.6L460.5,345.5L463.6,348.5L463.8,351.1L467.7,352.8L472.6,354.6L472.2,356.9L468.3,357.2L469.3,360.1Z" data-country="Malaysia"/><path d="M450.6,354.3L450.4,357.2L450.0,361.0L447.2,360.8L446.0,362.8L443.3,359.8L445.6,357.6Z" data-country="Brunei"/><path d="M606.5,134.9L601.1,142.5L601.2,150.2L599.0,156.1L600.0,159.8L596.9,164.9L589.4,168.2L579.0,168.7L570.6,176.8L566.7,174.1L566.4,168.8L556.2,170.3L549.2,173.7L542.3,173.8L548.3,179.0L544.3,190.9L540.5,193.8L537.6,191.1L539.1,184.9L535.4,182.8L533.0,178.0L538.5,175.8L541.6,171.4L547.6,167.6L551.9,162.7L563.6,160.6L569.9,162.0L576.1,149.0L580.0,152.5L588.7,145.1L592.1,142.2L595.8,133.0L594.8,124.3L597.2,119.4L603.5,117.9L606.7,128.7ZM622.6,97.2L626.8,93.7L628.1,102.9L619.4,105.1L614.2,113.1L605.0,107.6L601.7,116.3L595.2,116.4L594.4,108.5L597.3,102.3L603.6,101.9L605.3,90.5L607.1,84.0L614.0,92.7L618.5,95.4ZM550.4,176.8L553.7,172.6L557.1,173.4L559.5,170.4L563.8,171.9L564.6,174.4L561.3,178.7L558.8,176.4L555.8,178.0L554.2,182.2L550.4,180.2Z" data-country="Japan"/></g>
               <g stroke="rgba(255,79,0,0.45)" stroke-width="1.2" stroke-dasharray="4 6" fill="none">
@@ -1449,7 +1698,7 @@ export function renderAgentDashboardHtml(): string {
 
         <div class="hot-quests-col">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span class="eyebrow" style="font-size:10.5px;color:var(--action);" id="gpHotLabel">HOT QUESTS · PREDICTASIAX</span>
+            <span class="or-hq-title" id="gpHotLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/></svg>HOT QUESTS</span>
             <input type="search" id="gpSearch" aria-label="Filter radar targets" placeholder="Scan quests…" style="height:28px;min-height:28px;width:150px;padding:0 8px;font-family:var(--mono);font-size:11px;background:#08080D;border:1px solid var(--line-2);color:var(--bone);" />
           </div>
           <div class="gp-radar-grid" id="gpRadarGrid">
@@ -1468,6 +1717,7 @@ export function renderAgentDashboardHtml(): string {
         <section class="tpanel" id="termMainPanel" aria-labelledby="termTitle">
           <div class="term-main-head">
             <div style="flex:1 1 280px;min-width:0;">
+              <div class="or-kicker" id="orKicker"></div>
               <div class="trow-meta" id="termSub">—</div>
               <div class="term-title" id="termTitle">Pick a market</div>
             </div>
@@ -1496,6 +1746,7 @@ export function renderAgentDashboardHtml(): string {
             <canvas id="termChart" aria-label="Price chart" role="img"></canvas>
             <div class="chart-tip" id="chartTip"></div>
             <div class="chart-empty" id="chartEmpty">Pick a market to load its chart.</div>
+            <div class="or-chart-meta" id="orChartMeta"></div>
             <div class="chart-mark" aria-hidden="true"><svg class="barcode" viewBox="0 0 1260 100" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="25" height="100" fill="currentColor"/><rect x="37" y="0" width="13" height="100" fill="currentColor"/><rect x="75" y="0" width="12" height="100" fill="currentColor"/><rect x="137" y="0" width="13" height="100" fill="currentColor"/><rect x="175" y="0" width="50" height="100" fill="currentColor"/><rect x="237" y="0" width="13" height="100" fill="currentColor"/><rect x="274" y="0" width="13" height="100" fill="currentColor"/><rect x="299" y="0" width="25" height="100" fill="currentColor"/><rect x="349" y="0" width="13" height="100" fill="currentColor"/><rect x="412" y="0" width="12" height="100" fill="currentColor"/><rect x="449" y="0" width="13" height="100" fill="currentColor"/><rect x="487" y="0" width="49" height="100" fill="currentColor"/><rect x="549" y="0" width="12" height="100" fill="currentColor"/><rect x="574" y="0" width="25" height="100" fill="currentColor"/><rect x="624" y="0" width="12" height="100" fill="currentColor"/><rect x="686" y="0" width="25" height="100" fill="currentColor"/><rect x="761" y="0" width="12" height="100" fill="currentColor"/><rect x="786" y="0" width="12" height="100" fill="currentColor"/><rect x="823" y="0" width="13" height="100" fill="currentColor"/><rect x="873" y="0" width="50" height="100" fill="#FF4F00"/><rect x="936" y="0" width="12" height="100" fill="currentColor"/><rect x="961" y="0" width="12" height="100" fill="currentColor"/><rect x="986" y="0" width="12" height="100" fill="currentColor"/><rect x="1048" y="0" width="25" height="100" fill="currentColor"/><rect x="1098" y="0" width="25" height="100" fill="currentColor"/><rect x="1160" y="0" width="38" height="100" fill="currentColor"/><rect x="1210" y="0" width="13" height="100" fill="currentColor"/><rect x="1235" y="0" width="25" height="100" fill="currentColor"/></svg></div>
           </div>
           <div class="gp-stage-bar gp-only">
@@ -1530,6 +1781,7 @@ export function renderAgentDashboardHtml(): string {
         </section>
 
         <aside class="tpanel term-ticket" id="termTicketPanel" aria-label="Order ticket">
+          <div class="or-commit-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-1 10-10-4-4L5 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="2"/></svg>COMMIT YOUR MOVE</div>
           <div class="tpanel-head"><span class="eyebrow" style="color:var(--action);">Commit Your Move</span><span class="pill ok" style="padding:4px 10px;">Practice · 18+</span></div>
           <div class="ticket">
             <div class="side-seg" role="group" aria-label="Side" id="sideSeg"></div>
@@ -1600,6 +1852,8 @@ export function renderAgentDashboardHtml(): string {
 
       <!-- SCREEN 3: LIVE / LOOT STREAMER OVERLAY (1:1 with p3-live-loot.png & Mockup 03) -->
       <section class="gp-live-stage gp-only" id="gpLiveStage" aria-label="Live Stream Loot and Timeline">
+        <div class="or-live-head"><div class="or-live-kicker" id="orLiveKicker">QUEST LIVE // PRACTICE</div><div class="or-live-clock" id="orLiveClock">--:--:--</div></div>
+        <img class="or-live-nami" src="/assets/nami-bust.webp" alt="" aria-hidden="true" />
         <aside class="vt-panel">
           <div class="eyebrow" style="font-size:10.5px;">ORDER TIMELINE</div>
           <div id="gpLiveTimeline" style="display:contents;">
@@ -2106,7 +2360,7 @@ export function renderAgentDashboardHtml(): string {
 </section>
 <div class="oracle-footer-bar" aria-hidden="true">
   <span>Market data via PredictAsiaX · Intelligence by Tereno</span>
-  <span>PRACTICE · NOT FINANCIAL ADVICE · 18+</span>
+  <span class="or-foot-right"><b>PRACTICE · NOT FINANCIAL ADVICE · 18+</b><span id="orFootVer">v0.2.1 // PRACTICE</span></span>
 </div>
 
 <div class="scrim" id="chatScrim"></div>
@@ -2195,6 +2449,7 @@ function renderProgress(p) {
   document.getElementById('namiXpClass').textContent = clsName + ' · L' + p.level;
   document.getElementById('namiXpBar').style.width = p.pct + '%';
   document.getElementById('namiXpNum').textContent = p.levelXp + ' / ' + p.nextLevelXp + ' XP';
+  renderOrProgress(p, clsName);
 
   document.getElementById('profLevel').textContent = String(p.level);
   document.getElementById('profLevelRing').style.setProperty('--pct', String(p.pct));
@@ -2487,6 +2742,7 @@ function updateAsiaMapCounts() {
     if (em) em.textContent = c + word;
     n.classList.toggle('empty', c === 0);
     n.classList.toggle('hot', c > 0 && c === max);
+    if (c > 0 && c === max) setTxt('orCoords', OR_REGION_COORDS[reg] || '');
   });
   const feed = document.getElementById('gpFeedStatus');
   if (feed) {
@@ -2549,16 +2805,15 @@ function renderGpRadar() {
   grid.innerHTML = top.map(r => {
     const k = rowKey(r);
     const active = term.sel && rowKey(term.sel) === k;
-    const tag = r.snapshot ? 'SNAPSHOT · PREDICTASIAX' : r.venue === 'predictasiax' ? (r.isAsiaFocused ? 'ASIA · PREDICTASIAX' : 'PREDICTASIAX · LIVE') : String(r.venue).toUpperCase();
-    const pct = r.kind === 'prediction' ? Math.max(4, Math.min(96, Math.round(r.price * 100))) : 50;
-    const tugHtml = r.kind === 'prediction'
-      ? '<div class="tug-bar" style="height:22px;font-size:10.5px;"><div class="tug-yes-fill" style="width:' + pct + '%"></div><div class="tug-no-fill"></div><div class="tug-spark" style="left:' + pct + '%"></div><div class="tug-labels"><span class="tug-yes-lbl">YES ' + fmtPrice(r) + '</span><span class="tug-no-lbl">NO ' + fmtPrice(r, 1 - r.price) + '</span></div></div>'
-      : '';
-    return '<div class="gp-target-card' + (active ? ' selected' : '') + '" data-gp-engage="' + esc(k) + '" role="button" tabindex="0">'
-      + '<div class="gp-tc-head"><span class="gp-tc-tag">' + esc(tag) + '</span><span class="mono t-dim" style="font-size:10px;">' + (r.endDate ? esc(String(r.endDate).slice(0, 10)) : 'OPEN') + '</span></div>'
-      + '<div class="gp-tc-title">' + esc(r.title) + '</div>'
-      + tugHtml
-      + '<div class="gp-tc-foot"><span>VOL ' + fmtUsdShort(r.volume24hUsd) + ' · LIQ ' + fmtUsdShort(r.liquidityUsd) + '</span><span style="color:var(--cyan);">ENTER →</span></div></div>';
+    const yes = r.kind === 'prediction' ? Math.round(r.price * 100) : null;
+    const bar = yes === null ? '' : '<div class="or-hq-bar"><i style="width:' + Math.max(3, Math.min(97, yes)) + '%"></i><b></b></div>'
+      + '<div class="or-hq-odds"><span class="y">YES ' + yes + '%</span><span class="n">NO ' + (100 - yes) + '%</span></div>';
+    const exp = r.endDate ? new Date(r.endDate) : null;
+    const expTxt = exp && !isNaN(exp.getTime()) ? 'EXP ' + String(exp.getUTCDate()).padStart(2, '0') + ' ' + ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][exp.getUTCMonth()] : 'OPEN';
+    return '<div class="or-hq' + (active ? ' selected' : '') + (r.snapshot ? ' snap' : '') + '" data-gp-engage="' + esc(k) + '" role="button" tabindex="0">'
+      + '<div class="or-hq-q">' + esc(r.title) + '</div>'
+      + bar
+      + '<div class="or-hq-foot">VOL ' + fmtUsdShort(r.volume24hUsd) + ' · ' + expTxt + (r.snapshot ? ' · SAVED' : '') + '</div></div>';
   }).join('');
 }
 
@@ -2607,6 +2862,9 @@ function syncLiveLootPanel() {
   // R-L3: worst case first, then what a correct call pays. No "win" before the market resolves.
   const summary = (size, unit) => 'MAX LOSS ' + usd(size, 2) + (unit > 0 ? ' · IF RIGHT ' + usd(size / unit, 2) : '');
   set('gpLootXp', '');
+  orLiveSince = pos ? Date.parse(pos.openedAt) : null;
+  set('orLiveKicker', closed && closed.resolution ? 'QUEST COMPLETED // MARKET RESOLUTION' : pos ? 'QUEST LIVE // PRACTICE' : 'NO QUEST SEALED // PRACTICE');
+  document.getElementById('gpLiveStage')?.setAttribute('data-or-state', closed && closed.resolution ? 'resolved' : pos ? 'live' : 'idle');
   const pnlEl = get('gpLootPnl');
   if (pnlEl) { pnlEl.style.fontSize = ''; pnlEl.style.color = ''; }
   const small = () => { if (pnlEl) { pnlEl.style.fontSize = 'clamp(18px, 2vw, 26px)'; pnlEl.style.color = 'var(--bone)'; } };
@@ -3327,6 +3585,7 @@ function renderGoals(goal, progress) {
   };
   const pill = document.getElementById('hudGoalBtn');
   if (pill) pill.textContent = (g.active ? 'LIMITS: ' : 'SET LIMITS: ') + '$' + g.bankrollUsd + ' · STOP ' + g.maxDailyLossPct + '%';
+  setTxt('orSysLimits', (g.active ? 'LIMITS $' : 'SET LIMITS $') + g.bankrollUsd + ' · STOP ' + g.maxDailyLossPct + '%');
   const statusPill = document.getElementById('goalStatusPill');
   if (statusPill) {
     statusPill.textContent = p.stopTriggered ? 'STOP HIT · SEALS PAUSED' : (g.active ? 'ON · PRACTICE' : 'NOT SET');
@@ -3437,6 +3696,60 @@ document.getElementById('namiMicBtn').addEventListener('click', openChat);
 document.getElementById('chatCloseBtn').addEventListener('click', closeChat);
 document.getElementById('chatScrim').addEventListener('click', closeChat);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
+
+/* Oracle Run shell (direction screens): top LV/streak, NAMI system block, clock, battle head. Real data only. */
+var orLatencyMs = null;
+var orLiveSince = null;
+const OR_REGION_COORDS = { korea: '37.5665° N, 126.9780° E', japan: '35.6762° N, 139.6503° E', china: '31.2304° N, 121.4737° E', sea: '1.3521° N, 103.8198° E', india: '19.0760° N, 72.8777° E', esports: '22.3193° N, 114.1694° E' };
+const OR_REGION_NAMES = { korea: 'KOREA', japan: 'JAPAN', china: 'GREATER CHINA', sea: 'SEA', india: 'INDIA', esports: 'ESPORTS' };
+function orRegionOf(r) {
+  if (!r) return null;
+  const text = r.title + ' ' + (r.category || '');
+  for (const k of Object.keys(REGION_KEYWORDS)) if (REGION_KEYWORDS[k].test(text)) return k;
+  return null;
+}
+function renderOrProgress(p, clsName) {
+  setTxt('orLvNum', String(p.level));
+  const bar = document.getElementById('orLvBar');
+  if (bar) {
+    const on = Math.round((p.pct || 0) / 10);
+    bar.innerHTML = Array.from({ length: 10 }, (_, i) => '<i' + (i < on ? ' class="on"' : '') + '></i>').join('');
+  }
+  setTxt('orStreakNum', p.streakDays + ' DAY' + (p.streakDays === 1 ? '' : 'S'));
+  setTxt('orSysClass', String(clsName || 'Rookie').toUpperCase() + ' · XP');
+  setTxt('orSysXp', p.levelXp + ' / ' + p.nextLevelXp);
+  const xb = document.getElementById('orSysXpBar');
+  if (xb) xb.style.width = (p.pct || 0) + '%';
+  renderOrCalib();
+}
+function renderOrCalib() {
+  const c = term && term.paper ? term.paper.calibration : null;
+  const cb = document.getElementById('orSysCalibBar');
+  if (!c) { setTxt('orSysCalib', '—'); if (cb) cb.style.width = '0%'; return; }
+  if (!c.shown) { setTxt('orSysCalib', c.n + ' / 10 CALLS'); if (cb) cb.style.width = Math.min(100, c.n * 10) + '%'; return; }
+  setTxt('orSysCalib', 'BRIER ' + c.brier.toFixed(3));
+  if (cb) cb.style.width = Math.max(4, Math.round((1 - Math.min(0.25, c.brier) / 0.25) * 100)) + '%';
+}
+function renderOrBattleHead(r) {
+  const reg = orRegionOf(r);
+  const venue = r.venue === 'predictasiax' ? 'PREDICTASIAX' : String(r.venue).toUpperCase();
+  setTxt('orKicker', '[ ' + (reg ? OR_REGION_NAMES[reg] + ' · ' : '') + venue + ' ]');
+  const exp = r.endDate ? String(r.endDate).slice(0, 10) : null;
+  setTxt('orChartMeta', 'VOL ' + fmtUsdShort(r.volume24hUsd) + (exp ? ' · EXP ' + exp : '') + ' · SOURCE: ' + venue);
+}
+setInterval(() => {
+  const d = new Date();
+  setTxt('orClock', String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' UTC');
+  if (orLiveSince && Number.isFinite(orLiveSince)) {
+    const sec = Math.max(0, Math.floor((Date.now() - orLiveSince) / 1000));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+    setTxt('orLiveClock', (h > 99 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0')));
+  } else setTxt('orLiveClock', '');
+  const reg = typeof gameplay !== 'undefined' && OR_REGION_NAMES[gameplay.filter] ? OR_REGION_NAMES[gameplay.filter] : 'ASIA';
+  setTxt('orRegion', reg);
+}, 1000);
+document.getElementById('orSysLimits')?.addEventListener('click', () => switchView('goals', true));
+document.getElementById('orLvBtn')?.addEventListener('click', () => switchView('profile', true));
 
 /* F5 · Live (Kick): overlay scene, Crowd vs NAMI tally, overlay URL. Votes never reach orders (R-C3). */
 var liveState = null; // var: setGameplayStage may read it before this line runs
@@ -4364,9 +4677,14 @@ function statTile(label, value, sub, pct, cls) {
 }
 
 async function refreshState() {
+  const t0 = performance.now();
   const res = await fetch('/api/state');
   const s = await res.json();
+  orLatencyMs = Math.round(performance.now() - t0);
   currentState = s;
+  setTxt('orSysVer', 'v' + s.version);
+  setTxt('orFootVer', 'v' + s.version + ' // PRACTICE');
+  setTxt('orLatency', orLatencyMs + 'ms');
   const b = s.budget;
 
   document.getElementById('verTag').textContent = 'v' + s.version;
@@ -5148,6 +5466,7 @@ function renderTermHead() {
   if (!r) return;
   document.getElementById('termSub').innerHTML = '<span class="venue-tag ' + esc(r.venue) + '">' + esc(r.venue) + '</span><span>' + esc(r.kind === 'token' ? short(r.ref.tokenAddress || r.id) : (r.ref.ticker || 'YES share')) + '</span>' + (r.endDate && r.kind === 'prediction' ? '<span>ends ' + esc(String(r.endDate).slice(0, 10)) + '</span>' : '');
   document.getElementById('termTitle').textContent = r.title;
+  renderOrBattleHead(r);
   document.getElementById('termPrice').textContent = fmtPrice(r);
   document.getElementById('termChg').innerHTML = fmtChg(r);
   document.getElementById('termVol').textContent = fmtUsdShort(r.volume24hUsd);
@@ -5547,6 +5866,7 @@ async function loadPaper() {
     const p = await res.json();
     if (!p.ok) return;
     term.paper = p;
+    try { renderOrCalib(); } catch (_) {}
     renderMission();
     if (document.getElementById('view-party')?.classList.contains('active')) renderParty();
     renderCalibrationCard();
