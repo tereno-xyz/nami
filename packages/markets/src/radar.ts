@@ -112,7 +112,8 @@ const usd = (n: number): string => `$${Math.round(n).toLocaleString("en-US")}`;
 export function gate(c: LaunchCheck, q: PoolQuote | null | undefined): GateDecision {
   const token = (result: GateResult, why: string): GateDecision => ({ result, by: "token", why });
   const pool = (result: GateResult, why: string): GateDecision => ({ result, by: "pool", why });
-  if (c.canSell === false) return token("stopped", "The test sale failed. You could buy it, but not sell it.");
+  // What Tereno saw, not proof that nobody can sell: some of these tokens do trade elsewhere.
+  if (c.canSell === false) return token("stopped", "Tereno's test sale failed. It may still sell somewhere else, but she doesn't enter without proof.");
   if (c.sellTaxBps !== null && c.sellTaxBps > GATE.maxSellTaxBps) return token("stopped", `Selling costs ${Math.round(c.sellTaxBps / 100)}% of what you sell.`);
   if (c.top10Pct !== null && c.top10Pct > GATE.maxTop10Pct) return token("stopped", `Ten wallets hold ${c.top10Pct.toFixed(0)}% of it.`);
   if (c.verdict === "block") return token("stopped", "Tereno's check blocked it.");
