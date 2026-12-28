@@ -40,6 +40,7 @@ async function boot(env: Record<string, string> = {}, extra: Record<string, unkn
     config, ledger, policyGuard, bridge, port: 0, fetchImpl, runtimeEnv: env,
     baseAdapter: new BaseAdapter(config, bridge), polymarketAdapter: new PolymarketAdapter(config, bridge), marketData: new MarketDataClient(fetchImpl),
     chainReader: { receipt: async () => null, decimals: async () => 18, balance: async () => 10n ** 12n },
+    tradeRouter: { quote: async (side: "buy" | "sell", _t: string, amt: bigint) => (s.route ? { pool: { kind: "v3", quote: "usdc", fee: 3000 } as const, expectedOut: side === "buy" ? (amt * 10n ** 12n) / 2n : (amt * 2n) / 10n ** 12n } : null) },
     ...extra,
   });
   const auth = { authorization: `Bearer ${dash.localToken}`, "content-type": "application/json" };
@@ -109,7 +110,7 @@ test("real money: typed opt-in, fresh check, and the owner's wallet signs", asyn
     // No direct pool: refused before any check is used.
     s.route = false;
     const before = s.mcp;
-    assert.match((await post("/api/mission/real/buy", { address: A })).body.error, /no direct USDC pool/);
+    assert.match((await post("/api/mission/real/buy", { address: A })).body.error, /cannot be bought and sold back/);
     assert.equal(s.mcp, before);
     s.route = true;
     s.verdict = "block";

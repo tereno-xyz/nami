@@ -3,8 +3,8 @@
 ## 0.4.0 (unreleased)
 
 - **The mission is the front page.** `/` shows one goal (start amount x5), the last launch at the gate, and the one thing that needs you. The full console moved to `/console`; the game stays at `/play`.
-- **NAMI trades practice money by herself.** Every token passes two gates first: Tereno's launch check, then a pool check ($10k liquidity, $1k daily volume). Anything unknown is held. Practice fills include the sell tax and at least 1% per side.
-- **Real money on Base, opt-in.** Off until the owner types the acknowledgment. NAMI never holds a trading key: she prepares an exact approval and one swap after a fresh `allow`, and the owner's browser wallet signs both. Trades are booked from their on-chain receipt. Up to $100 per mission and $20 per trade. `NAMI_MAINNET_ENABLED=false` removes it.
+- **NAMI trades practice money by herself.** Every token passes two gates first: Tereno's launch check, then a pool check ($10k liquidity, $1k daily volume). Then a buy and an immediate sale are quoted on Base itself, because listed pool sizes can be hours out of date. Anything unknown is held. Practice fills include the sell tax and at least 1% per side.
+- **Real money on Base, opt-in.** Off until the owner types the acknowledgment. NAMI never holds a trading key: she prepares exact, short-lived approvals and one swap after a fresh `allow`, and the owner's browser wallet signs each one. Any token with a Uniswap V2, V3 or V4 pool against ETH, WETH or USDC can be traded. Trades are booked from their on-chain receipt. Up to $100 per mission and $20 per trade. `NAMI_MAINNET_ENABLED=false` removes it.
 - **Polymarket stays practice-only**, and only after Tereno clears how the question resolves.
 - **Fixed:** the watcher read the launches feed at the wrong level, so blocked launches were never flagged. A practice order can no longer hide a verdict Tereno already gave.
 - The owner notice changed, so everyone is asked to accept it again.

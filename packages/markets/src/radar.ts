@@ -123,3 +123,29 @@ export function gate(c: LaunchCheck, q: PoolQuote | null | undefined): GateDecis
   if (q.volume24hUsd < GATE.minVolumeUsd) return pool("held", "The pool is funded, but almost nobody is trading it.");
   return pool("cleared", `Sells cleanly, with ${usd(q.liquidityUsd)} in the pool.`);
 }
+
+export interface TradeQuoter {
+  quote(side: "buy" | "sell", token: string, amountIn: bigint): Promise<{ expectedOut: bigint } | null>;
+}
+
+/** Buying and selling straight back may lose at most this much. */
+export const MAX_ROUND_TRIP_LOSS_PCT = 10;
+
+/**
+ * Last word on a cleared token, asked to Base itself: quote a buy, then quote selling it straight back.
+ * Pool sizes come from an indexer that can keep showing money hours after it was taken out.
+ */
+export async function confirmOnBase(d: GateDecision, c: LaunchCheck, amountUsd: number, router: TradeQuoter): Promise<GateDecision> {
+  if (d.result !== "cleared") return d;
+  try {
+    const paid = BigInt(Math.max(1, Math.round(amountUsd * 1_000_000)));
+    const buy = await router.quote("buy", c.address, paid);
+    const back = buy && (await router.quote("sell", c.address, (buy.expectedOut * BigInt(10_000 - Math.ceil(c.sellTaxBps ?? 0))) / 10_000n));
+    if (!back) return { result: "stopped", by: "pool", why: "A test trade on Base found no way out. The pool size shown elsewhere is out of date." };
+    const loss = 100 - Number((back.expectedOut * 10_000n) / paid) / 100;
+    if (loss > MAX_ROUND_TRIP_LOSS_PCT) return { result: "stopped", by: "pool", why: `Buying it and selling straight back would lose ${Math.round(loss)}%.` };
+    return d;
+  } catch {
+    return { result: "held", by: "pool", why: "It passed both checks, but Base did not confirm a way out yet." };
+  }
+}

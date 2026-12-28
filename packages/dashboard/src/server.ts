@@ -60,7 +60,7 @@ import { renderAgentDashboardHtml } from "./ui.js";
 import { createMissionApi } from "./mission-api.js";
 import { limitsFor } from "./mission.js";
 import { renderMissionHtml } from "./mission-ui.js";
-import type { ChainReader } from "./real-trade.js";
+import type { ChainReader, RealTradeDeps } from "./real-trade.js";
 import { computeGoalProgress, dailyRealizedPnl, GoalStore } from "./goals.js";
 import { withPaxSnapshot } from "./pax-snapshot.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
@@ -134,6 +134,7 @@ export interface DashboardOptions {
   trustReader?: SummaryReader;
   /** Test seam: replaces Base reads for real-money trades. */
   chainReader?: ChainReader;
+  tradeRouter?: RealTradeDeps["router"];
 }
 
 export const HARD_MAX_AUTO_APPROVE_CHECK_USD = 0.05;
@@ -1067,6 +1068,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     },
     fetchImpl: options.fetchImpl ?? fetch,
     chain: options.chainReader,
+    router: options.tradeRouter,
     send: sendJson,
     readBody: readJsonBody,
   });

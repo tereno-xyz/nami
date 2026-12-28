@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { gate, type GateDecision, type LaunchCheck, type PoolQuote, type RadarSnapshot } from "@tereno/nami-markets";
+import { confirmOnBase, gate, type GateDecision, type LaunchCheck, type PoolQuote, type RadarSnapshot, type TradeQuoter } from "@tereno/nami-markets";
 
 /**
  * The mission: turn a small amount into five times as much, with one rule: nothing enters
@@ -131,6 +131,8 @@ export function exitValue(p: Pick<MissionPosition, "qty" | "sellTaxBps">, q: Poo
 export interface MissionDeps {
   radar(): Promise<RadarSnapshot>;
   quotes(addresses: string[]): Promise<Map<string, PoolQuote>>;
+  /** Base itself: confirms a way out before entering, and prices open trades. */
+  onchain: TradeQuoter & { exitUsd(address: string, qty: number): Promise<number> };
   /** YES price of an open prediction market, or null when it cannot be read now. */
   predictionPrice?(marketId: string): Promise<number | null>;
   /** False while the kill switch is on or the owner notice is not accepted. */
@@ -288,6 +290,7 @@ export class Mission {
       const need = snap.launches.filter((l) => gate(l, null).by === "pool").map((l) => l.address);
       const quotes = await this.deps.quotes(need).catch(() => new Map<string, PoolQuote>());
       this.rows = snap.launches.map((l) => ({ ...l, decision: gate(l, quotes.get(l.address)), liquidityUsd: quotes.get(l.address)?.liquidityUsd ?? null, priceUsd: quotes.get(l.address)?.priceUsd ?? null }));
+      for (const r of this.rows) r.decision = await confirmOnBase(r.decision, r, this.state.maxTradeUsd, this.deps.onchain);
       this.radarInfo = { generatedAt: snap.generatedAt, observed: snap.observed, readAt: this.now().toISOString() };
       this.radarError = null;
       this.announce();
@@ -330,7 +333,9 @@ export class Mission {
         }
         const q = quotes.get(p.ref);
         if (!q || q.liquidityUsd === null) continue; // unknown keeps the last value, shown with its age
-        p.valueUsd = exitValue(p, q);
+        const onBase = await this.deps.onchain.exitUsd(p.ref, p.qty).catch(() => null);
+        if (onBase === null) continue; // Base did not answer: keep the last value rather than guess
+        p.valueUsd = Math.min(exitValue(p, q), round(onBase * (1 - p.sellTaxBps / 10_000)));
         p.markedAt = at.toISOString();
         const why = this.exitReason(p, q, at);
         if (!why) {
@@ -347,6 +352,7 @@ export class Mission {
   }
 
   private exitReason(p: MissionPosition, q: PoolQuote, at: Date): string | null {
+    if (p.valueUsd <= 0) return "The pool was emptied. Nothing could be sold.";
     const pct = (p.valueUsd / p.costUsd - 1) * 100;
     if ((q.liquidityUsd ?? 0) < p.entryLiquidityUsd * RULES.drainShare) return "Money is leaving the pool.";
     if (pct <= -RULES.cutLossPct) return `Down ${RULES.cutLossPct}%, her limit on any trade.`;

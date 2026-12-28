@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { EconomicConfig, EconomicLedger, PolicyGuard } from "@tereno/nami-economics";
-import { BASE_USDC_ADDRESS, fetchPoolQuotes, gate, parseRadar, type MarketAuditReport, type MarketDataClient, type MarketRow } from "@tereno/nami-markets";
+import { BASE_USDC_ADDRESS, BaseRouter, fetchPoolQuotes, gate, parseRadar, type MarketAuditReport, type MarketDataClient, type MarketRow } from "@tereno/nami-markets";
 import type { TerenoBridge } from "@tereno/nami-tereno-bridge";
 import { limitsFor, Mission, RULES, type MissionEvent, type MissionLimits } from "./mission.js";
-import { baseChainReader, RealTrades, type ChainReader } from "./real-trade.js";
+import { baseChainReader, RealTrades, type ChainReader, type RealTradeDeps } from "./real-trade.js";
 
 const TICK_MS = 60_000;
 const RADAR_TTL_MS = 5 * 60_000;
@@ -30,6 +30,7 @@ export interface MissionApiDeps {
   onEvent?(e: MissionEvent): void;
   fetchImpl: typeof fetch;
   chain?: ChainReader;
+  router?: RealTradeDeps["router"];
   send(res: ServerResponse, status: number, body: unknown): void;
   readBody(req: IncomingMessage): Promise<Record<string, unknown>>;
 }
@@ -44,6 +45,9 @@ interface PredictionCard {
 }
 
 export function createMissionApi(d: MissionApiDeps) {
+  const chain = d.chain ?? baseChainReader(d.config.baseRpcUrl);
+  const router = d.router ?? new BaseRouter(d.config.baseRpcUrl, d.fetchImpl);
+  const decimals = new Map<string, number>();
   let radar: { at: number; value: ReturnType<typeof parseRadar> } | null = null;
   const mission = new Mission(
     join(d.homeDir, "mission.json"),
@@ -56,6 +60,15 @@ export function createMissionApi(d: MissionApiDeps) {
         return radar.value;
       },
       quotes: (a) => fetchPoolQuotes(a, d.fetchImpl),
+      onchain: {
+        quote: (side, token, amountIn) => router.quote(side, token, amountIn),
+        exitUsd: async (address, qty) => {
+          const dec = decimals.get(address) ?? (await chain.decimals(address as `0x${string}`));
+          decimals.set(address, dec);
+          const units = BigInt(Math.floor(qty * 10 ** Math.min(dec, 6))) * 10n ** BigInt(Math.max(0, dec - 6));
+          return units > 0n ? Number((await router.quote("sell", address, units))?.expectedOut ?? 0n) / 1e6 : 0;
+        },
+      },
       predictionPrice: async (id) => (await d.marketData.findMarket("polymarket", id))?.price ?? null,
       mayTrade: () => d.consentAccepted() && !d.policyGuard.isKillSwitchActive(),
       onEvent: d.onEvent,
@@ -66,7 +79,8 @@ export function createMissionApi(d: MissionApiDeps) {
     config: d.config,
     ledger: d.ledger,
     file: join(d.homeDir, "real-pending.json"),
-    chain: d.chain ?? baseChainReader(d.config.baseRpcUrl),
+    chain,
+    router,
     quote: (i) => {
       if (!d.bridge) throw new Error("Tereno is not connected.");
       return d.bridge.quoteSwap(i);
@@ -105,7 +119,7 @@ export function createMissionApi(d: MissionApiDeps) {
     return { id: row.id, title: row.title, url: row.url, yesPrice: row.price, verdict: c?.verdict ?? "unchecked", reasons: c?.reasons ?? [] };
   }
 
-  /** Real trades need a direct USDC pool, which most launches lack. Only a token with one is ever suggested. */
+  /** Only a token that can be bought and sold back right now is ever suggested. */
   const routes = new Map<string, { ok: boolean | null; at: number }>();
   function realCandidate() {
     const wallet = mission.wallet;
@@ -116,7 +130,7 @@ export function createMissionApi(d: MissionApiDeps) {
       const known = routes.get(a);
       if (!known || (known.ok !== null && Date.now() - known.at > RADAR_TTL_MS)) {
         routes.set(a, { ok: known?.ok ?? null, at: Date.now() });
-        void real.hasRoute(a, wallet, amount).then((ok) => routes.set(a, { ok, at: Date.now() }));
+        void real.hasRoute(a, wallet, amount, mission.rowFor(a)?.sellTaxBps ?? 0).then((ok) => routes.set(a, { ok, at: Date.now() }), () => routes.delete(a));
       }
       if (known?.ok === false) noRoute += 1;
       return known?.ok === true;
@@ -205,7 +219,7 @@ export function createMissionApi(d: MissionApiDeps) {
         const g = gate(row, q);
         if (g.result !== "cleared" || !q) throw new Error(g.why);
         const amountUsd = Math.min(mission.limits.maxTradeUsd, mission.book("mainnet").cashUsd);
-        if (!(await real.hasRoute(row.address, wallet, amountUsd))) throw new Error("There is no direct USDC pool for this token right now, so it cannot be bought for real. No check was used.");
+        if (!(await real.hasRoute(row.address, wallet, amountUsd, row.sellTaxBps ?? 0))) throw new Error("This token cannot be bought and sold back at a fair price right now. No check was used.");
         const out = await check({ market: "base", address: row.address }, body, d.checkPriceUsd("launch"));
         if (!out.report) return { ok: true, needsPaid: out.needsPaid };
         const r = await real.prepareBuy({ address: row.address, symbol: row.symbol, wallet, amountUsd, report: out.report, liquidityUsd: q.liquidityUsd ?? 0, sellTaxBps: row.sellTaxBps ?? 0, why: g.why });

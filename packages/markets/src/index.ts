@@ -10,3 +10,4 @@ export * from "./watcher.js";
 export * from "./market-data.js";
 export * from "./paper-book.js";
 export * from "./radar.js";
+export * from "./base-router.js";

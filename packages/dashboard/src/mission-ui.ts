@@ -150,10 +150,12 @@ async function trade(plan) {
   if (acc.toLowerCase() !== plan.wallet.toLowerCase()) throw new Error('Switch your wallet to ' + plan.wallet.slice(0, 6) + '…' + plan.wallet.slice(-4) + '.');
   await onBase();
   const send = (t) => wallet().request({ method: 'eth_sendTransaction', params: [{ from: t.from, to: t.to, data: t.data, value: '0x0' }] });
-  busy = 'Step 1 of 2: allow this exact amount in your wallet'; draw();
-  await mined(await send(plan.txs[0]));
-  busy = 'Step 2 of 2: confirm the trade in your wallet'; draw();
-  const tx = await send(plan.txs[1]);
+  let tx = '';
+  for (let i = 0; i < plan.txs.length; i++) {
+    busy = 'Step ' + (i + 1) + ' of ' + plan.txs.length + ' in your wallet: ' + plan.txs[i].label; draw();
+    tx = await send(plan.txs[i]);
+    if (i < plan.txs.length - 1) await mined(tx);
+  }
   const p = { planId: plan.planId, tx };
   localStorage.setItem('nami-pending', JSON.stringify(p));
   busy = 'Waiting for Base to confirm'; draw();
@@ -204,7 +206,7 @@ function askCard() {
     if (out) return box(el('h2', { text: 'Time to sell ' + out.symbol }), el('p', { text: out.exitWhy }), el('p', { cls: 'soft', text: 'Now worth about ' + usd(out.valueUsd) + '. You paid ' + usd(out.costUsd) + '.' }), el('div', { cls: 'acts' }, btn('Sell with my wallet', () => sell(out.id), 'go')));
     if (s.entryBlock) return box(el('h2', { text: 'No new trades' }), el('p', { cls: 'soft', text: s.entryBlock }));
     const c = s.candidate;
-    if (!c) return box(el('h2', { text: 'Nothing worth it yet' }), el('p', { cls: 'soft', text: s.noRoute ? plural(s.noRoute, 'token') + ' passed both gates, but without a direct USDC pool a real trade is not possible. She keeps looking.' : 'No new token has passed both gates. Waiting costs nothing.' }));
+    if (!c) return box(el('h2', { text: 'Nothing worth it yet' }), el('p', { cls: 'soft', text: s.noRoute ? plural(s.noRoute, 'token') + ' passed both gates, but cannot be bought and sold back at a fair price right now. She keeps looking.' : 'No new token has passed both gates. Waiting costs nothing.' }));
     const amount = Math.min(s.maxTradeUsd, s.cashUsd);
     return box(el('h2', { text: 'She would buy ' + c.symbol }), el('p', { text: c.decision.why }), el('p', { cls: 'soft', text: 'This is ' + usd(amount) + ' of your real money. A fresh Tereno check runs first, then your wallet asks you to sign.' }), pay('buy', c.address, () => buy(c.address, true)) || el('div', { cls: 'acts' }, btn('Buy ' + usd(amount), () => buy(c.address), 'go')));
   }
@@ -272,14 +274,14 @@ function rules() {
     !s.real.enabled ? el('p', { cls: 'soft', text: 'Real money is not available on this server.' }) : real ? [
       el('p', { text: 'On, with wallet ' + s.wallet.slice(0, 6) + '…' + s.wallet.slice(-4) + '. She suggests. Your wallet signs every buy and every sale.' }),
       el('p', { cls: 'soft', text: 'She cannot sell for you. If you are away when a price falls, the trade stays open.' })] : [
-      el('p', { cls: 'soft', text: 'She suggests, and your own wallet signs every buy and every sale. NAMI never holds your key. New tokens can go to zero in minutes, even after every check. Base only; most new launches have no direct USDC pool, so real trades will be rare.' }),
+      el('p', { cls: 'soft', text: 'She suggests, and your own wallet signs every buy and every sale. NAMI never holds your key. New tokens can go to zero in minutes, even after every check. Base only, through Uniswap. Each trade takes two or three confirmations in your wallet.' }),
       el('div', { cls: 'pick', role: 'group', 'aria-label': 'Real money amount' }, [10, 50, 100].map((n) => el('button', { type: 'button', 'aria-pressed': String(n === draft.budget), text: '$' + n, on: () => { draft.budget = n; draw(); } }))),
       el('label', { for: 'ack', text: 'Type "' + s.real.ack + '"' }), input, on]);
   return [
     el('h1', { style: 'font-size:clamp(44px,6vw,72px)', text: 'Rules' }),
     el('section', { cls: 'cols' }, practice, money),
     el('section', { cls: 'panel' }, el('h2', { text: 'What she always follows' }), el('ul', {}, [
-      'Both gates must say yes. A missing answer counts as no.',
+      'Both gates must say yes, and a test trade on Base must find a way out. A missing answer counts as no.',
       'At most ' + usd(s.maxTradeUsd) + ' on any trade, and ' + R.maxOpen + ' trades open at once.',
       'No new trades for the day once she is down ' + usd(s.dailyStopUsd) + '.',
       'She leaves at +' + R.takeProfitPct + '%, at −' + R.cutLossPct + '%, after ' + R.maxHours + ' hours, or when money leaves the pool. A pool can empty faster than she can react.',

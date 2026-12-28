@@ -24,6 +24,8 @@ function world(launches: unknown[]) {
     may: true,
     radarFails: false,
     yes: 0.5 as number | null,
+    drained: false,
+    baseDown: false,
     file: join(mkdtempSync(join(tmpdir(), "nami-mission-")), "mission.json"),
   };
   const make = () =>
@@ -33,6 +35,17 @@ function world(launches: unknown[]) {
         return parseRadar({ observed: 9, launches: w.launches }, w.now);
       },
       quotes: async (a) => new Map([...w.quotes].filter(([k]) => a.includes(k))),
+      onchain: {
+        quote: async (side, token, amt) => {
+          if (w.baseDown) throw new Error("rpc");
+          const p = w.quotes.get(token)?.priceUsd;
+          return p && !w.drained ? { expectedOut: side === "buy" ? (amt * 1000n) / BigInt(p * 1000) : (amt * BigInt(p * 1000)) / 1000n } : null;
+        },
+        exitUsd: async (token, qty) => {
+          if (w.baseDown) throw new Error("rpc");
+          return w.drained ? 0 : qty * (w.quotes.get(token)?.priceUsd ?? 0);
+        },
+      },
       predictionPrice: async () => w.yes,
       mayTrade: () => w.may,
       now: () => w.now,
@@ -121,6 +134,28 @@ test("an unknown price never closes a trade; an empty pool is worth nothing", as
   assert.equal(m.book().positions.length, 1);
   assert.equal(exitValue({ qty: 10, sellTaxBps: 0 }, pool(1, 0)), 0);
   assert.ok(exitValue({ qty: 1e6, sellTaxBps: 0 }, pool(1, 1000)) <= 500);
+});
+
+test("a pool that only looks funded is stopped, and one drained later is booked as a full loss", async () => {
+  const a = world([launch(A, "NIFE")]);
+  a.w.quotes.set(A, pool(2, 20_946, 83_758));
+  a.w.drained = true;
+  await a.m.tick();
+  assert.equal(a.m.book().positions.length, 0);
+  assert.equal(a.m.rowFor(A)?.decision.result, "stopped");
+
+  const b = world([launch(A, "NIFE")]);
+  b.w.quotes.set(A, pool(2, 20_946, 83_758));
+  b.w.baseDown = true;
+  await b.m.tick();
+  assert.equal(b.m.rowFor(A)?.decision.result, "held", "no answer from Base is not a yes");
+  b.w.baseDown = false;
+  await b.m.tick();
+  assert.equal(b.m.book().positions.length, 1);
+  b.w.drained = true;
+  await b.m.tick();
+  assert.equal(b.m.book().history[0]!.pnlUsd, -1);
+  assert.match(b.m.book().history[0]!.closeWhy, /emptied/);
 });
 
 test("the daily stop blocks entries until 00:00 UTC", async () => {
