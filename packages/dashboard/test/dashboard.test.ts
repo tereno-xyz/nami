@@ -109,7 +109,7 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.match(dash.url, /^http:\/\/127\.0\.0\.1:\d+$/);
 
       // 1. HTML contains all 7 experiences AND sets HttpOnly SameSite=Strict local session cookie + CSP
-      const htmlRes = await fetch(dash.url);
+      const htmlRes = await fetch(`${dash.url}/console`);
       assert.equal(htmlRes.status, 200);
       assert.equal(htmlRes.headers.get("x-frame-options"), "DENY");
       assert.ok(htmlRes.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"));
@@ -484,6 +484,14 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       const stateData = (await (await fetch(`${dash.url}/api/state`, { headers: auth })).json()) as { recommendations: Array<{ title: string; detail: string }> };
       assert.equal(/kalshi|polymarket|\bbets\b/i.test(JSON.stringify(stateData.recommendations)), false);
 
+      // R-O3: an order on a market Tereno blocked is refused before any approval exists.
+      const blockedOrder = await fetch(`${dash.url}/api/paper/order`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...auth },
+        body: JSON.stringify({ venue: "base", marketId: pool, title: "ELSA / USDC", side: "long", sizeUsd: 5, price: 0.1, checkVerdict: "block" }),
+      });
+      assert.equal(blockedOrder.status, 409);
+
       // Practice order → approval → fill exactly once.
       const order = await fetch(`${dash.url}/api/paper/order`, {
         method: "POST",
@@ -699,7 +707,7 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.equal(unauth.status, 401);
 
       // The console page itself stays unframeable and offers the motion levels.
-      const html = await (await fetch(dash.url)).text();
+      const html = await (await fetch(`${dash.url}/console`)).text();
       for (const id of ["motionSel", "motionPill", "view-profile", "namiXp", "namiLevel", "view-wardrobe", "wardrobeGrid"]) assert.ok(html.includes(`id="${id}"`), `Missing ${id}`);
       assert.ok(html.includes("/companion-web/index.html"));
     } finally {

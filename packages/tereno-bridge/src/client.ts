@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   formatClientHeader,
   formatViaTag,
@@ -139,7 +139,7 @@ function isValidCatalogTtl(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 86_400;
 }
 
-export const NAMI_CLIENT_VERSION = "0.2.1";
+export const NAMI_CLIENT_VERSION = "0.4.0";
 export const NAMI_USER_AGENT = `nami/${NAMI_CLIENT_VERSION} (tereno-native-agent)`;
 
 const AGENT_ACTION_TYPES = {
@@ -158,6 +158,7 @@ const CAPABILITY_TO_MCP_TOOL: Record<CanonicalCapabilityId, string> = {
   "prediction.evidence": "prediction_evidence",
   "token.launch.guard": "token_launch_guard",
   "token.holders.guard": "token_holders_guard",
+  "entity.evidence": "entity_evidence",
 };
 
 /** Indicative fallback prices only — refreshed from GET /api/v1/capabilities at boot. */
@@ -168,6 +169,7 @@ const FALLBACK_CATALOG_PRICES: Record<CanonicalCapabilityId, CapabilityPriceTier
   "prediction.evidence": { cacheHitUsd: 0.01, partialHitUsd: 0.02, cacheMissUsd: 0.05, ttlSeconds: 1800 },
   "token.launch.guard": { cacheHitUsd: 0.02, partialHitUsd: 0.04, cacheMissUsd: 0.07, ttlSeconds: 12 },
   "token.holders.guard": { cacheHitUsd: 0.01, partialHitUsd: 0.02, cacheMissUsd: 0.04, ttlSeconds: 900 },
+  "entity.evidence": { cacheHitUsd: 0.01, partialHitUsd: 0.025, cacheMissUsd: 0.06, ttlSeconds: 1800 },
 };
 
 export interface TerenoBridgeOptions {
@@ -184,10 +186,14 @@ function subjectOf(input: NamiCapabilityInput): string {
   switch (input.capabilityId) {
     case "chain.snapshot":
       return "base:latest";
+    case "entity.evidence":
+      return `entity:${input.entity.trim().toLowerCase().slice(0, 120)}`;
     case "prediction.evidence":
-      return input.context?.ticker
-        ? `${input.market ?? "kalshi"}:${input.context.ticker}`
-        : `${input.market ?? "polymarket"}:${input.question.slice(0, 120)}`;
+      return input.context?.marketId
+        ? `${input.market ?? "predictasiax"}:${String(input.context.marketId)}`
+        : input.context?.ticker
+          ? `${input.market ?? "kalshi"}:${input.context.ticker}`
+          : `${input.market ?? "polymarket"}:${input.question.slice(0, 120)}`;
     default:
       return input.address.toLowerCase();
   }
@@ -202,6 +208,17 @@ function buildInvokeRequest(
   const url = new URL(path, baseUrl);
   if (viaTag) {
     url.searchParams.set("via", viaTag);
+  }
+
+  if (input.capabilityId === "entity.evidence") {
+    return {
+      url: url.toString(),
+      method: "POST",
+      body: JSON.stringify({
+        entity: input.entity,
+        ...(input.aspects ? { aspects: input.aspects } : {}),
+      }),
+    };
   }
 
   if (input.capabilityId === "prediction.evidence") {
@@ -431,8 +448,9 @@ export class TerenoBridge {
   }
 
   /** Free feed of checked new Base launches (`GET /api/v1/launches`). */
-  async fetchLaunches(): Promise<Record<string, unknown>> {
-    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/launches`), {
+  async fetchLaunches(limit?: number): Promise<Record<string, unknown>> {
+    const q = limit ? `?limit=${Math.max(1, Math.min(100, Math.floor(limit)))}` : "";
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/launches${q}`), {
       headers: this.defaultHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
@@ -440,11 +458,26 @@ export class TerenoBridge {
     return (await response.json()) as Record<string, unknown>;
   }
 
+  /** Free, indicative USDC swap quote (`POST /api/v1/execution/swap/quote`). Never signs or spends. */
+  async quoteSwap(input: { walletAddress: string; tokenIn: string; tokenOut: string; amountIn: string; maxSlippageBps: number }): Promise<Record<string, unknown>> {
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/execution/swap/quote`), {
+      method: "POST",
+      headers: this.defaultHeaders({ "content-type": "application/json" }),
+      body: JSON.stringify({ chainId: 8453, ...input }),
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!response.ok || !body.plan) throw new Error("There is no direct USDC route for this token right now, so it cannot be traded for real.");
+    return body.plan as Record<string, unknown>;
+  }
+
   /** Free list of open Γρίφος investigation quests (`GET /api/v1/quests`). */
   async fetchQuests(): Promise<Record<string, unknown>> {
     const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/quests`), {
       headers: this.defaultHeaders(),
-      signal: AbortSignal.timeout(10_000),
+      // This list has taken over 10 s in production; giving up early left Work empty.
+      signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) throw new Error(`Tereno /api/v1/quests failed (${response.status})`);
     return (await response.json()) as Record<string, unknown>;
@@ -1232,14 +1265,19 @@ export class TerenoBridge {
     const args: Record<string, unknown> =
       input.capabilityId === "chain.snapshot"
         ? {}
-        : input.capabilityId === "prediction.evidence"
+        : input.capabilityId === "entity.evidence"
           ? {
-              question: input.question,
-              ...(input.market ? { market: input.market } : {}),
-              ...(input.marketUrl ? { marketUrl: input.marketUrl } : {}),
-              ...(input.context ? { context: input.context } : {}),
+              entity: input.entity,
+              ...(input.aspects ? { aspects: input.aspects } : {}),
             }
-          : { address: input.address };
+          : input.capabilityId === "prediction.evidence"
+            ? {
+                question: input.question,
+                ...(input.market ? { market: input.market } : {}),
+                ...(input.marketUrl ? { marketUrl: input.marketUrl } : {}),
+                ...(input.context ? { context: input.context } : {}),
+              }
+            : { address: input.address };
 
     try {
       const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/mcp`), {
@@ -1452,5 +1490,242 @@ export class TerenoBridge {
     });
     if (!response.ok) return null;
     return await readJsonCapped<Record<string, unknown>>(response);
+  }
+
+  // -------------------------------------------------------------------------
+  // PredictAsiaX (PAX) via Tereno Economic Layer
+  // -------------------------------------------------------------------------
+
+  async searchPaxMarkets(params?: {
+    q?: string;
+    category?: string;
+    region?: "asia" | "all";
+    limit?: number;
+  }): Promise<Record<string, unknown>> {
+    const qs = new URLSearchParams();
+    if (params?.q) qs.set("q", params.q);
+    if (params?.category) qs.set("category", params.category);
+    if (params?.region) qs.set("region", params.region);
+    if (params?.limit) qs.set("limit", String(params.limit));
+    qs.set("via", "nami-pax");
+    const response = await this.fetchImpl(`${this.baseUrl}/api/v1/pax/markets?${qs.toString()}`, {
+      method: "GET",
+      headers: this.defaultHeaders({ accept: "application/json" }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX market search failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async getPaxMarketSnapshot(marketId: string, range: "1d" | "1w" | "1m" = "1w"): Promise<Record<string, unknown>> {
+    const response = await this.fetchImpl(
+      `${this.baseUrl}/api/v1/pax/markets/${encodeURIComponent(marketId)}?range=${range}&via=nami-pax`,
+      {
+        method: "GET",
+        headers: this.defaultHeaders({ accept: "application/json" }),
+        signal: AbortSignal.timeout(12_000),
+      },
+    );
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX snapshot failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async quotePaxOrder(intent: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/orders/quote`), {
+      method: "POST",
+      headers: this.defaultHeaders({ "content-type": "application/json", accept: "application/json" }),
+      body: JSON.stringify({ ...intent, origin: "nami" }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX quote failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async startPaxDeviceConnect(input?: {
+    scopes?: string[];
+    cloudHeaders?: Record<string, string>;
+  }): Promise<Record<string, unknown>> {
+    const headers = await this.signedAgentHeaders("pax_connect_device", "pax:device");
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/connect/device`), {
+      method: "POST",
+      headers: this.defaultHeaders({ ...headers, ...(input?.cloudHeaders ?? {}), "content-type": "application/json" }),
+      body: JSON.stringify({
+        wallet: this.options.intelSigner?.address,
+        scopes: input?.scopes ?? ["trade", "read_positions"],
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX device connect start failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async pollPaxDeviceConnect(flowId: string): Promise<Record<string, unknown>> {
+    const headers = await this.signedAgentHeaders("pax_connect_poll", flowId);
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/connect/device/token`), {
+      method: "POST",
+      headers: this.defaultHeaders({ ...headers, "content-type": "application/json" }),
+      body: JSON.stringify({ flowId, wallet: this.options.intelSigner?.address }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX device connect poll failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async getPaxConnectStatus(): Promise<Record<string, unknown>> {
+    const headers = await this.signedAgentHeaders("pax_connect_status", "pax:connections");
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/connect/status`), {
+      method: "GET",
+      headers: this.defaultHeaders({ ...headers, accept: "application/json" }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX connect status failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async revokePaxConnect(connectionId: string): Promise<Record<string, unknown>> {
+    const headers = await this.signedAgentHeaders("pax_connect_revoke", connectionId);
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/connect/revoke`), {
+      method: "POST",
+      headers: this.defaultHeaders({ ...headers, "content-type": "application/json" }),
+      body: JSON.stringify({ connectionId, wallet: this.options.intelSigner?.address }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX revoke failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async executePaxOrder(
+    intent: Record<string, unknown> & { idempotencyKey: string },
+    cloudHeaders?: Record<string, string>,
+  ): Promise<Record<string, unknown>> {
+    if (this.options.policyGuard.isKillSwitchActive()) {
+      throw new Error("Refusing PAX execution while Kill Switch is active.");
+    }
+    const rawPrice =
+      intent.price !== undefined && intent.price !== null && String(intent.price).trim() !== ""
+        ? (() => {
+            const s = String(intent.price).trim();
+            const frac = ((s.split(".")[1] || "") + "0000").slice(0, 4);
+            const trimmed = frac.replace(/0+$/, "");
+            return `0.${trimmed.length < 2 ? trimmed.padEnd(2, "0") : trimmed}`;
+          })()
+        : null;
+    const rawSize = (() => {
+      const s = String(intent.size ?? "0").trim();
+      const [w, f = ""] = s.split(".");
+      const trimmed = (f + "000000").slice(0, 6).replace(/0+$/, "");
+      return `${w}.${trimmed.length < 2 ? trimmed.padEnd(2, "0") : trimmed}`;
+    })();
+    const canonicalPayload = JSON.stringify({
+      marketId: String(intent.marketId ?? "").trim(),
+      side: intent.side,
+      action: intent.action ?? "buy",
+      orderType: intent.orderType ?? "limit",
+      price: (intent.orderType ?? "limit") === "market" ? null : rawPrice,
+      size: rawSize,
+      connectionId: typeof intent.connectionId === "string" && intent.connectionId.trim() ? intent.connectionId.trim() : null,
+    });
+    const intentHash = `sha256:${createHash("sha256").update(canonicalPayload, "utf8").digest("hex")}`;
+    const headers = await this.signedAgentHeaders("pax_order_execute", `${intent.idempotencyKey}:${intentHash}`);
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/orders/execute`), {
+      method: "POST",
+      headers: this.defaultHeaders({ ...headers, ...(cloudHeaders ?? {}), "content-type": "application/json" }),
+      body: JSON.stringify({ ...intent, origin: "nami", wallet: this.options.intelSigner?.address }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX order execution failed (${response.status}): ${JSON.stringify(body).slice(0, 240)}`);
+    }
+    return body;
+  }
+
+  async getPaxOrderStatus(executionId: string): Promise<Record<string, unknown>> {
+    const headers = await this.signedAgentHeaders("pax_order_status", executionId);
+    const response = await this.fetchImpl(
+      this.withVia(`${this.baseUrl}/api/v1/pax/orders/${encodeURIComponent(executionId)}`),
+      {
+        method: "GET",
+        headers: this.defaultHeaders({ ...headers, accept: "application/json" }),
+        signal: AbortSignal.timeout(12_000),
+      },
+    );
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX order status failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async cancelPaxOrder(executionId: string): Promise<Record<string, unknown>> {
+    const headers = await this.signedAgentHeaders("pax_order_cancel", executionId);
+    const response = await this.fetchImpl(
+      this.withVia(`${this.baseUrl}/api/v1/pax/orders/${encodeURIComponent(executionId)}/cancel`),
+      {
+        method: "POST",
+        headers: this.defaultHeaders({ ...headers, "content-type": "application/json" }),
+        body: JSON.stringify({}),
+        signal: AbortSignal.timeout(12_000),
+      },
+    );
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX order cancel failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async getPaxPortfolio(connectionId?: string | null): Promise<Record<string, unknown>> {
+    const resource = connectionId || "pax:portfolio";
+    const headers = await this.signedAgentHeaders("pax_portfolio_read", resource);
+    const qs = connectionId ? `?connectionId=${encodeURIComponent(connectionId)}` : "";
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/pax/portfolio${qs}`), {
+      method: "GET",
+      headers: this.defaultHeaders({ ...headers, accept: "application/json" }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX portfolio failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
+  }
+
+  async getPaxReceipt(executionId: string): Promise<Record<string, unknown>> {
+    const headers = await this.signedAgentHeaders("pax_receipt_read", executionId);
+    const response = await this.fetchImpl(
+      this.withVia(`${this.baseUrl}/api/v1/pax/receipts/${encodeURIComponent(executionId)}`),
+      {
+        method: "GET",
+        headers: this.defaultHeaders({ ...headers, accept: "application/json" }),
+        signal: AbortSignal.timeout(12_000),
+      },
+    );
+    const body = await readJsonCapped<Record<string, unknown>>(response).catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Tereno PAX receipt failed (${response.status}): ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return body;
   }
 }

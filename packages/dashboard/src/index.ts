@@ -5,3 +5,7 @@ export * from "./report.js";
 export * from "./progress.js";
 export * from "./wardrobe.js";
 export * from "./trust.js";
+export * from "./goals.js";
+export * from "./mission.js";
+export * from "./real-trade.js";
+export { REAL_MONEY_ACK } from "./mission-api.js";

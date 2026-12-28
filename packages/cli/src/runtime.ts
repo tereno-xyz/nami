@@ -13,14 +13,14 @@ import {
   type EconomicConfig,
   type SignerHandle,
 } from "@tereno/nami-economics";
-import { BaseAdapter, KalshiAdapter, PolymarketAdapter, QuestWorker } from "@tereno/nami-markets";
+import { BaseAdapter, KalshiAdapter, PaxAdapter, PolymarketAdapter, QuestWorker } from "@tereno/nami-markets";
 import { NAMI_CLIENT_VERSION, TerenoBridge } from "@tereno/nami-tereno-bridge";
 
 export interface NamiSavedConfig {
   version: 1;
   createdAt: string;
   llmProvider: "none" | "openai" | "anthropic" | "gemini" | "ollama" | "gaib-kiosk";
-  preferredMarkets?: Array<"base" | "polymarket" | "kalshi">;
+  preferredMarkets?: Array<"predictasiax" | "base" | "polymarket" | "kalshi">;
   terenoApiUrl: string;
   network: "eip155:8453" | "eip155:84532";
   baseRpcUrl: string;
@@ -41,6 +41,7 @@ export interface NamiCliContext {
   intelSigner?: SignerHandle;
   prepaidToken?: string;
   bridge: TerenoBridge;
+  pax: PaxAdapter;
   base: BaseAdapter;
   polymarket: PolymarketAdapter;
   kalshi: KalshiAdapter;
@@ -168,6 +169,7 @@ export function loadCliContext(
     intelSigner,
     prepaidToken,
     bridge,
+    pax: new PaxAdapter(config, bridge, fetchImpl, mergedEnv),
     base: new BaseAdapter(config, bridge),
     polymarket: new PolymarketAdapter(config, bridge, fetchImpl),
     kalshi: new KalshiAdapter(config, bridge, fetchImpl, mergedEnv),

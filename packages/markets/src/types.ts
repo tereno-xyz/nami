@@ -1,6 +1,6 @@
 import type { InvokeMetadata, TerenoInvokeOutcome } from "@tereno/nami-tereno-bridge";
 
-export type MarketVenueId = "base" | "polymarket" | "kalshi";
+export type MarketVenueId = "base" | "polymarket" | "kalshi" | "predictasiax";
 
 export interface EligibilityStatus {
   venue: MarketVenueId;

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- **The mission is the front page.** `/` shows one goal (start amount x5), the last launch at the gate, and the one thing that needs you. The full console moved to `/console`; the game stays at `/play`.
+- **NAMI trades practice money by herself.** Every token passes two gates first: Tereno's launch check, then a pool check ($10k liquidity, $1k daily volume). Then a buy and an immediate sale are quoted on Base itself, because listed pool sizes can be hours out of date. Anything unknown is held. Practice fills include the sell tax and at least 1% per side.
+- **Real money on Base, opt-in.** Off until the owner types the acknowledgment. NAMI never holds a trading key: she prepares exact, short-lived approvals and one swap after a fresh `allow`, and the owner's browser wallet signs each one. Any token with a Uniswap V2, V3 or V4 pool against ETH, WETH or USDC can be traded. Trades are booked from their on-chain receipt. Up to $100 per mission and $20 per trade. `NAMI_MAINNET_ENABLED=false` removes it.
+- **Polymarket stays practice-only**, and only after Tereno clears how the question resolves.
+- **Fixed:** the watcher read the launches feed at the wrong level, so blocked launches were never flagged. A practice order can no longer hide a verdict Tereno already gave.
+- The owner notice changed, so everyone is asked to accept it again.
+
+## 0.3.0 (2026-12-22)
+
+### Console
+- **The full console now looks like the game.** Six menu entries (Markets, Work, Record, Wallet, Style, Settings), NAMI large on the side, and her speech box as the place to talk to her.
+- **Approvals sit in her speech box**, with what is being asked and what it costs next to Approve and Not now, on every screen.
+- **Markets**: a map of Asia, one featured market and a short list; Call, Live, Replay and Pro terminal are tabs of the same place.
+- The price chart retries once by itself when it fails to load.
+
+### Game
+- **Play** opens NAMI as a Godot RPG in the browser: Scout, Check, Call and Seal, contracts for Tereno, the wardrobe and NAMI Zero looks.
+
+### Unchanged guarantees
+- Practice mode by default, approvals for anything paid, hard caps, kill switch, keys never in prompts.
+
 ## 0.2.1 — 2026-12-04
 
 ### Security Hardening (Web3, x402, Local & Hosted Console)

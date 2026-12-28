@@ -60,7 +60,7 @@ var _alert_started := -10.0
 
 var _t := 0.0
 var _frozen := false
-var _next_blink := 1.5
+var _next_blink := 3.2
 var _blink := 0.0
 
 var _skeleton: Skeleton2D
@@ -77,7 +77,21 @@ var _eyes_happy: Sprite2D
 var _eyes_wink: Sprite2D
 var _mouth: NamiMouth
 var _blush: NamiBlush
-var _worn := {}  # slot -> NamiWardrobeItem
+var _worn := {}  # slot -> NamiWardrobeItem or NamiGear
+var _look: ShaderMaterial
+## Where a mascot stands, in art space. The game puts it on the dialogue box.
+var pet_spot := Vector2(940, 1010)
+var _back: Node2D   # artifacts, behind everything; rides on Chest
+var _mid: Node2D    # outfit pieces, over the torso and under the head
+var _idle := ""     # small unprompted acts, so she is never a still picture
+var _idle_until := 0.0
+var _next_idle := 5.0
+var _groove := 0.0
+var _scan := -1.0
+var _pat_until := 0.0
+
+## She was touched: "pat", "headphones", "face" or "barcode".
+signal touched(zone: String)
 
 var _tilt := Spring.new(70.0, 13.0)
 var _neck_y := Spring.new(60.0, 12.0)
@@ -106,11 +120,18 @@ class Spring:
 
 
 func _ready() -> void:
+	_look = ShaderMaterial.new()
+	_look.shader = load("res://shaders/nami_look.gdshader")
+	_look.set_shader_parameter("dye_mask", load(ART + "dye_mask.png"))
+	_back = Node2D.new()
+	_back.name = "GearBack"
+	add_child(_back)
 	_build_skeleton()
 	_build_meshes()
 	_build_face()
 	_capture_rest()
 	_skin_meshes()
+	_apply_outfit("fit-signal", "dye-ember")
 
 
 # --- public API ---------------------------------------------------------------
@@ -128,12 +149,15 @@ func current_mood() -> String:
 
 
 ## Put on what NAMI wears: {slot: item_id}. Unknown ids are ignored.
+## Slots: outfit, dye (cloth and hair recipes), back, head, face, hair, chest, pet.
 func set_wardrobe(equipped: Dictionary) -> void:
-	for slot in ["head", "face", "hair", "chest", "pet"]:
+	_apply_outfit(str(equipped.get("outfit", "fit-signal")), str(equipped.get("dye", "dye-ember")))
+	for slot in ["outfit", "back", "head", "face", "hair", "chest", "pet"]:
 		var want := str(equipped.get(slot, ""))
-		if want != "" and NamiWardrobeItem.SLOT_OF.get(want, "") != slot:
+		var gear: bool = NamiGear.SLOT_OF.get(want, "") == slot
+		if want != "" and not gear and NamiWardrobeItem.SLOT_OF.get(want, "") != slot:
 			want = ""
-		var have: NamiWardrobeItem = _worn.get(slot)
+		var have: Node2D = _worn.get(slot)
 		if have and have.item_id == want:
 			continue
 		if have:
@@ -141,10 +165,15 @@ func set_wardrobe(equipped: Dictionary) -> void:
 			_worn.erase(slot)
 		if want == "":
 			continue
-		var item := NamiWardrobeItem.new()
+		var item: Node2D = NamiGear.new() if gear else NamiWardrobeItem.new()
 		item.name = "Wear_" + slot
 		item.item_id = want
-		match NamiWardrobeItem.bone_for(slot):
+		var layer: String = NamiGear.layer_for(want) if gear else NamiWardrobeItem.bone_for(slot)
+		match layer:
+			"back", "back_head":
+				_back.add_child(item)
+			"mid":
+				_mid.add_child(item)
 			"chest":
 				item.position = -CHEST_REST
 				_bones[B_CHEST].add_child(item)
@@ -154,6 +183,41 @@ func set_wardrobe(equipped: Dictionary) -> void:
 				item.position = -HEAD_REST
 				_bones[B_HEAD].add_child(item)
 		_worn[slot] = item
+
+
+func _apply_outfit(fit: String, dye: String) -> void:
+	var f: Dictionary = NamiGear.FITS.get(fit, NamiGear.FITS["fit-signal"])
+	var d: Array = NamiGear.DYES.get(dye, NamiGear.DYES["dye-ember"])
+	for pair in [["cloth_a", f["a"]], ["cloth_b", f["b"]], ["accent", f["accent"]], ["motif", f["m"]], ["streak", d[0]], ["ink_tint", d[1]]]:
+		var c := Color(str(pair[1]))
+		_look.set_shader_parameter(pair[0], Vector3(c.r, c.g, c.b))
+	_look.set_shader_parameter("pattern", int(f["p"]))
+	_look.set_shader_parameter("layered", float(f["l"]))
+	_look.set_shader_parameter("shine", float(f["s"]))
+
+
+## Touch at a point in art space. Returns the zone, or "" when it missed her.
+func touch(p: Vector2) -> String:
+	var zone := ""
+	if Rect2(398, 772, 254, 134).has_point(p):
+		zone = "barcode"
+		_scan = 0.0
+	elif Rect2(296, 230, 86, 200).has_point(p) or Rect2(674, 230, 80, 200).has_point(p):
+		zone = "headphones"
+		_groove = _t + 6.0
+		expression = "smile"
+		_event_until = _t + 6.0
+	elif Rect2(290, 10, 470, 260).has_point(p):
+		zone = "pat"
+		_pat_until = _t + 1.8
+	elif Rect2(400, 260, 250, 230).has_point(p):
+		zone = "face"
+		expression = "wink"
+		_gesture = "wave"
+		_gesture_until = _t + 1.2
+	if zone != "":
+		touched.emit(zone)
+	return zone
 
 
 ## Back to calm and neutral, with no pending event, talk or gesture.
@@ -319,6 +383,29 @@ func _process(delta: float) -> void:
 			tilt_deg = 4.5 + sin(_t * 0.85) * 0.4
 			neck_y = 3.0
 			eye = Vector2(0.0, 2.0)
+	if mood == Mood.CALM and not _frozen:
+		_step_idle()
+		match _idle:
+			"glance":
+				eye.x = 6.0
+				tilt_deg += 2.2
+			"glance_l":
+				eye.x = -6.0
+				tilt_deg -= 2.2
+			"up":
+				eye.y = -4.0
+				neck_y -= 2.0
+	if _t < _groove:
+		tilt_deg = sin(_t * 6.4) * 4.0
+		neck_y = absf(sin(_t * 6.4)) * 5.0
+	if _t < _pat_until:
+		neck_y = 5.0 + sin(_t * 9.0) * 1.5
+		tilt_deg = sin(_t * 4.5) * 2.0
+	if _scan >= 0.0:
+		_scan += dt * 1.6
+		if _scan > 1.0:
+			_scan = -1.0
+		_look.set_shader_parameter("scan", _scan)
 	if _gesture == "wave":
 		tilt_deg += sin(_t * 5.2) * 3.0
 	tilt_deg = clampf(tilt_deg, -MAX_TILT_DEG, MAX_TILT_DEG)
@@ -343,18 +430,47 @@ func _process(delta: float) -> void:
 	_mouth.expression = "surprised" if mood == Mood.ALERT and not _mouth.talking else expression
 	_mouth.time = _t
 	_mouth.queue_redraw()
-	_blush.visible = expression in ["happy", "smile", "wink"] or mood == Mood.WAITING
+	_blush.visible = _t < _pat_until or expression in ["happy", "smile", "wink"] or mood == Mood.WAITING
 	modulate = Color(0.66, 0.64, 0.7) if sleeping else Color.WHITE
+
+	var chest_xf := _rig_space(_bones[B_CHEST])
+	_mid.transform = chest_xf * Transform2D(0.0, -CHEST_REST)
+	_back.position = Vector2(_sway.value * 0.5, chest_y * 0.6)
+	var momentum := clampf(-_sway.velocity * 0.004 - _tilt.velocity * 0.12, -0.35, 0.35)
+	for slot in _worn:
+		var g := _worn[slot] as NamiGear
+		if g:
+			g.time = _t
+			g.spot = pet_spot
+			g.swing = lerpf(g.swing, momentum, minf(1.0, dt * 7.0))
+			g.queue_redraw()
 
 	# Animated looks (pets, holo lenses) redraw every frame; the rest are static.
 	for slot in ["pet", "face"]:
-		var item: NamiWardrobeItem = _worn.get(slot)
+		var item := _worn.get(slot) as NamiWardrobeItem
 		if item and (slot == "pet" or item.item_id == "glasses-holo"):
 			item.time = _t
 			item.look = look
 			item.queue_redraw()
 
 	_skin_meshes()
+
+
+## A small nod when her clothes change.
+func react_equip() -> void:
+	_groove = _t + 1.2
+
+
+func _step_idle() -> void:
+	if _idle != "" and _t >= _idle_until:
+		_idle = ""
+	if _t < _next_idle:
+		return
+	_next_idle = _t + 5.0 + randf() * 6.0
+	_idle = ["glance", "glance_l", "up", "groove"][randi() % 4]
+	_idle_until = _t + 1.4
+	if _idle == "groove":
+		_groove = _t + 3.4
 
 
 func _mood() -> int:
@@ -386,7 +502,7 @@ func _update_eyes(dt: float, eye: Vector2, iris_scale: float, sleeping: bool) ->
 	_iris_l.scale = Vector2.ONE * iris_scale
 	_iris_r.scale = Vector2.ONE * iris_scale
 
-	var happy := expression == "happy" and not sleeping
+	var happy := (expression == "happy" or _t < _pat_until) and not sleeping
 	var wink := expression == "wink" and not sleeping
 	_eyes_happy.visible = happy
 	_eyes_wink.visible = wink
@@ -424,6 +540,9 @@ func _build_meshes() -> void:
 	_add_mesh("HairBackMesh", "hair_back", 28, _weights_hair)
 	_add_mesh("NeckUnderlay", "neck_underlay", 24, _weights_underlay)
 	_add_mesh("TorsoMesh", "torso", 32, _weights_torso)
+	_mid = Node2D.new()
+	_mid.name = "GearMid"
+	add_child(_mid)
 	_add_mesh("HeadMesh", "head", 14, _weights_head)
 	add_child(_skeleton)
 
@@ -466,6 +585,8 @@ func _add_mesh(node_name: String, layer: String, step: int, weight_fn: Callable)
 	poly.polygon = verts
 	poly.uv = verts
 	poly.polygons = polys
+	if layer != "neck_underlay":
+		poly.material = _look
 	add_child(poly)
 	_meshes.append({"node": poly, "rest": verts, "b0": b0, "b1": b1, "w0": w0})
 
@@ -536,6 +657,8 @@ func _overlay(layer: String, origin: Vector2) -> Sprite2D:
 	s.texture = load(ART + layer + ".png")
 	s.centered = false
 	s.position = origin
+	if layer == "bangs_front":
+		s.material = _look
 	_bones[B_HEAD].add_child(s)
 	return s
 

@@ -24,12 +24,21 @@ export interface PaperPosition {
   openedAt: string;
   checkVerdict?: string | null;
   approvalId?: string | null;
+  /** Probability (0.5..0.99) the owner gave their own side at the seal; feeds calibration. */
+  confidence?: number | null;
 }
 
 export interface PaperClosedTrade extends PaperPosition {
   exitPrice: number;
   closedAt: string;
   realizedUsd: number;
+  /**
+   * Set only when the market resolved while the position was open (Loot).
+   * A trade closed by the owner before resolution has none (a withdrawal).
+   */
+  resolution?: { outcome: "YES" | "NO"; settledAt: string | null; won: boolean } | null;
+  /** When the owner saw the Loot screen for this resolution. */
+  lootSeenAt?: string | null;
 }
 
 export interface PaperBookState {
@@ -95,6 +104,7 @@ export class PaperBook {
     marketPrice: number;
     checkVerdict?: string | null;
     approvalId?: string | null;
+    confidence?: number | null;
   }): PaperPosition {
     const sizeUsd = Number(input.sizeUsd);
     if (!Number.isFinite(sizeUsd) || sizeUsd <= 0) throw new Error("Order size must be greater than $0.");
@@ -123,6 +133,10 @@ export class PaperBook {
       openedAt: new Date().toISOString(),
       checkVerdict: input.checkVerdict ?? null,
       approvalId: input.approvalId ?? null,
+      confidence:
+        typeof input.confidence === "number" && Number.isFinite(input.confidence)
+          ? Math.max(0.5, Math.min(0.99, input.confidence))
+          : null,
     };
     this.state.cashUsd -= sizeUsd;
     this.state.positions.unshift(pos);
@@ -144,6 +158,43 @@ export class PaperBook {
     this.state.cashUsd += proceeds;
     this.save();
     return closed;
+  }
+
+  /**
+   * Settles an open prediction position at the market's resolution: the winning side pays 1, the other 0.
+   * Idempotent per position: a position already settled or closed is not found and nothing changes.
+   */
+  settle(positionId: string, outcome: "YES" | "NO", settledAt: string | null = null): PaperClosedTrade | null {
+    const idx = this.state.positions.findIndex((p) => p.id === positionId);
+    if (idx < 0) return null;
+    const pos = this.state.positions[idx]!;
+    if (pos.side === "long") return null;
+    const won = (pos.side === "yes") === (outcome === "YES");
+    const exit = won ? 1 : 0;
+    const proceeds = pos.qty * exit;
+    const closed: PaperClosedTrade = {
+      ...pos,
+      exitPrice: exit,
+      closedAt: new Date().toISOString(),
+      realizedUsd: proceeds - pos.sizeUsd,
+      resolution: { outcome, settledAt, won },
+      lootSeenAt: null,
+    };
+    this.state.positions.splice(idx, 1);
+    this.state.history.unshift(closed);
+    this.state.history = this.state.history.slice(0, 100);
+    this.state.cashUsd += proceeds;
+    this.save();
+    return closed;
+  }
+
+  /** Marks a resolution's Loot as seen so it is shown once. */
+  markLootSeen(tradeId: string): boolean {
+    const t = this.state.history.find((h) => h.id === tradeId && h.resolution);
+    if (!t || t.lootSeenAt) return false;
+    t.lootSeenAt = new Date().toISOString();
+    this.save();
+    return true;
   }
 
   reset(startingUsd = this.state.startingUsd): void {

@@ -1,6 +1,6 @@
 # NAMI — Notice and Disclaimer
 
-**Version 2026-11-28.2.** NAMI shows this notice on first run (and whenever its version changes) and records your acceptance locally in `~/.nami/consent.json`. Checks, practice orders and quest submissions across both the local console and the CLI stay disabled until you accept it.
+**Version 2026-12-28.1.** NAMI shows this notice on first run (and whenever its version changes) and records your acceptance locally in `~/.nami/consent.json`. Checks, practice orders and quest submissions across both the local console and the CLI stay disabled until you accept it.
 
 ## NAMI is a tool, not an adviser
 

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { buildProgress, type ProgressRecord } from "../src/progress.js";
 import { isShopItem, meetsUnlock, WARDROBE_CATALOG, WardrobeStore } from "../src/wardrobe.js";
+import { ZeroLink } from "../src/zero.js";
 
 const record = (days: string[]): ProgressRecord => ({ version: 1, activeDays: days, flagged: {}, announcedLevel: 1 });
 const today = new Date("2026-12-07T12:00:00Z");
@@ -17,7 +18,7 @@ describe("wardrobe", () => {
       const store = new WardrobeStore(path);
       const fresh = buildProgress([], record([]), today);
       const first = store.unlockFrom(fresh).map((i) => i.id);
-      assert.deepEqual(first, ["pin-tereno"]);
+      assert.deepEqual(first, ["pin-tereno", "fit-signal", "dye-ember"], "every NAMI starts with her hoodie, her red and the pin");
       assert.equal(store.equipped().chest, "pin-tereno", "the starter pin is worn from day one");
       assert.deepEqual(store.unlockFrom(fresh), []);
 
@@ -54,6 +55,41 @@ describe("wardrobe", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("NAMI Zero looks follow the cards: on while held, taken off when sold", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nami-wardrobe-"));
+    try {
+      const store = new WardrobeStore(join(dir, "wardrobe.json"));
+      assert.equal(store.syncZero(false), false);
+      assert.deepEqual(store.equip("outfit", "fit-zero"), { ok: false, error: "That item is still locked." });
+      assert.equal(store.syncZero(true), true);
+      assert.equal(store.syncZero(true), false, "nothing changes the second time");
+      assert.deepEqual(store.equip("outfit", "fit-zero"), { ok: true });
+      assert.equal(store.syncZero(false), true);
+      assert.equal(store.equipped().outfit, undefined);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("the game and the server agree on every look", () => {
+    const gd = readFileSync(new URL("../../../../apps/companion/scripts/game/catalog.gd", import.meta.url), "utf8");
+    const game = [...gd.matchAll(/"([a-z]+-[a-z]+)": \["([a-z]+)"/g)].map((m) => `${m[1]}:${m[2]}`).sort();
+    assert.deepEqual(game, WARDROBE_CATALOG.map((i) => `${i.id}:${i.slot}`).sort());
+  });
+
+  it("reads an unreachable chain as unknown, never as no cards", async () => {
+    const wallet = "0x9e4e7de8172a7f513365ae3131fa3da7bff40410" as const;
+    let fail = true;
+    const link = new ZeroLink("http://rpc.invalid", async () => {
+      if (fail) throw new Error("down");
+      return [{ tokenId: "12", editionId: 1, serial: 7 }];
+    });
+    assert.equal((await link.view(null, 0)).status, "no_wallet");
+    assert.equal((await link.view(wallet, 0)).status, "unreadable");
+    fail = false;
+    assert.equal((await link.view(wallet, 61_000)).owned.length, 1);
   });
 
   it("describes what each locked item needs", () => {

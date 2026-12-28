@@ -35,6 +35,8 @@ export { NAMI_NOTICE_ACKS, NAMI_NOTICE_VERSION };
 import {
   MarketDataClient,
   PaperBook,
+  PaxAdapter,
+  WatchlistStore,
   type BaseAdapter,
   type ChartRange,
   type KalshiAdapter,
@@ -55,9 +57,32 @@ import {
 import { ApprovalQueue, type ApprovalRecord } from "./approvals.js";
 import { isKeyKind, KEY_SPECS, keyStatus, sanitizeKeyValue, testKey, writeEnvVar } from "./secrets.js";
 import { renderAgentDashboardHtml } from "./ui.js";
+import { createMissionApi } from "./mission-api.js";
+import { limitsFor } from "./mission.js";
+import { renderMissionHtml } from "./mission-ui.js";
+import type { ChainReader, RealTradeDeps } from "./real-trade.js";
+import { computeGoalProgress, dailyRealizedPnl, GoalStore } from "./goals.js";
+import { withPaxSnapshot } from "./pax-snapshot.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
 import { buildWeeklyReport } from "./report.js";
-import { buildProgress, ProgressStore, type ProgressView } from "./progress.js";
+import { buildProgress, ProgressStore, stopRespectedDays, XP_RULES, type DisciplineInput, type ProgressView } from "./progress.js";
+import { calibrationView, forecastYes, oracleStartFromEnv, tiltPause } from "./oracle-run.js";
+import { pickReplay, ReplayStore } from "./replay.js";
+import { WebSocket as NodeWebSocket } from "ws";
+import {
+  buildOverlayState,
+  CrowdTally,
+  isLiveScene,
+  KickChat,
+  kickSlug,
+  LiveStore,
+  parseFocus,
+  parseVote,
+  renderOverlayHtml,
+  type KickChatLike,
+  type WsLike,
+} from "./live.js";
+import { ZeroLink, type ZeroReader } from "./zero.js";
 import { isShopItem, WARDROBE_CATALOG, WardrobeStore, type WardrobeSlot } from "./wardrobe.js";
 import { TrustStore, parseAddress, parseAgentId, terenoIdentityLookup, type SummaryReader, type TrustContext } from "./trust.js";
 
@@ -71,6 +96,8 @@ export interface DashboardOptions {
   baseAdapter?: BaseAdapter;
   polymarketAdapter?: PolymarketAdapter;
   kalshiAdapter?: KalshiAdapter;
+  paxAdapter?: PaxAdapter;
+  watchlist?: WatchlistStore;
   questWorker?: QuestWorker;
   port?: number;
   avatarPath?: string;
@@ -83,6 +110,8 @@ export interface DashboardOptions {
   approvals?: ApprovalQueue;
   /** The merged env the CLI built from the shell + ~/.nami/.env; keys saved in the UI are applied here. */
   runtimeEnv?: Record<string, string | undefined>;
+  /** Test seam for the NamiCards read. */
+  zeroReader?: ZeroReader;
   /** Used only to test keys against their own provider. */
   fetchImpl?: typeof fetch;
   /**
@@ -91,14 +120,21 @@ export interface DashboardOptions {
    * NAMI_ENABLE_PREDICTION_MARKETS=true where they are legal for the owner.
    */
   predictionMarkets?: boolean;
+  /** Independent PredictAsiaX feature flag (`NAMI_PAX_ENABLED=true`). */
+  paxEnabled?: boolean;
   /**
    * Hosted mode (NAMI Cloud): accept requests proxied by a trusted gateway
    * that sends the shared secret, from the gateway's public origin. The
    * server still binds to 127.0.0.1. Null/undefined = strictly local.
    */
   hosted?: HostedMode | null;
+  /** F5: replaces the Kick chat reader (tests). Default: a guest, read-only reader of kick.com chat. */
+  createKickChat?: (onMessage: (user: string, content: string) => void) => KickChatLike;
   /** Test seam: replaces the Base read of the Reputation Registry. */
   trustReader?: SummaryReader;
+  /** Test seam: replaces Base reads for real-money trades. */
+  chainReader?: ChainReader;
+  tradeRouter?: RealTradeDeps["router"];
 }
 
 export const HARD_MAX_AUTO_APPROVE_CHECK_USD = 0.05;
@@ -113,6 +149,15 @@ export interface SessionAutonomy {
 
 export function predictionMarketsEnabled(env: Record<string, string | undefined>): boolean {
   return env.NAMI_ENABLE_PREDICTION_MARKETS?.trim().toLowerCase() === "true";
+}
+
+export function paxEnabledFromEnv(env: Record<string, string | undefined>): boolean {
+  const raw = env.NAMI_PAX_ENABLED?.trim().toLowerCase();
+  if (raw === "false" || raw === "0") return false;
+  if (raw === "true" || raw === "1") return true;
+  // When prediction markets are enabled and PAX was not explicitly disabled,
+  // PredictAsiaX is enabled as NAMI's primary prediction-market venue.
+  return predictionMarketsEnabled(env);
 }
 
 const PM_DISABLED_ERROR = "Prediction markets are turned off in this build of NAMI.";
@@ -175,6 +220,8 @@ function defaultBrandDir(): string {
 }
 
 const BRAND_FILES = new Set(["tereno-lockup-light.png", "tereno-lockup-ink.png"]);
+/** Self-hosted type for the console (SIL Open Font License, see assets/fonts/OFL-*.txt). */
+const FONT_FILES = new Set(["BarlowCondensed-ExtraBoldItalic.ttf", "Barlow-Medium.ttf", "Barlow-SemiBold.ttf", "ChakraPetch-SemiBold.ttf"]);
 
 function defaultCompanionWebDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -401,7 +448,76 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   const brandRoot = resolve(options.brandDir ?? defaultBrandDir());
   const companionWebRoot = resolve(options.companionWebDir ?? defaultCompanionWebDir());
   const progressStore = new ProgressStore(join(homeDir, "progress.json"));
+  const paxSnapshotPath = join(homeDir, "pax-snapshot.json");
+  const replayStore = new ReplayStore(join(homeDir, "replays.json"));
+  // F5 · Live (Kick). The tally is only a scoreboard: nothing here reaches orders or approvals (R-C3).
+  const liveStore = new LiveStore(join(homeDir, "live.json"));
+  const crowd = new CrowdTally();
+  crowd.setRound(liveStore.get().focus?.marketId ?? null);
+  const onKickMessage = (user: string, content: string) => {
+    const side = parseVote(content);
+    if (side) crowd.vote(user, side);
+  };
+  const kickChat: KickChatLike = options.createKickChat
+    ? options.createKickChat(onKickMessage)
+    : new KickChat(onKickMessage, {
+        fetch: (...a) => fetch(...a),
+        openSocket: (u) => new NodeWebSocket(u, { headers: { origin: "https://kick.com" } }) as unknown as WsLike,
+        setTimer: (fn, ms) => setTimeout(fn, ms),
+        clearTimer: (t) => clearTimeout(t as NodeJS.Timeout),
+      });
+  if (liveStore.get().kickChannel) kickChat.connect(liveStore.get().kickChannel!);
+  const overlayUrlFor = (req: IncomingMessage): string | null => {
+    const token = liveStore.get().token;
+    if (options.hosted) return options.hosted.agentId ? `${options.hosted.publicOrigin}/_cloud/overlay/${options.hosted.agentId}/${token}` : null;
+    const host = String(req.headers.host ?? "127.0.0.1");
+    return /^[a-z0-9.\-\[\]:]+$/i.test(host) ? `http://${host}/overlay/${token}` : null;
+  };
+  const liveView = (req: IncomingMessage) => {
+    const st = liveStore.get();
+    return {
+      ok: true,
+      scene: st.scene,
+      kickChannel: st.kickChannel,
+      chat: kickChat.view(),
+      crowd: crowd.view(),
+      recentVotes: kickChat.view().status === "connected" ? crowd.recentVotes() : [],
+      focus: st.focus,
+      overlayUrl: overlayUrlFor(req),
+    };
+  };
+
+  /** R-P1 inputs from the practice book and Replay (the ledger gives the rest). */
+  function disciplineInput(now = new Date()): DisciplineInput {
+    const snap = paperBook.snapshot();
+    const progress = computeGoalProgress(goalStore.get(), 0);
+    const cap = progress.suggestedMaxPositionUsd;
+    const all = [...snap.positions, ...snap.history].filter((p) => p.venue !== "base");
+    const seals = all.map((p) => ({
+      at: p.openedAt,
+      checked: p.checkVerdict === "allow" || p.checkVerdict === "review",
+      withinLimits: !(cap > 0) || p.sizeUsd <= cap + 1e-9,
+    }));
+    return {
+      seals,
+      stopDays: goalStore.get().active ? stopRespectedDays(seals, snap.history, progress.maxDailyLossUsd, now) : [],
+      replays: replayStore.plays().map((p) => ({ at: p.at })),
+    };
+  }
+
+  /** R-P2: Brier over replays and resolved practice quests that carry a confidence. */
+  function calibration() {
+    const items = [
+      ...replayStore.plays().map((p) => ({ pYes: forecastYes(p.side, p.confidence), yes: p.outcome === "YES" })),
+      ...paperBook
+        .snapshot()
+        .history.filter((h) => h.resolution && typeof h.confidence === "number")
+        .map((h) => ({ pYes: forecastYes(h.side, Number(h.confidence)), yes: h.resolution!.outcome === "YES" })),
+    ];
+    return calibrationView(items, 10);
+  }
   const wardrobeStore = new WardrobeStore(join(homeDir, "wardrobe.json"));
+  const zeroLink = new ZeroLink(options.config.baseRpcUrl, options.zeroReader);
   const trustStore = new TrustStore(join(homeDir, "trust.json"), options.trustReader, terenoIdentityLookup(options.fetchImpl ?? fetch));
   const envValue = (name: string): string | undefined => options.runtimeEnv?.[name] ?? process.env[name];
   const trustContext = (): TrustContext => ({
@@ -444,7 +560,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       const events = options.watcher.getRecentEvents(100).filter((e) => e.kind === "launch_observed" || e.kind === "launch_verdict_changed");
       progressStore.recordFlagged([...launches, ...events], now);
     }
-    const view = buildProgress(options.ledger.allEntries(), progressStore.get(), now);
+    const view = buildProgress(options.ledger.allEntries(), progressStore.get(), now, disciplineInput(now));
     const fresh = wardrobeStore.unlockFrom(view);
     if (fresh.length > 0) {
       emitCompanion({
@@ -526,9 +642,29 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
   void syncShop(0);
   const marketData = options.marketData ?? new MarketDataClient();
   const paperBook = options.paperBook ?? new PaperBook(join(homeDir, "paper-book.json"));
+  // R-N2: limits chosen in NAMI Cloud's "Create your NAMI" become this agent's first limits, once.
+  const oracleStart = oracleStartFromEnv(options.runtimeEnv ?? process.env);
+  const goalExisted = existsSync(join(homeDir, "goal.json"));
+  const goalStore = new GoalStore(join(homeDir, "goal.json"));
+  if (oracleStart && !goalExisted && (oracleStart.bankrollUsd !== null || oracleStart.stopPct !== null)) {
+    goalStore.update({
+      active: true,
+      ...(oracleStart.bankrollUsd !== null ? { bankrollUsd: oracleStart.bankrollUsd } : {}),
+      ...(oracleStart.stopPct !== null ? { maxDailyLossPct: oracleStart.stopPct } : {}),
+    });
+  }
+  // The Start screen of NAMI Cloud shows the same notice; its acceptance counts only for this exact version.
+  if (envValue("NAMI_START_CONSENT") === NAMI_NOTICE_VERSION && !readConsentStatus(homeDir).accepted) {
+    writeConsentRecord(homeDir, NAMI_CLIENT_VERSION, NAMI_NOTICE_ACKS);
+  }
+  const watchlist = options.watchlist ?? new WatchlistStore(join(homeDir, "watchlist.json"));
   const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
   const runtimeEnv = options.runtimeEnv ?? process.env;
   const pmEnabled = options.predictionMarkets ?? predictionMarketsEnabled(runtimeEnv);
+  const paxEnabled = options.paxEnabled ?? paxEnabledFromEnv(runtimeEnv);
+  const paxAdapter =
+    options.paxAdapter ??
+    (options.bridge ? new PaxAdapter(options.config, options.bridge, options.fetchImpl ?? fetch, runtimeEnv) : undefined);
   const keyFetch = options.fetchImpl ?? fetch;
   const keystoreFile = join(homeDir, "intel.keystore.json");
   const autonomy: SessionAutonomy = {
@@ -703,6 +839,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     },
   });
 
+  /** What Tereno answered here, so an order cannot arrive with a verdict the page made up. */
+  const checkMemory = new Map<string, string>();
   async function runInvestigation(body: Record<string, unknown>, forcePaid = false): Promise<{ status: number; payload: Record<string, unknown> }> {
     const market = String(body.market ?? "base");
     const rail = String(body.rail ?? "auto");
@@ -719,6 +857,19 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         {
           address: String(body.address ?? ""),
           mode: (body.baseMode as "launch" | "contract" | "holders" | "full") ?? "contract",
+          useFreeTrial,
+          useCredit,
+        },
+        meta,
+      );
+    } else if (market === "predictasiax") {
+      if (!paxAdapter) return { status: 503, payload: { ok: false, error: "PaxAdapter not attached." } };
+      report = await paxAdapter.audit(
+        {
+          question: String(body.question ?? ""),
+          marketId: typeof body.marketId === "string" && body.marketId ? body.marketId : undefined,
+          marketUrl: typeof body.marketUrl === "string" && body.marketUrl ? body.marketUrl : undefined,
+          compareVenues: body.compareVenues === true,
           useFreeTrial,
           useCredit,
         },
@@ -760,6 +911,11 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       });
       return { status: 200, payload: { ok: true, ran: false, report } };
     }
+    const answered = report.checks.length > 0 && report.checks.every((c) => c.outcome.ok && c.outcome.envelope);
+    for (const key of answered ? [body.marketId, body.address, body.ticker, body.question] : []) {
+      if (typeof key === "string" && key) checkMemory.set(`${market}:${key.toLowerCase()}`, report.overallVerdict);
+    }
+    while (checkMemory.size > 500) checkMemory.delete(checkMemory.keys().next().value!);
     emitCompanion({
       type: "notification",
       at: new Date().toISOString(),
@@ -782,7 +938,35 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     return map;
   }
 
+  const resolutionCheckedAt = new Map<string, number>();
+  /**
+   * R-E2: an open PredictAsiaX practice position whose market resolved is settled at 1 or 0 and becomes Loot.
+   * Each position is looked up at most every 10 minutes; a feed failure changes nothing.
+   */
+  async function settleResolved(): Promise<void> {
+    if (!paxEnabled) return;
+    const now = Date.now();
+    const open = paperBook.snapshot().positions.filter((p) => p.venue === "predictasiax" && p.side !== "long");
+    for (const p of open.slice(0, 20)) {
+      if (now - (resolutionCheckedAt.get(p.id) ?? 0) < 10 * 60_000) continue;
+      resolutionCheckedAt.set(p.id, now);
+      const r = await marketData.paxResolution(p.marketId).catch(() => null);
+      const outcome = r && r.status === "settled" ? String(r.settledOutcome ?? "").toUpperCase() : "";
+      if (outcome !== "YES" && outcome !== "NO") continue;
+      const done = paperBook.settle(p.id, outcome, r?.settlementTime ?? null);
+      if (!done) continue;
+      emitCompanion({
+        type: "notification",
+        at: new Date().toISOString(),
+        state: done.resolution?.won ? "victory" : "greeting",
+        text: `Quest resolved ${outcome}: ${done.title.slice(0, 48)}. ${done.resolution?.won ? "Your side was right." : "Your side missed this one."} Open Loot to see it.`,
+        details: { tradeId: done.id, outcome },
+      });
+    }
+  }
+
   async function paperView(): Promise<Record<string, unknown>> {
+    await Promise.race([settleResolved().catch(() => undefined), new Promise((r) => setTimeout(r, 4_000))]);
     const snap = paperBook.snapshot();
     const marked = paperBook.mark(await priceMap());
     return {
@@ -793,6 +977,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       realizedUsd: marked.realizedUsd,
       positions: marked.positions,
       history: snap.history.slice(0, 20),
+      tilt: tiltPause(snap.history, Date.now()),
+      calibration: calibration(),
     };
   }
 
@@ -801,7 +987,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       if (options.policyGuard.isKillSwitchActive()) return { ok: false, error: "Kill switch is active. Release it first." };
       if (!consentStatus().accepted) return { ok: false, error: "Read and accept the NAMI notice first." };
       if (rec.kind === "paid_check") {
-        if (!pmEnabled && String(rec.payload.market ?? "base") !== "base") return { ok: false, error: PM_DISABLED_ERROR };
+        const checkMarket = String(rec.payload.market ?? "base");
+        if (checkMarket === "predictasiax" ? !paxEnabled : !pmEnabled && checkMarket !== "base") {
+          return { ok: false, error: checkMarket === "predictasiax" ? "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." : PM_DISABLED_ERROR };
+        }
         const out = await runInvestigation(rec.payload, true);
         return out.payload.ok === true ? { ok: true, result: out.payload } : { ok: false, error: String(out.payload.error ?? "Check failed") };
       }
@@ -821,7 +1010,9 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       if (rec.kind === "paper_order") {
         const p = rec.payload;
         const venue = String(p.venue) as TerminalVenue;
-        if (!pmEnabled && venue !== "base") return { ok: false, error: PM_DISABLED_ERROR };
+        if (venue === "predictasiax" ? !paxEnabled : !pmEnabled && venue !== "base") {
+          return { ok: false, error: venue === "predictasiax" ? "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." : PM_DISABLED_ERROR };
+        }
         const marketId = String(p.marketId);
         const fresh = await marketData.findMarket(venue, marketId).catch(() => null);
         const price = fresh?.price ?? Number(p.price);
@@ -834,6 +1025,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           marketPrice: price,
           checkVerdict: typeof p.checkVerdict === "string" ? p.checkVerdict : null,
           approvalId: rec.id,
+          confidence: typeof p.confidence === "number" ? p.confidence : null,
         });
         emitCompanion({
           type: "notification",
@@ -849,6 +1041,37 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
   }
+
+  const missionApi = createMissionApi({
+    homeDir,
+    config: options.config,
+    ledger: options.ledger,
+    policyGuard: options.policyGuard,
+    bridge: options.bridge,
+    marketData,
+    predictions: pmEnabled && Boolean(options.polymarketAdapter),
+    realEnabled: envValue("NAMI_MAINNET_ENABLED")?.trim().toLowerCase() !== "false",
+    limits: oracleStart?.bankrollUsd ? limitsFor(oracleStart.bankrollUsd, oracleStart.stopPct ?? 5) : undefined,
+    consentAccepted: () => consentStatus().accepted,
+    check: async (input, rail) => {
+      const out = await runInvestigation({ ...input, baseMode: "launch", rail }, rail === "paid");
+      const p = out.payload as { ran?: boolean; report?: MarketAuditReport; error?: string };
+      // A check that did not answer (free trial used up, payment failed) is not a "no" from Tereno.
+      const failed = p.report?.checks.find((c) => !c.outcome.ok || !c.outcome.envelope);
+      const why = failed?.outcome.policyReason || failed?.outcome.error;
+      return p.ran && p.report && !failed ? { report: p.report } : { report: null, error: p.error ?? why };
+    },
+    checkPriceUsd: (kind) => estimateCheckCeilingUsd(kind === "launch" ? { market: "base", baseMode: "launch" } : { market: "polymarket" }),
+    canPayChecks: () => Boolean(options.bridge?.hasIntelSigner() || options.config.prepaidTokenConfigured),
+    onEvent: (e) => {
+      if (e.kind === "bought" || e.kind === "sold") emitCompanion({ type: "notification", at: e.at, state: e.kind === "bought" ? "greeting" : "speaking", text: `${e.symbol}: ${e.why}` });
+    },
+    fetchImpl: options.fetchImpl ?? fetch,
+    chain: options.chainReader,
+    router: options.tradeRouter,
+    send: sendJson,
+    readBody: readJsonBody,
+  });
 
   const server = createServer((req, res) => {
     void handleHttpRequest(req, res).catch((err) => {
@@ -880,6 +1103,55 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
+    // F5 overlay: an OBS browser source holds no session, so the unguessable token in the path is the key.
+    const overlayMatch = /^\/overlay\/([0-9a-f]{48})(\/state|\/avatar\.png)?$/.exec(url.pathname);
+    if (req.method === "GET" && url.pathname.startsWith("/overlay/")) {
+      const st = liveStore.get();
+      const a = Buffer.from(overlayMatch?.[1] ?? "");
+      const b = Buffer.from(st.token);
+      if (!overlayMatch || a.length !== b.length || !timingSafeEqual(a, b)) {
+        sendJson(res, 404, { ok: false, error: "Unknown overlay." });
+        return;
+      }
+      const sub = overlayMatch[2] ?? "";
+      if (sub === "/avatar.png") {
+        if (!existsSync(avatarFile)) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=3600" });
+        res.end(readFileSync(avatarFile));
+        return;
+      }
+      if (sub === "/state") {
+        const snap = paperBook.snapshot();
+        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        res.end(
+          JSON.stringify(
+            buildOverlayState({
+              settings: st,
+              positions: snap.positions,
+              history: snap.history,
+              crowd: crowd.view(),
+              chat: kickChat.view(),
+              sceneOverride: url.searchParams.get("scene"),
+            }),
+          ),
+        );
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "content-security-policy":
+          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+        "referrer-policy": "no-referrer",
+      });
+      res.end(renderOverlayHtml(st.token));
+      return;
+    }
+
     if (url.pathname.startsWith("/api/")) {
       if (!isTrustedLocalRequest(req, options.hosted)) {
         sendJson(res, 403, { ok: false, error: "Requests to NAMI must come from the local dashboard." });
@@ -891,7 +1163,15 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       }
     }
 
-    if (req.method === "GET" && url.pathname === "/") {
+    if (req.method === "GET" && url.pathname === "/favicon.ico") {
+      res.writeHead(204, { "cache-control": "public, max-age=86400" });
+      res.end();
+      return;
+    }
+
+    if (await missionApi.handle(req, res, url.pathname)) return;
+
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/console")) {
       const htmlHeaders: Record<string, string> = {
         "content-type": "text/html; charset=utf-8",
         "content-security-policy":
@@ -901,7 +1181,30 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         htmlHeaders["set-cookie"] = `${LOCAL_SESSION_COOKIE}=${localToken}; Path=/; HttpOnly; SameSite=Strict`;
       }
       res.writeHead(200, htmlHeaders);
-      res.end(renderAgentDashboardHtml());
+      res.end(url.pathname === "/" ? renderMissionHtml({ hosted: Boolean(options.hosted) }) : renderAgentDashboardHtml());
+      return;
+    }
+
+    // The game: same Godot build as the companion, played full screen.
+    if (req.method === "GET" && url.pathname === "/play") {
+      res.writeHead(302, {
+        location: "/companion-web/index.html?game=1",
+        "cache-control": "no-store",
+        ...(options.hosted ? {} : { "set-cookie": `${LOCAL_SESSION_COOKIE}=${localToken}; Path=/; HttpOnly; SameSite=Strict` }),
+      });
+      res.end();
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/assets/nami-bust.webp") {
+      const bust = join(dirname(avatarFile), "nami-bust.webp");
+      if (existsSync(bust)) {
+        res.writeHead(200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" });
+        res.end(readFileSync(bust));
+      } else {
+        res.writeHead(404);
+        res.end();
+      }
       return;
     }
 
@@ -1026,6 +1329,11 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           ? { enabled: true, ...options.chatSession.getActiveProvider() }
           : { enabled: false, provider: "none", model: "none" },
         watcher: options.watcher?.getStats() ?? null,
+        oracleStart: {
+          region: oracleStart?.region ?? null,
+          seeded: Boolean(oracleStart),
+          firstRun: replayStore.plays().length === 0 && paperBook.snapshot().positions.length === 0 && paperBook.snapshot().history.length === 0,
+        },
         ...(() => {
           const progress = syncProgress();
           return { progress, wardrobe: wardrobeView(progress), trust: trustView(), shop: shopSummary() };
@@ -1041,9 +1349,63 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         autonomy: autonomyView(),
         brain: brainView(),
         consent: consentStatus(),
-        features: { predictionMarkets: pmEnabled },
+        features: {
+          predictionMarkets: pmEnabled,
+          pax: paxEnabled,
+          paxSandbox: runtimeEnv.NAMI_PAX_SANDBOX_ENABLED?.trim().toLowerCase() === "true",
+        },
+        watchlist: watchlist.list(),
+        ...(() => {
+          const g = goalStore.get();
+          return { goal: g, goalProgress: computeGoalProgress(g, dailyRealizedPnl(paperBook.snapshot().history)) };
+        })(),
         hosted: options.hosted ? { publicOrigin: options.hosted.publicOrigin, label: options.hosted.label ?? null } : null,
       });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/goals") {
+      const g = goalStore.get();
+      sendJson(res, 200, { ok: true, goal: g, progress: computeGoalProgress(g, dailyRealizedPnl(paperBook.snapshot().history)) });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/goals") {
+      try {
+        const body = await readJsonBody(req);
+        const updated = goalStore.update({
+          active: body.active !== undefined ? Boolean(body.active) : true,
+          title: typeof body.title === "string" ? body.title : undefined,
+          bankrollUsd: body.bankrollUsd !== undefined ? Number(body.bankrollUsd) : undefined,
+          dailyTargetPct: body.dailyTargetPct !== undefined ? Number(body.dailyTargetPct) : undefined,
+          maxDailyLossPct: body.maxDailyLossPct !== undefined ? Number(body.maxDailyLossPct) : undefined,
+          venue: body.venue === "all" ? "all" : "predictasiax",
+          asiaFocus: body.asiaFocus !== undefined ? Boolean(body.asiaFocus) : undefined,
+        });
+        const progress = computeGoalProgress(updated, dailyRealizedPnl(paperBook.snapshot().history));
+        emitCompanion({
+          type: "notification",
+          at: new Date().toISOString(),
+          state: "speaking",
+          text: updated.active
+            ? `Limits set (Practice): $${updated.bankrollUsd} bankroll · daily stop -$${progress.maxDailyLossUsd.toFixed(2)} · max $${progress.suggestedMaxPositionUsd.toFixed(2)} per setup. Check every quest on Tereno before you seal.`
+            : "Limits paused.",
+        });
+        sendJson(res, 200, { ok: true, goal: updated, progress });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    // The owner's NAMI Zero cards. In hosted mode the wallet comes from the gateway (verified by SIWE).
+    if (req.method === "GET" && url.pathname === "/api/zero") {
+      const owner = isHostedProxyRequest(req, options.hosted)
+        ? parseAddress(req.headers["x-nami-owner-wallet"])
+        : (parseAddress(envValue("NAMI_OWNER_WALLET")) ?? parseAddress(options.config.intelWalletAddress));
+      const zero = await zeroLink.view(owner);
+      if (zero.status !== "unreadable" && wardrobeStore.syncZero(zero.owned.length > 0)) broadcastWardrobe();
+      sendJson(res, 200, { ok: true, zero });
       return;
     }
 
@@ -1242,14 +1604,18 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
           });
           return;
         }
+        const uiContext =
+          body.uiContext && typeof body.uiContext === "object"
+            ? (body.uiContext as Parameters<NamiChatSession["send"]>[2])
+            : undefined;
         emitCompanion({
           type: "state",
           at: new Date().toISOString(),
-          state: (pmEnabled ? /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com/i : /0x[a-fA-F0-9]{40}/).test(message)
+          state: ((pmEnabled || paxEnabled) ? /0x[a-fA-F0-9]{40}|\bKX[A-Z0-9]{2,}|polymarket\.com|kalshi\.com|predictasiax\.com|\bpax\b/i : /0x[a-fA-F0-9]{40}/).test(message)
             ? "investigating"
             : "thinking",
         });
-        const result = await options.chatSession.send(message, "local_ui");
+        const result = await options.chatSession.send(message, "local_ui", uiContext);
         if (result.reply.startsWith("[NOTICE REQUIRED]")) {
           sendJson(res, 428, { ok: false, consentRequired: true, error: result.reply, result });
           return;
@@ -1273,7 +1639,13 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       if (consentBlocked(res)) return;
       try {
         const body = await readJsonBody(req);
-        if (!pmEnabled && String(body.market ?? "base") !== "base") {
+        const reqMarket = String(body.market ?? "base");
+        if (reqMarket === "predictasiax") {
+          if (!paxEnabled) {
+            sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+            return;
+          }
+        } else if (!pmEnabled && reqMarket !== "base") {
           sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
           return;
         }
@@ -1827,6 +2199,19 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
+    if (req.method === "GET" && url.pathname.startsWith("/assets/fonts/")) {
+      const name = url.pathname.slice("/assets/fonts/".length);
+      const file = join(brandRoot, "../fonts", name);
+      if (!FONT_FILES.has(name) || !existsSync(file)) {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": "font/ttf", "cache-control": "public, max-age=604800" });
+      res.end(readFileSync(file));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname.startsWith("/assets/brand/")) {
       const name = url.pathname.slice("/assets/brand/".length);
       const file = join(brandRoot, name);
@@ -1878,10 +2263,29 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
 
     if (req.method === "GET" && url.pathname === "/api/markets") {
       const venueParam = url.searchParams.get("venue") ?? "all";
-      const venue = (pmEnabled
-        ? (["base", "polymarket", "kalshi"].includes(venueParam) ? venueParam : "all")
-        : "base") as TerminalVenue | "all";
-      const list = await marketData.listMarkets(venue, 16);
+      const allowedVenues: TerminalVenue[] = [
+        ...(paxEnabled ? (["predictasiax"] as const) : []),
+        "base",
+        ...(pmEnabled ? (["polymarket", "kalshi"] as const) : []),
+      ];
+      if (venueParam === "all") {
+        const results = await Promise.all(allowedVenues.map((v) => marketData.listMarkets(v, 16)));
+        const liveRows = results.flatMap((r) => r.rows);
+        const errors = Object.assign({}, ...results.map((r) => r.errors));
+        watchlist.updateObservedPrices(liveRows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
+        // R-Q2: never an empty world because the PredictAsiaX feed blinked.
+        const { rows, snapshotAt } = paxEnabled ? withPaxSnapshot(paxSnapshotPath, liveRows) : { rows: liveRows, snapshotAt: null };
+        sendJson(res, 200, { ok: true, rows, errors, snapshotAt, fetchedAt: new Date().toISOString() });
+        return;
+      }
+      const venue = (allowedVenues.includes(venueParam as TerminalVenue) ? venueParam : "base") as TerminalVenue;
+      const list = await marketData.listMarkets(venue, 24);
+      watchlist.updateObservedPrices(list.rows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
+      if (venue === "predictasiax") {
+        const snap = withPaxSnapshot(paxSnapshotPath, list.rows);
+        sendJson(res, 200, { ok: true, ...list, rows: snap.rows, snapshotAt: snap.snapshotAt });
+        return;
+      }
       sendJson(res, 200, { ok: true, ...list });
       return;
     }
@@ -1890,18 +2294,22 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       const venue = url.searchParams.get("venue") as TerminalVenue | null;
       const rangeParam = url.searchParams.get("range") ?? "1W";
       const range = (["1D", "1W", "1M"].includes(rangeParam) ? rangeParam : "1W") as ChartRange;
-      if (!venue || !["base", "polymarket", "kalshi"].includes(venue)) {
-        sendJson(res, 400, { ok: false, error: "venue must be base, polymarket or kalshi." });
+      if (!venue || !["base", "polymarket", "kalshi", "predictasiax"].includes(venue)) {
+        sendJson(res, 400, { ok: false, error: "venue must be base, predictasiax, polymarket or kalshi." });
         return;
       }
-      if (!pmEnabled && venue !== "base") {
+      if (venue === "predictasiax" && !paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      if (!pmEnabled && (venue === "polymarket" || venue === "kalshi")) {
         sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
         return;
       }
       const ref: Record<string, string> = {};
-      for (const k of ["poolAddress", "clobTokenId", "ticker", "seriesTicker"]) {
+      for (const k of ["poolAddress", "clobTokenId", "ticker", "seriesTicker", "marketId", "eventId"]) {
         const v = url.searchParams.get(k);
-        if (v) ref[k] = v.slice(0, 120);
+        if (v) ref[k] = v.slice(0, 140);
       }
       try {
         const candles = await marketData.history(venue, ref, range);
@@ -1910,6 +2318,221 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
       return;
+    }
+
+    // ---- Watchlist (local persistent ~/.nami/watchlist.json) ----
+    if (req.method === "GET" && url.pathname === "/api/watchlist") {
+      sendJson(res, 200, { ok: true, items: watchlist.list() });
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/watchlist") {
+      try {
+        const body = await readJsonBody(req);
+        const venue = String(body.venue ?? "") as TerminalVenue;
+        if (!["base", "predictasiax", "polymarket", "kalshi"].includes(venue)) throw new Error("Unknown venue.");
+        const marketId = String(body.marketId ?? "").trim();
+        if (!marketId) throw new Error("marketId is required.");
+        const item = watchlist.upsert({
+          venue,
+          marketId,
+          title: String(body.title ?? marketId).slice(0, 200),
+          price: Number.isFinite(Number(body.price)) ? Number(body.price) : 0,
+          category: typeof body.category === "string" ? body.category.slice(0, 64) : undefined,
+          url: typeof body.url === "string" ? body.url.slice(0, 300) : undefined,
+        });
+        sendJson(res, 200, { ok: true, item, items: watchlist.list() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/watchlist/")) {
+      const targetId = decodeURIComponent(url.pathname.slice("/api/watchlist/".length));
+      const removed = watchlist.remove(targetId);
+      sendJson(res, 200, { ok: true, removed, items: watchlist.list() });
+      return;
+    }
+
+    // ---- PredictAsiaX Specialized Terminal & Tereno Execution Bridge ----
+    if (url.pathname.startsWith("/api/pax/")) {
+      if (!paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/pax/markets") {
+        try {
+          const region = (url.searchParams.get("region") || "all").toLowerCase();
+          const category = (url.searchParams.get("category") || "").trim().toLowerCase();
+          const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+          const [list, categories] = await Promise.all([
+            marketData.listMarkets("predictasiax", 40),
+            marketData.paxCategories().catch(() => []),
+          ]);
+          let rows = list.rows;
+          if (region === "asia") rows = rows.filter((r) => r.isAsiaFocused);
+          if (category && category !== "all") rows = rows.filter((r) => (r.category || "").toLowerCase() === category);
+          if (q) rows = rows.filter((r) => `${r.title} ${r.id} ${r.category || ""}`.toLowerCase().includes(q));
+          watchlist.updateObservedPrices(list.rows.map((r) => ({ venue: r.venue, id: r.id, price: r.price })));
+          sendJson(res, 200, {
+            ok: true,
+            rows,
+            categories,
+            attribution: "Market data via PredictAsiaX",
+            intelligenceAttribution: "Intelligence powered by Tereno",
+            fetchedAt: list.fetchedAt,
+          });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      const paxDetailMatch = /^\/api\/pax\/markets\/([^/]+)$/.exec(url.pathname);
+      if (req.method === "GET" && paxDetailMatch) {
+        const marketId = decodeURIComponent(paxDetailMatch[1]!);
+        try {
+          const [orderbook, resolution] = await Promise.all([
+            marketData.paxOrderBook(marketId).catch(() => null),
+            marketData.paxResolution(marketId).catch(() => null),
+          ]);
+          sendJson(res, 200, {
+            ok: true,
+            marketId,
+            orderbook,
+            resolution,
+            attribution: "Market data via PredictAsiaX",
+            intelligenceAttribution: "Intelligence powered by Tereno",
+          });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/pax/connect/status") {
+        if (!options.bridge || !options.bridge.hasIntelSigner()) {
+          sendJson(res, 200, { ok: true, connected: false, walletReady: false, connections: [], note: "Unlock or create an Intel Wallet to connect via Tereno Device Connect." });
+          return;
+        }
+        try {
+          const data = await options.bridge.getPaxConnectStatus();
+          sendJson(res, 200, { ok: true, walletReady: true, ...data });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      const cloudHeadersFromReq = (): Record<string, string> => {
+        const out: Record<string, string> = {};
+        if (options.hosted) {
+          for (const k of ["x-nami-cloud-user-id", "x-nami-cloud-agent-id", "x-nami-cloud-identity-proof"]) {
+            const v = req.headers[k];
+            if (typeof v === "string" && v.trim()) out[k] = v.trim();
+          }
+        }
+        return out;
+      };
+
+      if (req.method === "POST" && url.pathname === "/api/pax/connect/start") {
+        if (consentBlocked(res)) return;
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const started = await options.bridge.startPaxDeviceConnect({ cloudHeaders: cloudHeadersFromReq() });
+          sendJson(res, 201, { ok: true, ...started });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/connect/poll") {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const flowId = String(body.flowId ?? "").trim();
+          if (!flowId) throw new Error("flowId is required.");
+          const resPoll = await options.bridge.pollPaxDeviceConnect(flowId);
+          sendJson(res, 200, { ok: true, ...resPoll });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/connect/revoke") {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const connectionId = String(body.connectionId ?? "").trim();
+          if (!connectionId) throw new Error("connectionId is required.");
+          const resRev = await options.bridge.revokePaxConnect(connectionId);
+          sendJson(res, 200, { ok: true, ...resRev });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/orders/quote") {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const quote = await options.bridge.quotePaxOrder(body);
+          sendJson(res, 200, { ok: true, ...quote });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/pax/orders/simulate") {
+        if (consentBlocked(res)) return;
+        if (runtimeEnv.NAMI_PAX_SANDBOX_ENABLED?.trim().toLowerCase() !== "true") {
+          sendJson(res, 403, { ok: false, error: "PredictAsiaX sandbox execution is disabled (set NAMI_PAX_SANDBOX_ENABLED=true)." });
+          return;
+        }
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const price = Number(body.price);
+          const size = Number(body.size);
+          if (!Number.isFinite(price) || !Number.isFinite(size) || price <= 0 || price >= 1 || size <= 0 || price * size > 1.0001) {
+            throw new Error("Simulated PAX demo intents are strictly capped at $1.00 virtual USDT with price in (0, 1).");
+          }
+          const idempotencyKey = String(body.idempotencyKey ?? `nami_sim_${Date.now()}_${randomBytes(4).toString("hex")}`);
+          const executed = await options.bridge.executePaxOrder(
+            { ...body, idempotencyKey },
+            cloudHeadersFromReq(),
+          );
+          sendJson(res, 201, { ok: true, ...executed });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
+      const paxRcptMatch = /^\/api\/pax\/receipts\/([^/]+)$/.exec(url.pathname);
+      if (req.method === "GET" && paxRcptMatch) {
+        if (!options.bridge) {
+          sendJson(res, 503, { ok: false, error: "TerenoBridge not attached." });
+          return;
+        }
+        try {
+          const receipt = await options.bridge.getPaxReceipt(decodeURIComponent(paxRcptMatch[1]!));
+          sendJson(res, 200, { ok: true, ...receipt });
+        } catch (err) {
+          sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+        return;
+      }
     }
 
     if (req.method === "GET" && url.pathname === "/api/paper") {
@@ -1924,8 +2547,12 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const venue = String(body.venue ?? "") as TerminalVenue;
         const side = String(body.side ?? "") as PaperSide;
         const sizeUsd = Number(body.sizeUsd);
-        if (!["base", "polymarket", "kalshi"].includes(venue)) throw new Error("Unknown venue.");
-        if (!pmEnabled && venue !== "base") {
+        if (!["base", "polymarket", "kalshi", "predictasiax"].includes(venue)) throw new Error("Unknown venue.");
+        if (venue === "predictasiax" && !paxEnabled) {
+          sendJson(res, 403, { ok: false, error: "PredictAsiaX integration is disabled (set NAMI_PAX_ENABLED=true)." });
+          return;
+        }
+        if (!pmEnabled && (venue === "polymarket" || venue === "kalshi")) {
           sendJson(res, 403, { ok: false, error: PM_DISABLED_ERROR });
           return;
         }
@@ -1937,6 +2564,33 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         const price = Number(body.price);
         if (!Number.isFinite(price) || price <= 0) throw new Error("price must be a positive finite number.");
         if (venue !== "base" && price >= 1) throw new Error("Prediction price must be between 0 and 1.");
+        // R-O3: a market Tereno flagged as block can never be sealed, whatever the client shows.
+        const known = [body.marketId, body.title].map((k) => checkMemory.get(`${venue}:${String(k ?? "").toLowerCase()}`)).find(Boolean);
+        if (known) body.checkVerdict = known;
+        if (body.checkVerdict === "block") {
+          sendJson(res, 409, { ok: false, error: "Tereno flagged this market (block). A blocked quest cannot be sealed." });
+          return;
+        }
+        // R-L2, R-L4, R-L5: limits hold on the server too, whatever the client shows.
+        if (venue !== "base") {
+          const goal = goalStore.get();
+          const history = paperBook.snapshot().history;
+          const gp = computeGoalProgress(goal, dailyRealizedPnl(history));
+          if (gp.suggestedMaxPositionUsd > 0 && sizeUsd > gp.suggestedMaxPositionUsd + 1e-9) {
+            sendJson(res, 409, { ok: false, error: `Above your max per setup ($${gp.suggestedMaxPositionUsd.toFixed(2)}).` });
+            return;
+          }
+          if (goal.active && gp.stopTriggered) {
+            sendJson(res, 409, { ok: false, error: "Daily stop hit. Seals reopen at 00:00 UTC." });
+            return;
+          }
+          const tilt = tiltPause(history, Date.now());
+          if (tilt.active && tilt.untilMs) {
+            sendJson(res, 409, { ok: false, error: `Cool-down after two losing exits in a row. Seals reopen at ${new Date(tilt.untilMs).toISOString().slice(11, 16)} UTC.` });
+            return;
+          }
+        }
+        const confidence = Number(body.confidence);
         const title = String(body.title ?? body.marketId ?? "").slice(0, 160);
         const approval = requestApproval({
           kind: "paper_order",
@@ -1952,6 +2606,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
             sizeUsd,
             price,
             checkVerdict: typeof body.checkVerdict === "string" ? body.checkVerdict : null,
+            confidence: Number.isFinite(confidence) ? Math.max(0.5, Math.min(0.99, confidence)) : null,
           },
         });
         sendJson(res, 202, { ok: true, pending: true, approval });
@@ -1971,6 +2626,135 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         if (!fresh) throw new Error("No live price for this market right now; try again shortly.");
         const closed = paperBook.close(id, fresh.price);
         sendJson(res, 200, { ok: true, closed, book: await paperView() });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/paper/loot-seen") {
+      try {
+        const body = await readJsonBody(req);
+        sendJson(res, 200, { ok: true, marked: paperBook.markLootSeen(String(body.tradeId ?? "")) });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/replay/next") {
+      if (!paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "Replay uses resolved PredictAsiaX markets (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      try {
+        const pool = await marketData.paxReplayPool();
+        const played = replayStore.playedIds();
+        const skip = new Set(url.searchParams.getAll("skip").map(String).slice(0, 50));
+        const card = pickReplay(pool, played, skip);
+        sendJson(res, 200, {
+          ok: true,
+          replay: true,
+          card,
+          remaining: pool.filter((c) => !played.has(c.marketId)).length,
+          calibration: calibration(),
+          attribution: "Market data via PredictAsiaX",
+        });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/live") {
+      sendJson(res, 200, liveView(req));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/live") {
+      try {
+        const body = await readJsonBody(req);
+        const patch: Parameters<LiveStore["update"]>[0] = {};
+        if (body.scene !== undefined) {
+          if (!isLiveScene(body.scene)) throw new Error("scene must be starting, battle, loot or brb.");
+          patch.scene = body.scene;
+        }
+        if (body.kickChannel !== undefined) {
+          const slug = body.kickChannel === null || body.kickChannel === "" ? null : kickSlug(body.kickChannel);
+          if (body.kickChannel && !slug) throw new Error("Use your Kick channel name, e.g. kick.com/yourname.");
+          patch.kickChannel = slug;
+        }
+        if (body.focus !== undefined) patch.focus = body.focus === null ? null : parseFocus(body.focus);
+        const prev = liveStore.get();
+        const next = Object.keys(patch).length ? liveStore.update(patch) : prev;
+        if (patch.kickChannel !== undefined && patch.kickChannel !== prev.kickChannel) {
+          if (patch.kickChannel) kickChat.connect(patch.kickChannel);
+          else kickChat.disconnect();
+        } else if (patch.kickChannel && kickChat.view().status === "error") kickChat.connect(patch.kickChannel);
+        crowd.setRound(next.focus?.marketId ?? null);
+        if (body.newRound === true) crowd.newRound();
+        sendJson(res, 200, liveView(req));
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : "Bad live settings." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/live/rotate") {
+      liveStore.rotate();
+      sendJson(res, 200, liveView(req));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/replay/seal") {
+      if (!paxEnabled) {
+        sendJson(res, 403, { ok: false, error: "Replay uses resolved PredictAsiaX markets (set NAMI_PAX_ENABLED=true)." });
+        return;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const marketId = String(body.marketId ?? "");
+        const side = String(body.side ?? "");
+        const confidence = Number(body.confidence);
+        if (side !== "yes" && side !== "no") throw new Error("side must be yes or no.");
+        if (!Number.isFinite(confidence) || confidence < 0.5 || confidence > 0.99) throw new Error("confidence must be between 0.5 and 0.99.");
+        const card = (await marketData.paxReplayPool()).find((c) => c.marketId === marketId);
+        if (!card) throw new Error("This market is not in today's Replay pool.");
+        if (replayStore.playedIds().has(marketId)) {
+          sendJson(res, 409, { ok: false, error: "Already played: a revealed Replay cannot be played again." });
+          return;
+        }
+        const r = await marketData.paxResolution(marketId);
+        const outcome = r.status === "settled" ? String(r.settledOutcome ?? "").toUpperCase() : "";
+        if (outcome !== "YES" && outcome !== "NO") throw new Error("PredictAsiaX has no final outcome for this market yet.");
+        const before = buildProgress(options.ledger.allEntries(), progressStore.get(), new Date(), disciplineInput()).xp;
+        const play = replayStore.record({
+          marketId,
+          title: card.title,
+          side,
+          confidence,
+          yesPrice: card.yesPrice,
+          snapshotDay: card.snapshotDay,
+          outcome,
+          won: (side === "yes") === (outcome === "YES"),
+          at: new Date().toISOString(),
+        });
+        if (!play) {
+          sendJson(res, 409, { ok: false, error: "Already played: a revealed Replay cannot be played again." });
+          return;
+        }
+        const progress = syncProgress();
+        sendJson(res, 200, {
+          ok: true,
+          replay: true,
+          play,
+          settledAt: r.settlementTime,
+          xpGained: progress.xp - before,
+          xpRule: `+${XP_RULES.replayDone} XP per replay (up to ${XP_RULES.replayDailyLimit} a day)`,
+          calibration: calibration(),
+          progress,
+          attribution: "Market data via PredictAsiaX",
+        });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
@@ -2008,6 +2792,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     close: async () => {
       clearInterval(progressTimer);
       clearInterval(shopTimer);
+      missionApi.close();
+      kickChat.disconnect();
       await companion?.close();
       await new Promise<void>((res, rej) => server.close((err) => (err ? rej(err) : res())));
     },
