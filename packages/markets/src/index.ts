@@ -9,3 +9,4 @@ export * from "./quest-worker.js";
 export * from "./watcher.js";
 export * from "./market-data.js";
 export * from "./paper-book.js";
+export * from "./radar.js";

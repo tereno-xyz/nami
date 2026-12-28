@@ -470,7 +470,7 @@ func close_modal() -> void:
 
 ## The owner notice. Every item is ticked by hand; the server checks them again.
 func pact() -> void:
-	var items := [["not_advice", "No advice", "Nothing I show is investment, financial, legal or tax advice."], ["may_be_wrong", "Checks can be wrong", "A \"no red flags\" result is not a guarantee."], ["own_decisions", "You decide", "Every paid check, signature and practice order needs your approval. Losses are yours."], ["jurisdiction", "Your country's rules", "You will only use NAMI where it is legal for you."], ["adult", "Adults only", "You are at least 18, or of legal age where you live."]]
+	var items := [["not_advice", "No advice", "Nothing I show is investment, financial, legal or tax advice."], ["may_be_wrong", "Checks can be wrong", "A \"no red flags\" result is not a guarantee."], ["own_decisions", "You decide", "I open practice trades by myself. Paid checks need your approval, real trades need your own wallet. Losses are yours."], ["jurisdiction", "Your country's rules", "You will only use NAMI where it is legal for you."], ["adult", "Adults only", "You are at least 18, or of legal age where you live."]]
 	var v := modal("BEFORE WE START, FIVE RULES")
 	var boxes := []
 	var ok := SkewButton.make("ACCEPT AND PLAY", "primary")
@@ -542,7 +542,7 @@ func settings() -> void:
 		(_stage.material as ShaderMaterial).set_shader_parameter("motion", 0.0 if on else 1.0)
 		_save_prefs())
 	v.add_child(c)
-	v.add_child(SkewButton.make("OPEN THE FULL CONSOLE", "plain", func(): leave("/")))
+	v.add_child(SkewButton.make("OPEN THE FULL CONSOLE", "plain", func(): leave("/console")))
 	if state.get("hosted") is Dictionary:
 		v.add_child(SkewButton.make("NAMI CLOUD WORKSPACE", "plain", func(): leave("/_cloud/agents")))
 	v.add_child(SkewButton.make("BACK TO THE GAME", "primary", close_modal))

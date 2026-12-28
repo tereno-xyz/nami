@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { join } from "node:path";
 
 /** Bump when the owner notice changes materially; owners must accept the new version. */
-export const NAMI_NOTICE_VERSION = "2026-11-28.2";
+export const NAMI_NOTICE_VERSION = "2026-12-28.1";
 
 export const NAMI_NOTICE_ACKS = [
   "not_advice",
@@ -29,7 +29,7 @@ export const NAMI_NOTICE_ITEMS: ReadonlyArray<{ id: NamiNoticeAck; title: string
   {
     id: "own_decisions",
     title: "You decide",
-    detail: "Every paid check, signed quest submission and practice order requires your approval. You are responsible for any losses.",
+    detail: "In practice mode NAMI opens and closes simulated trades by herself. Every paid check and signed quest submission needs your approval, and every real-money trade needs your own wallet's signature. You are responsible for any losses.",
   },
   {
     id: "jurisdiction",

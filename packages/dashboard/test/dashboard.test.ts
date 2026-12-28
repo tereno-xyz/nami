@@ -109,7 +109,7 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.match(dash.url, /^http:\/\/127\.0\.0\.1:\d+$/);
 
       // 1. HTML contains all 7 experiences AND sets HttpOnly SameSite=Strict local session cookie + CSP
-      const htmlRes = await fetch(dash.url);
+      const htmlRes = await fetch(`${dash.url}/console`);
       assert.equal(htmlRes.status, 200);
       assert.equal(htmlRes.headers.get("x-frame-options"), "DENY");
       assert.ok(htmlRes.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"));
@@ -707,7 +707,7 @@ describe("@tereno/nami-dashboard 7-view agent console", () => {
       assert.equal(unauth.status, 401);
 
       // The console page itself stays unframeable and offers the motion levels.
-      const html = await (await fetch(dash.url)).text();
+      const html = await (await fetch(`${dash.url}/console`)).text();
       for (const id of ["motionSel", "motionPill", "view-profile", "namiXp", "namiLevel", "view-wardrobe", "wardrobeGrid"]) assert.ok(html.includes(`id="${id}"`), `Missing ${id}`);
       assert.ok(html.includes("/companion-web/index.html"));
     } finally {

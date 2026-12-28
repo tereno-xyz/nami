@@ -552,7 +552,8 @@ ${CONSOLE_SKIN_CSS}
   </nav>
   <div class="top-right">
     <button type="button" class="top-lv" id="orLvBtn" title="Open her record"><span>Lv <b id="orLvNum">1</b></span><span class="bar"><i id="orLvBar"></i></span></button>
-    <a class="btn accent" href="/play">Play</a>
+    <a class="btn accent" href="/">Today</a>
+    <a class="btn" href="/play">Game</a>
     <button type="button" class="btn kill-btn" id="killBtn" title="Stop everything NAMI is doing"><span id="killBtnLabel">Stop her</span></button>
   </div>
 </header>
@@ -565,7 +566,7 @@ ${CONSOLE_SKIN_CSS}
           <span class="nw-name">NAMI</span>
           <span class="nw-lvl" id="namiLevel" title="Level">L1</span>
           <span class="nw-label" id="presenceLabel">Ready</span>
-          <span class="nw-ver" id="verTag">v0.3.0</span>
+          <span class="nw-ver" id="verTag">v0.4.0</span>
         </div>
         <div class="nw-tools">
           <button type="button" class="icon-btn" id="namiMicBtn" aria-label="Ask NAMI"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
@@ -1505,13 +1506,13 @@ ${CONSOLE_SKIN_CSS}
 <div class="notice-scrim" id="noticeModal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
   <form class="notice-card" id="noticeForm">
     <h2 class="notice-title" id="noticeTitle">NAMI is a tool, not an adviser</h2>
-    <p class="notice-lead">NAMI is open-source software that runs on your computer. It checks tokens and markets with Tereno, does network work, and lets you rehearse trades in practice mode. Please confirm each point:</p>
+    <p class="notice-lead">NAMI is open-source software. It checks tokens and markets with Tereno, does network work, and trades practice money. Real money is off until you turn it on. Please confirm each point:</p>
     <label class="notice-item"><input type="checkbox" name="ack" value="not_advice" /><span><strong>No advice.</strong> Nothing NAMI shows is investment, financial, legal or tax advice, or a recommendation to buy, sell or bet.</span></label>
     <label class="notice-item"><input type="checkbox" name="ack" value="may_be_wrong" /><span><strong>Checks can be wrong.</strong> They are automated, can miss risks, can be out of date, and a "no red flags" result is not a guarantee.</span></label>
-    <label class="notice-item"><input type="checkbox" name="ack" value="own_decisions" /><span><strong>You decide.</strong> Every check that costs money, every submit and every order needs your approval. You are responsible for what you approve and for any losses.</span></label>
+    <label class="notice-item"><input type="checkbox" name="ack" value="own_decisions" /><span><strong>You decide.</strong> In practice mode she opens and closes simulated trades by herself. Every check that costs money and every submit needs your approval, and every real trade needs your own wallet's signature. You are responsible for any losses.</span></label>
     <label class="notice-item"><input type="checkbox" name="ack" value="jurisdiction" /><span><strong>Your country's rules.</strong> Crypto trading and some tokens are restricted in many places. You will only use NAMI where that is legal for you.</span></label>
     <label class="notice-item"><input type="checkbox" name="ack" value="adult" /><span><strong>Adults only.</strong> You are at least 18 (or the age of majority where you live).</span></label>
-    <p class="card-sub">Software provided "as is" under the MIT license, without warranty. Real-money trading is not available in this version. Your keys and history stay on this computer. <a href="https://github.com/tereno-xyz/nami/blob/main/DISCLAIMER.md" target="_blank" rel="noreferrer">Full notice ↗</a></p>
+    <p class="card-sub">Software provided "as is" under the MIT license, without warranty. <a href="https://github.com/tereno-xyz/nami/blob/main/DISCLAIMER.md" target="_blank" rel="noreferrer">Full notice ↗</a></p>
     <div class="action-row">
       <button type="submit" class="btn accent lg" id="noticeAccept" disabled>I understand and agree</button>
       <span class="card-sub" id="noticeMsg">Check every item to continue.</span>

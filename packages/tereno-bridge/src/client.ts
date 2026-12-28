@@ -139,7 +139,7 @@ function isValidCatalogTtl(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 86_400;
 }
 
-export const NAMI_CLIENT_VERSION = "0.3.0";
+export const NAMI_CLIENT_VERSION = "0.4.0";
 export const NAMI_USER_AGENT = `nami/${NAMI_CLIENT_VERSION} (tereno-native-agent)`;
 
 const AGENT_ACTION_TYPES = {
@@ -448,13 +448,28 @@ export class TerenoBridge {
   }
 
   /** Free feed of checked new Base launches (`GET /api/v1/launches`). */
-  async fetchLaunches(): Promise<Record<string, unknown>> {
-    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/launches`), {
+  async fetchLaunches(limit?: number): Promise<Record<string, unknown>> {
+    const q = limit ? `?limit=${Math.max(1, Math.min(100, Math.floor(limit)))}` : "";
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/launches${q}`), {
       headers: this.defaultHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`Tereno /api/v1/launches failed (${response.status})`);
     return (await response.json()) as Record<string, unknown>;
+  }
+
+  /** Free, indicative USDC swap quote (`POST /api/v1/execution/swap/quote`). Never signs or spends. */
+  async quoteSwap(input: { walletAddress: string; tokenIn: string; tokenOut: string; amountIn: string; maxSlippageBps: number }): Promise<Record<string, unknown>> {
+    const response = await this.fetchImpl(this.withVia(`${this.baseUrl}/api/v1/execution/swap/quote`), {
+      method: "POST",
+      headers: this.defaultHeaders({ "content-type": "application/json" }),
+      body: JSON.stringify({ chainId: 8453, ...input }),
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!response.ok || !body.plan) throw new Error("There is no direct USDC route for this token right now, so it cannot be traded for real.");
+    return body.plan as Record<string, unknown>;
   }
 
   /** Free list of open Γρίφος investigation quests (`GET /api/v1/quests`). */

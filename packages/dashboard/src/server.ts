@@ -57,6 +57,10 @@ import {
 import { ApprovalQueue, type ApprovalRecord } from "./approvals.js";
 import { isKeyKind, KEY_SPECS, keyStatus, sanitizeKeyValue, testKey, writeEnvVar } from "./secrets.js";
 import { renderAgentDashboardHtml } from "./ui.js";
+import { createMissionApi } from "./mission-api.js";
+import { limitsFor } from "./mission.js";
+import { renderMissionHtml } from "./mission-ui.js";
+import type { ChainReader } from "./real-trade.js";
 import { computeGoalProgress, dailyRealizedPnl, GoalStore } from "./goals.js";
 import { withPaxSnapshot } from "./pax-snapshot.js";
 import { isHostedOrigin, isHostedProxyRequest, type HostedMode } from "./hosted.js";
@@ -128,6 +132,8 @@ export interface DashboardOptions {
   createKickChat?: (onMessage: (user: string, content: string) => void) => KickChatLike;
   /** Test seam: replaces the Base read of the Reputation Registry. */
   trustReader?: SummaryReader;
+  /** Test seam: replaces Base reads for real-money trades. */
+  chainReader?: ChainReader;
 }
 
 export const HARD_MAX_AUTO_APPROVE_CHECK_USD = 0.05;
@@ -646,6 +652,10 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       ...(oracleStart.stopPct !== null ? { maxDailyLossPct: oracleStart.stopPct } : {}),
     });
   }
+  // The Start screen of NAMI Cloud shows the same notice; its acceptance counts only for this exact version.
+  if (envValue("NAMI_START_CONSENT") === NAMI_NOTICE_VERSION && !readConsentStatus(homeDir).accepted) {
+    writeConsentRecord(homeDir, NAMI_CLIENT_VERSION, NAMI_NOTICE_ACKS);
+  }
   const watchlist = options.watchlist ?? new WatchlistStore(join(homeDir, "watchlist.json"));
   const approvals = options.approvals ?? new ApprovalQueue(join(homeDir, "approvals.json"));
   const runtimeEnv = options.runtimeEnv ?? process.env;
@@ -828,6 +838,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     },
   });
 
+  /** What Tereno answered here, so an order cannot arrive with a verdict the page made up. */
+  const checkMemory = new Map<string, string>();
   async function runInvestigation(body: Record<string, unknown>, forcePaid = false): Promise<{ status: number; payload: Record<string, unknown> }> {
     const market = String(body.market ?? "base");
     const rail = String(body.rail ?? "auto");
@@ -898,6 +910,11 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       });
       return { status: 200, payload: { ok: true, ran: false, report } };
     }
+    const answered = report.checks.length > 0 && report.checks.every((c) => c.outcome.ok && c.outcome.envelope);
+    for (const key of answered ? [body.marketId, body.address, body.ticker, body.question] : []) {
+      if (typeof key === "string" && key) checkMemory.set(`${market}:${key.toLowerCase()}`, report.overallVerdict);
+    }
+    while (checkMemory.size > 500) checkMemory.delete(checkMemory.keys().next().value!);
     emitCompanion({
       type: "notification",
       at: new Date().toISOString(),
@@ -1024,6 +1041,36 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     }
   }
 
+  const missionApi = createMissionApi({
+    homeDir,
+    config: options.config,
+    ledger: options.ledger,
+    policyGuard: options.policyGuard,
+    bridge: options.bridge,
+    marketData,
+    predictions: pmEnabled && Boolean(options.polymarketAdapter),
+    realEnabled: envValue("NAMI_MAINNET_ENABLED")?.trim().toLowerCase() !== "false",
+    limits: oracleStart?.bankrollUsd ? limitsFor(oracleStart.bankrollUsd, oracleStart.stopPct ?? 5) : undefined,
+    consentAccepted: () => consentStatus().accepted,
+    check: async (input, rail) => {
+      const out = await runInvestigation({ ...input, baseMode: "launch", rail }, rail === "paid");
+      const p = out.payload as { ran?: boolean; report?: MarketAuditReport; error?: string };
+      // A check that did not answer (free trial used up, payment failed) is not a "no" from Tereno.
+      const failed = p.report?.checks.find((c) => !c.outcome.ok || !c.outcome.envelope);
+      const why = failed?.outcome.policyReason || failed?.outcome.error;
+      return p.ran && p.report && !failed ? { report: p.report } : { report: null, error: p.error ?? why };
+    },
+    checkPriceUsd: (kind) => estimateCheckCeilingUsd(kind === "launch" ? { market: "base", baseMode: "launch" } : { market: "polymarket" }),
+    canPayChecks: () => Boolean(options.bridge?.hasIntelSigner() || options.config.prepaidTokenConfigured),
+    onEvent: (e) => {
+      if (e.kind === "bought" || e.kind === "sold") emitCompanion({ type: "notification", at: e.at, state: e.kind === "bought" ? "greeting" : "speaking", text: `${e.symbol}: ${e.why}` });
+    },
+    fetchImpl: options.fetchImpl ?? fetch,
+    chain: options.chainReader,
+    send: sendJson,
+    readBody: readJsonBody,
+  });
+
   const server = createServer((req, res) => {
     void handleHttpRequest(req, res).catch((err) => {
       if (!res.headersSent) {
@@ -1120,7 +1167,9 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
       return;
     }
 
-    if (req.method === "GET" && url.pathname === "/") {
+    if (await missionApi.handle(req, res, url.pathname)) return;
+
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/console")) {
       const htmlHeaders: Record<string, string> = {
         "content-type": "text/html; charset=utf-8",
         "content-security-policy":
@@ -1130,7 +1179,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         htmlHeaders["set-cookie"] = `${LOCAL_SESSION_COOKIE}=${localToken}; Path=/; HttpOnly; SameSite=Strict`;
       }
       res.writeHead(200, htmlHeaders);
-      res.end(renderAgentDashboardHtml());
+      res.end(url.pathname === "/" ? renderMissionHtml({ hosted: Boolean(options.hosted) }) : renderAgentDashboardHtml());
       return;
     }
 
@@ -2514,6 +2563,8 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
         if (!Number.isFinite(price) || price <= 0) throw new Error("price must be a positive finite number.");
         if (venue !== "base" && price >= 1) throw new Error("Prediction price must be between 0 and 1.");
         // R-O3: a market Tereno flagged as block can never be sealed, whatever the client shows.
+        const known = [body.marketId, body.title].map((k) => checkMemory.get(`${venue}:${String(k ?? "").toLowerCase()}`)).find(Boolean);
+        if (known) body.checkVerdict = known;
         if (body.checkVerdict === "block") {
           sendJson(res, 409, { ok: false, error: "Tereno flagged this market (block). A blocked quest cannot be sealed." });
           return;
@@ -2739,6 +2790,7 @@ export async function startLocalDashboard(options: DashboardOptions): Promise<Ru
     close: async () => {
       clearInterval(progressTimer);
       clearInterval(shopTimer);
+      missionApi.close();
       kickChat.disconnect();
       await companion?.close();
       await new Promise<void>((res, rej) => server.close((err) => (err ? rej(err) : res())));

@@ -226,10 +226,12 @@ export class BaseAdapter implements MarketAdapter<BaseAuditInput> {
     return rawItems.slice(0, limit).map((item, idx) => {
       const rec = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
       const address = String(rec.address ?? rec.tokenAddress ?? "");
-      const symbol = typeof rec.symbol === "string" ? rec.symbol : address.slice(0, 10);
+      // The live feed nests the result under `check`; older feeds kept it at the top level.
+      const check = (rec.check && typeof rec.check === "object" ? rec.check : rec) as Record<string, unknown>;
+      const symbol = typeof check.symbol === "string" ? check.symbol : address.slice(0, 10);
       const verdict =
-        rec.verdict === "allow" || rec.verdict === "review" || rec.verdict === "block"
-          ? rec.verdict
+        check.verdict === "allow" || check.verdict === "review" || check.verdict === "block"
+          ? check.verdict
           : undefined;
       return {
         venue: "base",
