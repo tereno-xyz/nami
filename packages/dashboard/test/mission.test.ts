@@ -64,6 +64,7 @@ test("both gates must pass, and anything unknown is held", () => {
   const ok = pool(1);
   assert.equal(gate(c({}), ok).result, "cleared");
   assert.equal(gate(c({ canSell: false }), ok).result, "stopped");
+  assert.doesNotMatch(gate(c({ canSell: false }), ok).why, /not sell|can't sell/, "a failed test sale is not proof that nobody can sell");
   assert.equal(gate(c({ sellTaxBps: 8300 }), ok).result, "stopped");
   assert.equal(gate(c({ top10ConcentrationPct: 92 }), ok).result, "stopped");
   assert.equal(gate(c({ verdict: "block" }), ok).result, "stopped");
